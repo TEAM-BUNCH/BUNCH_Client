@@ -1,6 +1,5 @@
 import {
   CustomBlending,
-  ImageBitmapLoader,
   Mesh,
   OneFactor,
   OneMinusSrcAlphaFactor,
@@ -8,12 +7,12 @@ import {
   PlaneGeometry,
   Scene,
   ShaderMaterial,
-  Texture,
   Vector2,
   Vector4,
   WebGLRenderer,
 } from 'three';
 import type { StageLayout } from '../lib/stage';
+import { createPhotoTextures } from '../lib/photoTextures';
 import { CARD, STILL_STRIP, type StripFrame } from './cardStrip';
 import { CANVAS_AREA, getFrameCenter } from './carouselLayout';
 import { CAROUSEL_PHOTOS, type CarouselPhoto } from './carouselPhotos';
@@ -85,8 +84,6 @@ const getCrop = ({ image, anchor }: CarouselPhoto) => {
   return new Vector4(0, { top: 0, center: rest / 2, bottom: rest }[anchor], 1, ratio);
 };
 
-const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-
 /** 휘는 카드를 WebGL로 그림. WebGL을 쓸 수 없으면 예외 발생 */
 export function createCardRenderer(canvas: HTMLCanvasElement, layout: StageLayout) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false });
@@ -98,16 +95,19 @@ export function createCardRenderer(canvas: HTMLCanvasElement, layout: StageLayou
     value: new Vector4(getFrameCenter(layout), CANVAS_AREA.top, 1, CANVAS_AREA.height),
   };
   const warp = { value: 1 };
-  // 압축을 풀 때 화면이 멈추지 않게 메인 스레드 밖에서 처리
-  const loader = new ImageBitmapLoader();
-  loader.setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-  let isDisposed = false;
   let lastFrame: StripFrame | undefined;
 
-  const textures = CAROUSEL_PHOTOS.map((): { value: Texture | null } => ({ value: null }));
+  const redraw = () => {
+    if (lastFrame) render(lastFrame);
+  };
+  const photos = createPhotoTextures(
+    renderer,
+    CAROUSEL_PHOTOS.map(({ image }) => image.src),
+    redraw,
+  );
   const cards = STILL_STRIP.cards.flatMap(({ photoIndex }) => {
     const photo = CAROUSEL_PHOTOS[photoIndex];
-    const texture = textures[photoIndex];
+    const texture = photos.textures[photoIndex];
     if (!photo || !texture) return [];
     const cardRect = { value: new Vector4(0, 0, CARD.width, CARD.height) };
     const opacity = { value: 0 };
@@ -153,39 +153,10 @@ export function createCardRenderer(canvas: HTMLCanvasElement, layout: StageLayou
   };
 
   // 다른 앱에 다녀오는 등으로 GPU 연결이 끊겼다 돌아오면 캔버스가 비어 있음
-  const redraw = () => {
-    if (lastFrame) render(lastFrame);
-  };
   canvas.addEventListener('webglcontextrestored', redraw);
 
-  const upload = async (bitmap: ImageBitmap, texture: (typeof textures)[number]) => {
-    await nextFrame();
-    if (isDisposed) {
-      bitmap.close();
-      return;
-    }
-    const loaded = new Texture(bitmap);
-    loaded.flipY = false;
-    loaded.needsUpdate = true;
-    renderer.initTexture(loaded);
-    texture.value = loaded;
-    redraw();
-  };
-
-  // 한 프레임에 여러 장을 올리면 끊기므로, 받는 것은 동시에 하고 GPU에는 도착한 순서대로 한 장씩 올림.
   // 셰이더도 카드를 처음 그리는 순간 끊기지 않도록 먼저 준비
-  let uploads: Promise<unknown> = renderer.compileAsync(scene, camera);
-  CAROUSEL_PHOTOS.forEach(({ image }, index) => {
-    const texture = textures[index];
-    if (!texture) return;
-    loader.loadAsync(image.src).then(
-      (bitmap) => {
-        uploads = uploads.then(() => upload(bitmap, texture));
-      },
-      // 받지 못한 사진의 카드만 비움
-      () => undefined,
-    );
-  });
+  photos.load(renderer.compileAsync(scene, camera));
 
   const resize = () => {
     const { clientWidth, clientHeight } = canvas;
@@ -206,13 +177,8 @@ export function createCardRenderer(canvas: HTMLCanvasElement, layout: StageLayou
     },
     dispose() {
       canvas.removeEventListener('webglcontextrestored', redraw);
-      isDisposed = true;
       observer.disconnect();
-      textures.forEach(({ value }) => {
-        value?.dispose();
-        // three.js가 닫지 않아 압축을 푼 사진이 메모리에 남음
-        if (value?.image instanceof ImageBitmap) value.image.close();
-      });
+      photos.dispose();
       cards.forEach(({ mesh }) => mesh.material.dispose());
       geometry.dispose();
       renderer.dispose();
