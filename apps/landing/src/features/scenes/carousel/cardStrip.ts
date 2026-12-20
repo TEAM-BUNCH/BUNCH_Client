@@ -129,3 +129,11 @@ function placeCard(
 
 /** 움직이지 않는 화면(시안의 배치) */
 export const STILL_STRIP = layoutCards(0, { appear: 1, warp: 0, swapped: 0, left: 0 });
+
+/**
+ * three.js와 사진을 준비할 때인지. 스크롤 도중에 준비하면 느린 기기에서 0.5초 넘게 멈추므로,
+ * 첫 화면의 문구와 안내가 다 나온 뒤 아직 읽고 있으면 미리 준비.
+ * 이미 스크롤하고 있으면 화면이 멈춰 있는 구간(1.15~2)까지 미룸. `seconds`는 GSAP이 시작된 뒤 흐른 시간
+ */
+export const shouldPrepare = (step: number, seconds: number) =>
+  step >= 1.2 || (step === 0 && seconds >= 3.6);

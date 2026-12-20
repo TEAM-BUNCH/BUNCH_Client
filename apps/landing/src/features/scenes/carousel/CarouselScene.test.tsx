@@ -35,7 +35,7 @@ const passOneTick = () =>
 
 // 테스트 환경에는 WebGL이 없어 휘지 않는 카드로 대체됨
 describe('WebGL을 쓸 수 없는 기기의 캐러셀', () => {
-  it('첫 화면에서는 사진을 받지 않는다', async () => {
+  it('첫 화면이 나타나는 동안에는 사진을 받지 않는다', async () => {
     renderAt(0);
     await passOneTick();
 
