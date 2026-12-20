@@ -19,8 +19,10 @@ import {
  * 시계 기준 같은 순간에 확인해, 기다리는 사진들이 한 요청으로 묶임
  */
 const POLL_INTERVAL_MS = 500;
-/** 저장소에 올린 뒤 READY를 기다리는 상한. 넘으면 저장 여부를 모르는 실패(504)로 「다시 시도」 대상 */
+/** 저장소에 올린 뒤 READY를 기다리는 상한. 넘으면 마지막 확인 뒤에도 처리 중일 때 저장 여부를 모르는 실패(504)로 「다시 시도」 대상 */
 const PROCESSING_TIMEOUT_MS = 45_000;
+/** 마감 뒤 마지막 확인의 상한(일시 오류는 이 안에서 다시 확인) */
+const LAST_CHECK_MS = 10_000;
 
 type Pending<Key, Value> = {
   key: Key;
@@ -138,6 +140,26 @@ export const createUploadFinisher = (bunchId: string) => {
     return state;
   };
 
+  // 실패로 정하기 전 마지막 확인. 앱이 백그라운드에서 멈춘 동안에도 시계는 흘러, 돌아오면 서버는 끝났는데 마감만 지나 있음
+  // 돌아온 직후 첫 요청이 끊기는 일시 오류는 상한 안에서 다시 확인, 그 밖의 오류는 반복 확인과 같이 그대로 던짐
+  const lastCheck = async (uploadId: string) => {
+    const until = Date.now() + LAST_CHECK_MS;
+    for (;;) {
+      let found: Awaited<ReturnType<typeof readStatus>> | typeof TIMED_OUT;
+      try {
+        found = await within(readStatus(uploadId), until - Date.now());
+      } catch (error) {
+        if (!isTransient(error)) throw error;
+        if (Date.now() + POLL_INTERVAL_MS > until) throw processingTimeout();
+        await wait(POLL_INTERVAL_MS);
+        continue;
+      }
+      const result = found && found !== TIMED_OUT && settled(found, 'photo upload status');
+      if (result) return result;
+      throw processingTimeout();
+    }
+  };
+
   return async (target: UploadState & { uploadId?: string | null | undefined }) => {
     const done = settled(target, 'photo presign batch');
     if (done) return done;
@@ -157,18 +179,20 @@ export const createUploadFinisher = (bunchId: string) => {
     for (;;) {
       const result = settled(state, 'photo upload status');
       if (result) return result;
-      if (Date.now() + POLL_INTERVAL_MS > deadline) throw processingTimeout();
+      if (Date.now() + POLL_INTERVAL_MS > deadline) return lastCheck(uploadId);
       await wait(POLL_INTERVAL_MS - (Date.now() % POLL_INTERVAL_MS));
+      // 기다리는 사이 앱이 멈춰 마감이 지났으면 버려질 확인 없이 마지막 확인으로
+      if (Date.now() >= deadline) return lastCheck(uploadId);
       let found: Awaited<ReturnType<typeof readStatus>> | typeof TIMED_OUT;
       try {
-        // 진행 중인 확인도 남은 시간까지만 기다림(마감 뒤 응답은 쓰지 않음)
+        // 진행 중인 확인도 남은 시간까지만 기다림(마감 뒤 응답 대신 마지막 확인을 씀)
         found = await within(readStatus(uploadId), deadline - Date.now());
       } catch (error) {
         // 확인 1번의 일시 오류로 끝내지 않음(사진은 이미 저장소에 있음). 다음 확인으로
         if (!isTransient(error)) throw error;
         continue;
       }
-      if (found === TIMED_OUT) throw processingTimeout();
+      if (found === TIMED_OUT) return lastCheck(uploadId);
       state = found ?? state;
     }
   };

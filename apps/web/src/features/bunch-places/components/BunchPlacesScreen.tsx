@@ -219,7 +219,7 @@ export function BunchPlacesScreen({
   const body = () => {
     if (onRetry) {
       return (
-        <div className="gap-s8 px-padding-p8 pb-s23 flex min-h-full flex-col items-center justify-center">
+        <div className="gap-s8 px-padding-p8 flex min-h-full flex-col items-center justify-center pb-[calc(var(--spacing-s23)+var(--safe-area-bottom))]">
           <p role="alert" className="typography-body-3-semibold text-text-secondary text-center">
             {PLACES_MESSAGES.error}
           </p>
@@ -239,7 +239,8 @@ export function BunchPlacesScreen({
           <ul
             ref={listRef}
             aria-busy={busy || loadingMore}
-            className="gap-s2 px-padding-p8 pb-s8 flex flex-col pt-6"
+            // 아래 여백에 Safe Area를 더함: 화면 끝까지 스크롤되고 마지막 카드와 키보드 포커스는 홈 인디케이터 위에서 멈춤(route의 data-bottom-bleed)
+            className="gap-s2 px-padding-p8 flex flex-col pt-6 pb-[calc(var(--spacing-s8)+var(--safe-area-bottom))] **:scroll-mb-(--safe-area-bottom)"
           >
             {visible.map((place) => (
               <li key={place.id} data-place-id={place.id}>
@@ -261,7 +262,7 @@ export function BunchPlacesScreen({
     }
     return (
       // Figma 4096:76353: 제목 16 medium, 설명 13 두 줄, 제목과 설명 4, 문구와 버튼 16, 버튼 40
-      <div className="px-padding-p8 pb-s23 flex min-h-full items-center justify-center">
+      <div className="px-padding-p8 flex min-h-full items-center justify-center pb-[calc(var(--spacing-s23)+var(--safe-area-bottom))]">
         <div className="gap-s8 flex flex-col items-center">
           <div className="gap-s2 flex flex-col items-center text-center">
             <h2

@@ -7,8 +7,10 @@ export const metadata: Metadata = { title: '콕한 장소', robots: { index: fal
 
 export default function BunchPlacesPage() {
   return (
+    // 목록이 홈 인디케이터 뒤까지 스크롤(알림 목록과 같게, 번들 상세에서 돌아올 때는 전환이 끝난 뒤 적용)
     <div
       data-ssgoi-transition={BUNCH_HOME_PATHS.places}
+      data-bottom-bleed="settled"
       className="bg-surface-primary flex h-full min-h-0 flex-1 flex-col"
     >
       <BunchPlacesRoute />
