@@ -30,7 +30,7 @@ export const PhotoSlide = ({
   ...props
 }: PhotoSlideProps) => {
   // 불러오지 못한 주소의 사진은 숨겨 iOS 깨진 이미지 표시(파란 물음표) 대신 칸 바탕을 보임. 새 주소를 받으면 다시 보임
-  const [failedSrc, setFailedSrc] = useState<string>();
+  const [failedSrcs, setFailedSrcs] = useState<readonly string[]>([]);
   // hero 출발 사진을 받은 뒤에는 lazy 해제: lazy 원본의 복사본은 한두 프레임 빈 칸으로 그려져 흰 깜빡임(#763)
   const [heroLoaded, setHeroLoaded] = useState(false);
 
@@ -58,8 +58,10 @@ export const PhotoSlide = ({
         loading={first && (priority !== false || heroLoaded) ? undefined : 'lazy'}
         fetchPriority={first && priority ? 'high' : undefined}
         onLoad={first && heroKey ? () => setHeroLoaded(true) : undefined}
-        data-failed={failedSrc === photo.src || undefined}
-        onError={() => setFailedSrc(photo.src)}
+        data-failed={failedSrcs.includes(photo.src) || undefined}
+        onError={() =>
+          setFailedSrcs((list) => (list.includes(photo.src) ? list : [...list, photo.src]))
+        }
         className="absolute inset-0 size-full object-cover data-failed:opacity-0"
       />
       {children}
