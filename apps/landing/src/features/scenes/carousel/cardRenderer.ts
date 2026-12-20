@@ -18,11 +18,10 @@ import { CARD, STILL_STRIP, type StripFrame } from './cardStrip';
 import { CANVAS_AREA, getFrameCenter } from './carouselLayout';
 import { CAROUSEL_PHOTOS, type CarouselPhoto } from './carouselPhotos';
 
-// 화면설계서: 모바일은 휘는 움직임만 쓰고 색번짐은 넣지 않음
-const EFFECT: Record<StageLayout, { reach: number; fringe: number }> = {
-  desktop: { reach: 460, fringe: 0.13 },
-  mobile: { reach: 300, fringe: 0 },
-};
+/** 카드가 휘기 시작하는 폰과의 거리 */
+const REACH: Record<StageLayout, number> = { desktop: 460, mobile: 300 };
+// 폰에 가까울수록 색이 번지는 세기. 화면설계서는 모바일에서 뺐지만 프로토타입을 따라 PC와 같게 넣음(결정 042)
+const FRINGE = 0.13;
 
 /** 카드가 빨려 들어가는 x좌표 */
 const SINK_X = 723;
@@ -58,7 +57,7 @@ const FRAGMENT_SHADER = `
 uniform sampler2D photo;
 uniform vec4 crop;
 uniform vec2 size;
-uniform float radius, opacity, fringe;
+uniform float radius, opacity;
 varying vec2 local;
 varying float pull;
 
@@ -67,7 +66,7 @@ void main() {
   float edge = length(max(corner, 0.0)) + min(max(corner.x, corner.y), 0.0) - radius;
   float inside = clamp(0.5 - edge / max(fwidth(edge), 0.0001), 0.0, 1.0);
   vec2 at = crop.xy + local * crop.zw;
-  vec2 shift = vec2(pull * pull * fringe * crop.z, 0.0);
+  vec2 shift = vec2(pull * pull * ${FRINGE} * crop.z, 0.0);
   vec3 color = vec3(
     texture2D(photo, at + shift).r,
     texture2D(photo, at).g,
@@ -124,8 +123,7 @@ export function createCardRenderer(canvas: HTMLCanvasElement, layout: StageLayou
         size: { value: new Vector2(CARD.width, CARD.height) },
         radius: { value: CARD.radius },
         opacity,
-        reach: { value: EFFECT[layout].reach },
-        fringe: { value: EFFECT[layout].fringe },
+        reach: { value: REACH[layout] },
       },
       transparent: true,
       depthTest: false,
