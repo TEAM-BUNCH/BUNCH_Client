@@ -11,6 +11,7 @@ import type {
   PickGalleryImageOptions,
   PickGalleryImagesOptions,
   PickPhotosResult,
+  PickedPhotoResult,
   PushDeviceRegistration,
   PushOpen,
   SaveImagesToAlbumResult,
@@ -50,6 +51,7 @@ export {
   PHOTO_SOURCE_TYPES,
   pickedPhotoIdSchema,
   pickedPhotoIdsSchema,
+  pickedPhotoResultsSchema,
   pickedPhotoSchema,
   pickGalleryImageOptionsSchema,
   pickGalleryImagesOptionsSchema,
@@ -109,6 +111,7 @@ export type {
   UploadImage,
   UploadPickedPhotosParams,
   PickedPhotoUpload,
+  PickedPhotoResult,
 } from './schema';
 
 /** 네이티브 구현과 웹 호출부가 공유하는 bridge 메서드 계약 */
@@ -130,6 +133,8 @@ export type AppBridgeMethods = {
   ) => Promise<{ status: 'started' | 'unsupported' }>;
   /** 업로드가 끝난 사진 정보를 쉘이 놓아 줌(ids를 생략하면 모두). 모르는 id는 무시 */
   releasePickedPhotos: (_ids?: string[]) => Promise<void>;
+  /** 웹이 정한 사진별 최종 결과를 쉘에 알림(Live Activity가 저장소 전송이 아니라 사진함에 들어간 것을 올린 수로 셈). 이 메서드가 없는 이전 쉘에는 보내지 않음 */
+  reportPickedPhotoResults: (_results: PickedPhotoResult[]) => Promise<void>;
   /** 이미지 주소들(https, 최대 50개)을 쉘이 내려받아 휴대폰 앨범에 저장. 사진별 성공 여부를 주소 순서대로 돌려주고, 저장 권한이 거부되어 있으면 `denied`. 사진 데이터는 웹으로 넘기지 않음 */
   saveImagesToAlbum: (_urls: string[]) => Promise<SaveImagesToAlbumResult>;
   /** 앱의 시스템 설정 화면 열기(사진·카메라 권한 거부 안내의 「설정으로 이동」) */

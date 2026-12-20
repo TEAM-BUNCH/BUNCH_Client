@@ -357,7 +357,7 @@ jobs:
               ['admin', ['@app/admin']],
               ['landing', ['@app/landing']],
               ['design-system', ['@app/design-system']],
-              ['공통 패키지', ['@app/api-core', '@app/bridge', '@app/lint-config', '@app/ts-config']],
+              ['공통 패키지', ['@app/api-core', '@app/bridge', '@app/feedback-widget', '@app/lint-config', '@app/ts-config']],
             ];
             const tasks = [
               ['lint', 'oxlint(패키지)'],

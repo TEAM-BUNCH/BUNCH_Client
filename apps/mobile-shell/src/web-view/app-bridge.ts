@@ -1,6 +1,7 @@
 import {
   appPostMessageSchema,
   nativeTabEventSchema,
+  pickedPhotoResultsSchema,
   pushOpenSchema,
   shareParamsSchema,
   type AppBridgeMethods,
@@ -20,6 +21,7 @@ import {
   readPickedPhoto,
   releasePickedPhotos,
 } from '../photos/gallery-upload';
+import { uploadActivity } from '../photos/upload-activity';
 import { getPushDeviceRegistration, getPushInstallationId } from '../push/push-device';
 import { pushOpenStore } from '../push/push-open-store';
 import {
@@ -57,6 +59,11 @@ const appBridge = bridge({
       ),
     ),
   releasePickedPhotos,
+  // 웹이 정한 사진별 최종 결과로 Live Activity의 올린·실패 수를 정함(표시만, 업로드 동작은 바꾸지 않음)
+  reportPickedPhotoResults: (results) => {
+    uploadActivity.confirm(pickedPhotoResultsSchema.parse(results));
+    return Promise.resolve();
+  },
   saveImagesToAlbum,
   openAppSettings,
   requestPermission,

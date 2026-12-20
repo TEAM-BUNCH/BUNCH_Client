@@ -1,6 +1,6 @@
+import { clearFeedbackSession } from '@app/feedback-widget';
 import { createRouter } from '@tanstack/react-router';
 import { RoutePending } from './components/common/RoutePending';
-import { clearFeedbackSession } from './components/layout/feedbackWidgetLoader';
 import { createQueryClient } from './providers/queryClient';
 import { routeTree } from './routeTree.gen';
 
