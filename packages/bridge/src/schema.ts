@@ -86,6 +86,15 @@ export const pickedPhotoIdSchema = z.string().min(1).max(64);
 export const pickedPhotoIdsSchema = z.array(pickedPhotoIdSchema).max(500);
 
 /**
+ * `reportPickedPhotoResults`에 넘기는 사진별 최종 결과(웹이 complete·처리 확인으로 정함)
+ * 쉘은 Live Activity의 올린·실패 수에만 씀. 모르는 id는 무시
+ */
+export const pickedPhotoResultsSchema = z
+  .array(z.object({ id: pickedPhotoIdSchema, ok: z.boolean() }).strict())
+  .max(500);
+export type PickedPhotoResult = z.infer<typeof pickedPhotoResultsSchema>[number];
+
+/**
  * 사진 선택·촬영 결과. `canceled`는 사용자가 창을 닫은 것, `denied`는 카메라 권한이 거부된 것
  * (사진 전용 시스템 선택기는 앨범 권한을 요청하지 않아 갤러리 선택에서는 `denied`가 없음)
  */

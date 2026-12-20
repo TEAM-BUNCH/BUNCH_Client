@@ -60,6 +60,13 @@ export const releaseShellPhotos = (targets: readonly RetryTarget[]) => {
   if (ids.length > 0) void photoUploadBridge.releasePickedPhotos(ids).catch(() => undefined);
 };
 
+// 쉘의 Live Activity가 사진함에 들어간 사진을 올린 수로 세게 최종 결과를 알림(이 메서드가 없는 이전 쉘에는 보내지 않음)
+const reportToShell = (photo: PickedPhoto, result: UploadResult) => {
+  if (!photoUploadBridge.isNativeMethodAvailable('reportPickedPhotoResults')) return;
+  const ok = result.outcome === 'added' || result.outcome === 'skipped';
+  void photoUploadBridge.reportPickedPhotoResults([{ id: photo.id, ok }]).catch(() => undefined);
+};
+
 /** 화면이 보이는 동안 쉘 이벤트가 이만큼 끊기면 남은 사진을 다시 시도 대상으로 끝냄(직접 올릴 때 한 장 제한 시간 60초의 두 배) */
 export const SHELL_IDLE_MS = 120_000;
 
@@ -114,6 +121,7 @@ export const uploadInShell = async ({
   const settle = (photo: PickedPhoto, result: UploadResult) => {
     pending.delete(photo.id);
     results.set(photo.id, result);
+    safely(() => reportToShell(photo, result));
     safely(() => onResult?.(photo, result));
     if (pending.size === 0) finishAll();
   };
