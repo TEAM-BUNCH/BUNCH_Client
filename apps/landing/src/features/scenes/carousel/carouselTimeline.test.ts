@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getScrollSegments } from '../lib/scrollPace';
+import { STRIP_STEP } from './cardStrip';
 import { createCarouselTimeline } from './carouselTimeline';
 
 const LAYOUTS = ['desktop', 'mobile'] as const;
@@ -40,14 +40,16 @@ describe.each(LAYOUTS)('캐러셀로 넘어가는 타임라인(%s)', (layout) =>
     expect(phone?.visibility).toBe('hidden');
   });
 
-  it('스크롤이 끝나면 폰만 남고 그리드와 날아온 사진은 사라진다', () => {
+  it('카드가 멈추면 폰만 남고, 03으로 넘어가면 폰도 사라진다', () => {
     const { root, grid, photo, phone } = renderLayers();
     const timeline = createCarouselTimeline(root, layout).pause();
-    timeline.time(timeline.duration());
+    timeline.time(STRIP_STEP.end);
 
-    expect(timeline.duration()).toBeCloseTo(getScrollSegments(layout).at(-1)?.until ?? 0);
     expect(phone?.visibility).toBe('inherit');
     expect(grid?.visibility).toBe('hidden');
     expect(photo?.visibility).toBe('hidden');
+
+    timeline.time(timeline.duration());
+    expect(phone?.visibility).toBe('hidden');
   });
 });
