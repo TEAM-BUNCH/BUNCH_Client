@@ -3,14 +3,9 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '../../../utils';
 import { PageCounter } from '../pageCounter';
-import { PhotoSlide } from './PhotoSlide.internal';
+import { PhotoSlide, type PhotoSlideItem } from '../photoSlide';
 
-export type PhotoCarouselItem = {
-  src: string;
-  alt?: string | undefined;
-  /** 사진을 받는 동안 칸 배경에 먼저 보일 이미지(이미 받은 같은 사진의 다른 주소, 받지 못하면 스켈레톤 색) */
-  placeholderSrc?: string | undefined;
-};
+export type PhotoCarouselItem = PhotoSlideItem;
 
 export type PhotoCarouselProps<TPhoto extends PhotoCarouselItem = PhotoCarouselItem> = Omit<
   ComponentProps<'div'>,

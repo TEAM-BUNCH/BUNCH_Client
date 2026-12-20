@@ -1,11 +1,17 @@
 'use client';
 
 import { useState, type ComponentProps, type ReactNode } from 'react';
-import type { PhotoCarouselItem } from './PhotoCarousel';
 import { cn } from '../../../utils';
 
-type PhotoSlideProps = Omit<ComponentProps<'div'>, 'children' | 'style'> & {
-  photo: PhotoCarouselItem;
+export type PhotoSlideItem = {
+  src: string;
+  alt?: string | undefined;
+  /** 사진을 받는 동안 칸 배경에 먼저 보일 이미지(이미 받은 같은 사진의 다른 주소, 받지 못하면 스켈레톤 색) */
+  placeholderSrc?: string | undefined;
+};
+
+export type PhotoSlideProps = Omit<ComponentProps<'div'>, 'children' | 'style'> & {
+  photo: PhotoSlideItem;
   /** 목록의 첫 사진(받는 순서·hero 처리 대상) */
   first: boolean;
   /** 화면 전환 공유 요소 키. 있으면 첫 사진을 `decoding` 없이 그리고 받은 뒤 lazy를 뗌 */
@@ -17,8 +23,8 @@ type PhotoSlideProps = Omit<ComponentProps<'div'>, 'children' | 'style'> & {
 };
 
 /**
- * 사진 넘김의 칸 하나(`PhotoCarousel`, `BundlePhoto` thumbnail 공용): 4:5 칸에 사진을 채우고 받기 전·실패 시 칸 바탕을 보임
- * 칸 모양(모서리·태블릿 비율)과 위치 속성은 호출하는 쪽이 `className`·`data-*`로 정함
+ * 사진 칸(사진 넘김의 한 장, `PhotoCarousel`·`BundlePhoto` thumbnail이 씀): 4:5 칸에 사진을 채우고 받기 전·실패 시 칸 바탕(회색)을 보임
+ * 가로 스크롤 스냅 목록 안에 두는 것을 전제로 함. 칸 모양(모서리·태블릿 비율)과 위치 속성은 호출하는 쪽이 `className`·`data-*`로 정함
  */
 export const PhotoSlide = ({
   photo,

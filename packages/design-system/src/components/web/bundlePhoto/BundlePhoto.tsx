@@ -6,7 +6,7 @@ import { ProfileImage } from '../../core/profileImage';
 import { BundleInfo, type BundleInfoProps } from '../bundleInfo';
 import { PageCounter } from '../pageCounter';
 import { PhotoCarousel } from '../photoCarousel';
-import { PhotoSlide } from '../photoCarousel/PhotoSlide.internal';
+import { PhotoSlide } from '../photoSlide';
 import { PickAvatars } from './PickAvatars.internal';
 
 export type BundlePhotoItem = {
