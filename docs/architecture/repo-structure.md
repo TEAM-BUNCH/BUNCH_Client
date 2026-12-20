@@ -10,6 +10,7 @@ packages/
   api-core/             transport and shared API contracts
   design-system/        Figma UI 컴포넌트와 token
   bridge/               web<->mobile-shell 메시지 계약(타입 + zod 런타임 스키마, 앱 로직 없음)
+  feedback-widget/      미리보기 앱(admin·landing)의 팀원 피드백 위젯 로더(고정 값 스타일)
   lint-config/          shared oxlint presets and custom rules
   ts-config/            shared TypeScript configuration
 e2e/                    repository Playwright harness

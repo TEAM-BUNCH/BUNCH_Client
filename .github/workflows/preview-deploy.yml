@@ -1,7 +1,10 @@
-name: Admin Preview Deploy
+name: Preview Deploy
 
-# develop 기준 어드민 미리보기 배포(공통 규칙 docs/workflows/preview-deployment.md, 어드민 세부 admin-deployment.md 「미리보기」). 고정 주소 https://bunch-admin-dev.vercel.app
-# 구조는 Admin Deploy와 같음(토큰 job은 저장소 코드를 실행하지 않고, 빌드 job에는 토큰을 주지 않음). /api는 개발 서버로 전달
+# develop 기준 미리보기 배포(공통 규칙 docs/workflows/preview-deployment.md)
+# - 어드민: https://bunch-admin-dev.vercel.app (세부 admin-deployment.md 「미리보기」). /api는 개발 서버로 전달
+# - 랜딩: https://bunch-landing-dev.vercel.app (#858). 백엔드가 없어 전달·출처 검사 없음
+# 앱마다 설정·빌드·배포 job을 따로 두어 한 앱이 실패해도 다른 앱 배포는 계속함
+# 구조는 Admin Deploy와 같음(토큰 job은 저장소 코드를 실행하지 않고, 빌드 job에는 토큰을 주지 않음)
 # develop CI는 다음 push가 오면 앞선 실행을 취소하므로, 경로를 거르지 않고 모든 develop push에서 최신 커밋을 배포
 on:
   push:
@@ -16,7 +19,7 @@ on:
 
 # 미리보기는 마지막 커밋만 의미가 있어 앞선 배포를 취소
 concurrency:
-  group: admin-preview-deploy
+  group: preview-deploy
   cancel-in-progress: true
 
 permissions:
@@ -67,8 +70,8 @@ jobs:
           done
           echo "CI 결과를 기다리다 시간이 지났습니다."; exit 1
 
-  settings:
-    name: 프로젝트 확인
+  admin-settings:
+    name: 어드민 프로젝트 확인
     needs: wait-ci
     if: ${{ !cancelled() && needs.wait-ci.result == 'success' }}
     runs-on: ubuntu-latest
@@ -119,10 +122,10 @@ jobs:
           include-hidden-files: true
           retention-days: 1
 
-  build:
-    name: 빌드
-    needs: [wait-ci, settings]
-    if: ${{ !cancelled() && needs.settings.result == 'success' && needs.wait-ci.outputs.sha != '' }}
+  admin-build:
+    name: 어드민 빌드
+    needs: [wait-ci, admin-settings]
+    if: ${{ !cancelled() && needs.admin-settings.result == 'success' && needs.wait-ci.outputs.sha != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: preview
@@ -189,10 +192,10 @@ jobs:
           path: vercel-output.tgz
           retention-days: 1
 
-  deploy:
-    name: 배포
-    needs: [wait-ci, build]
-    if: ${{ !cancelled() && needs.build.result == 'success' }}
+  admin-deploy:
+    name: 어드민 배포
+    needs: [wait-ci, admin-build]
+    if: ${{ !cancelled() && needs.admin-build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: preview
@@ -315,4 +318,200 @@ jobs:
           URL: ${{ steps.upload.outputs.url }}
           SHA: ${{ needs.wait-ci.outputs.sha }}
         run: |
-          echo "미리보기 배포: https://bunch-admin-dev.vercel.app ($URL, 커밋: $SHA)" >> "$GITHUB_STEP_SUMMARY"
+          echo "어드민 미리보기 배포: https://bunch-admin-dev.vercel.app ($URL, 커밋: $SHA)" >> "$GITHUB_STEP_SUMMARY"
+
+  landing-settings:
+    name: 랜딩 프로젝트 확인
+    needs: wait-ci
+    if: ${{ !cancelled() && needs.wait-ci.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: preview
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_LANDING_PREVIEW_PROJECT_ID }}
+    steps:
+      - name: secret 확인
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          test -n "$VERCEL_ORG_ID" || { echo "VERCEL_ORG_ID secret이 없습니다."; exit 1; }
+          test -n "$VERCEL_PROJECT_ID" || { echo "VERCEL_LANDING_PREVIEW_PROJECT_ID secret이 없습니다."; exit 1; }
+          test -n "$VERCEL_TOKEN" || { echo "VERCEL_TOKEN secret이 없습니다."; exit 1; }
+
+      # 다른 프로젝트 ID가 들어가도 그 프로젝트에 develop이 올라가지 않게 이름으로 확인
+      - name: 미리보기 프로젝트 확인
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          EXPECTED_PROJECT_NAME: bunch-landing-dev
+        run: |
+          node -e '
+            const { VERCEL_TOKEN, VERCEL_PROJECT_ID, VERCEL_ORG_ID, EXPECTED_PROJECT_NAME } = process.env;
+            fetch("https://api.vercel.com/v9/projects/" + VERCEL_PROJECT_ID + "?teamId=" + VERCEL_ORG_ID, {
+              headers: { Authorization: "Bearer " + VERCEL_TOKEN },
+            })
+              .then(async (res) => {
+                if (!res.ok) throw new Error("프로젝트 조회 실패(HTTP " + res.status + ")");
+                const { name } = await res.json();
+                if (name !== EXPECTED_PROJECT_NAME) throw new Error("미리보기 프로젝트가 아닙니다: " + name);
+              })
+              .catch((error) => { console.error(error.message); process.exit(1); });
+          '
+
+      - name: 프로젝트 설정 받기
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          npm exec --yes -- vercel@65.1.0 pull --yes --environment=production
+          find .vercel -type f ! -name project.json -delete
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: landing-vercel-project
+          path: .vercel/project.json
+          include-hidden-files: true
+          retention-days: 1
+
+  landing-build:
+    name: 랜딩 빌드
+    needs: [wait-ci, landing-settings]
+    if: ${{ !cancelled() && needs.landing-settings.result == 'success' && needs.wait-ci.outputs.sha != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: preview
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.wait-ci.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # 저장소 코드를 실행하기 전에 리뷰를 거쳐 develop에 들어온 커밋인지 확인
+      - name: develop 커밋 확인
+        run: |
+          git merge-base --is-ancestor HEAD origin/develop || { echo "develop에 없는 커밋입니다."; exit 1; }
+
+      - name: 변조 가드
+        run: node turbo/workflows/check-suspicious.mjs
+
+      - name: 의존성 설치
+        uses: ./.github/actions/setup
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: landing-vercel-project
+          path: .vercel
+
+      # 피드백 위젯 주소는 선택(비우면 위젯 없음), 넣었으면 https의 /feedback 주소만
+      - name: 공개 변수 확인
+        env:
+          NEXT_PUBLIC_FEEDBACK_ENDPOINT: ${{ vars.LANDING_FEEDBACK_ENDPOINT }}
+        run: |
+          [[ -z "$NEXT_PUBLIC_FEEDBACK_ENDPOINT" || "$NEXT_PUBLIC_FEEDBACK_ENDPOINT" =~ ^https://[a-z0-9.-]+/feedback$ ]] || { echo "LANDING_FEEDBACK_ENDPOINT 변수가 https://…/feedback 주소가 아닙니다(GitHub environment preview)."; exit 1; }
+
+      # --standalone: 배포 job에는 저장소가 없으므로 함수가 쓰는 파일을 결과물 안에 복사(Web Deploy와 같음)
+      - name: 빌드
+        env:
+          NEXT_PUBLIC_FEEDBACK_ENDPOINT: ${{ vars.LANDING_FEEDBACK_ENDPOINT }}
+        run: pnpm dlx vercel@65.1.0 build --prod --standalone
+
+      - name: 결과물 구성 확인
+        run: |
+          test -d .vercel/output/static/_next || { echo "화면 결과물(_next)이 없습니다."; exit 1; }
+
+      - name: 결과물 묶기
+        run: tar -czf vercel-output.tgz -C .vercel output
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: landing-vercel-output
+          path: vercel-output.tgz
+          retention-days: 1
+
+  landing-deploy:
+    name: 랜딩 배포
+    needs: [wait-ci, landing-build]
+    if: ${{ !cancelled() && needs.landing-build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: preview
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_LANDING_PREVIEW_PROJECT_ID }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: landing-vercel-project
+          path: .vercel
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: landing-vercel-output
+
+      # 빌드 job은 저장소 코드를 실행하므로 묶음을 믿지 않음. 검사 내용은 어드민 배포와 같음
+      - name: 결과물 검사 후 풀기
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, posixpath, tarfile
+          with tarfile.open('vercel-output.tgz') as tar:
+              members = tar.getmembers()
+              links = {m.name for m in members if m.issym()}
+              for m in members:
+                  parts = m.name.split('/')
+                  if m.name.startswith('/') or '..' in parts or parts[0] != 'output':
+                      raise SystemExit(f'예상 밖 경로: {m.name}')
+                  if not (m.isfile() or m.isdir() or m.issym()):
+                      raise SystemExit(f'허용하지 않는 종류: {m.name}')
+                  if any(m.name.startswith(link + '/') for link in links):
+                      raise SystemExit(f'링크를 거치는 경로: {m.name}')
+                  if m.issym():
+                      target = posixpath.normpath(posixpath.join(posixpath.dirname(m.name), m.linkname))
+                      if m.linkname.startswith('/') or not target.startswith('output/'):
+                          raise SystemExit(f'결과물 밖을 가리키는 링크: {m.name} -> {m.linkname}')
+              tar.extractall('.vercel', members=members, filter='data')
+          root = os.path.realpath('.vercel/output')
+          for path in pathlib.Path('.vercel/output').rglob('*'):
+              if path.is_symlink() and not os.path.realpath(path).startswith(root + os.sep):
+                  raise SystemExit(f'결과물 밖을 가리키는 링크: {path}')
+          for config in pathlib.Path('.vercel/output/functions').rglob('.vc-config.json'):
+              if 'filePathMap' in json.loads(config.read_text()):
+                  raise SystemExit(f'결과물 밖 파일을 가리키는 함수 설정: {config}')
+          PY
+
+      - name: Root Directory 자리 만들기
+        run: mkdir -p apps/landing
+
+      # 새 버전을 고정 주소 없이 올려 확인한 뒤에만 고정 주소를 옮김(확인이 실패하면 팀원은 이전 버전을 계속 봄)
+      - name: 새 버전 올리기
+        id: upload
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          out=$(npm exec --yes -- vercel@65.1.0 deploy --prebuilt --prod --skip-domain)
+          url=$(printf '%s\n' "$out" | tail -n 1)
+          [[ "$url" =~ ^https://[a-z0-9.-]+\.vercel\.app$ ]] || { echo "배포 URL 형식이 아닙니다: $url"; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      # 고정 주소는 이전 배포도 200이라 새 배포 주소를 직접 확인
+      - name: 새 버전 확인
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          URL: ${{ steps.upload.outputs.url }}
+        run: |
+          npm exec --yes -- vercel@65.1.0 curl / --deployment "$URL" \
+            -- --fail --silent --show-error --output /dev/null --retry 3 --retry-all-errors
+          echo "통과: /"
+
+      - name: 고정 주소 전환
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          URL: ${{ steps.upload.outputs.url }}
+        run: npm exec --yes -- vercel@65.1.0 promote "$URL" --yes
+
+      - name: 요약
+        env:
+          URL: ${{ steps.upload.outputs.url }}
+          SHA: ${{ needs.wait-ci.outputs.sha }}
+        run: |
+          echo "랜딩 미리보기 배포: https://bunch-landing-dev.vercel.app ($URL, 커밋: $SHA)" >> "$GITHUB_STEP_SUMMARY"
