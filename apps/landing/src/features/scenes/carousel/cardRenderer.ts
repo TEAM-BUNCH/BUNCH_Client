@@ -84,8 +84,15 @@ const getCrop = ({ image, anchor }: CarouselPhoto) => {
   return new Vector4(0, { top: 0, center: rest / 2, bottom: rest }[anchor], 1, ratio);
 };
 
-/** 휘는 카드를 WebGL로 그림. WebGL을 쓸 수 없으면 예외 발생 */
-export function createCardRenderer(canvas: HTMLCanvasElement, layout: StageLayout) {
+/**
+ * 휘는 카드를 WebGL로 그림. WebGL을 쓸 수 없으면 예외 발생.
+ * 쓰는 중에 GPU 연결이 끊기거나 돌아오면 `onLostChange`로 알림
+ */
+export function createCardRenderer(
+  canvas: HTMLCanvasElement,
+  layout: StageLayout,
+  onLostChange: (isLost: boolean) => void,
+) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: false });
   const scene = new Scene();
   // 위치는 정점 셰이더가 직접 계산하므로 카메라는 자리만 채움
@@ -152,8 +159,14 @@ export function createCardRenderer(canvas: HTMLCanvasElement, layout: StageLayou
     lastFrame = frame;
   };
 
-  // 다른 앱에 다녀오는 등으로 GPU 연결이 끊겼다 돌아오면 캔버스가 비어 있음
-  canvas.addEventListener('webglcontextrestored', redraw);
+  // 다른 앱에 다녀오는 등으로 GPU 연결이 끊기면 캔버스가 비고, 돌아온 뒤에도 다시 그려야 보임
+  const handleLost = () => onLostChange(true);
+  const handleRestored = () => {
+    redraw();
+    onLostChange(false);
+  };
+  canvas.addEventListener('webglcontextlost', handleLost);
+  canvas.addEventListener('webglcontextrestored', handleRestored);
 
   // 셰이더도 카드를 처음 그리는 순간 끊기지 않도록 먼저 준비
   photos.load(renderer.compileAsync(scene, camera));
@@ -176,7 +189,8 @@ export function createCardRenderer(canvas: HTMLCanvasElement, layout: StageLayou
       if (frame.key !== lastFrame?.key) render(frame);
     },
     dispose() {
-      canvas.removeEventListener('webglcontextrestored', redraw);
+      canvas.removeEventListener('webglcontextlost', handleLost);
+      canvas.removeEventListener('webglcontextrestored', handleRestored);
       observer.disconnect();
       photos.dispose();
       cards.forEach(({ mesh }) => mesh.material.dispose());

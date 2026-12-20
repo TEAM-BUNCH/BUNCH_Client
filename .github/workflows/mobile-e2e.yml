@@ -164,7 +164,7 @@ jobs:
       - name: iOS 네이티브 프로젝트 생성
         if: steps.ios-cache.outputs.cache-hit != 'true'
         working-directory: apps/mobile-shell
-        run: pnpm ios:sync:clean
+        run: pnpm ios:sync:clean --e2e
 
       - name: iOS 네이티브 프로젝트 캐시 저장
         if: steps.ios-cache.outputs.cache-hit != 'true'

@@ -1,5 +1,6 @@
-import { render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { createCardRenderer } from './cardRenderer';
 import { STRIP_STEP } from './cardStrip';
 import { CarouselScene } from './CarouselScene';
 import { useCardStrip } from './useCardStrip';
@@ -43,4 +44,22 @@ describe('WebGL을 쓸 수 없는 기기의 캐러셀', () => {
       expect(getPlainCards().some(({ style }) => style.opacity === '1')).toBe(true),
     );
   });
+});
+
+it('그리는 중에 WebGL 연결이 끊기면 휘지 않는 카드를 보이고, 돌아오면 치운다', async () => {
+  const create = vi.fn<typeof createCardRenderer>(() => ({ draw: vi.fn(), dispose: vi.fn() }));
+  vi.doMock('./cardRenderer', () => ({ createCardRenderer: create }));
+  const { getPlainCards } = renderAt(STRIP_STEP.end);
+  await waitFor(() => expect(create).toHaveBeenCalled());
+  const onLostChange = create.mock.calls[0]?.[2];
+  expect(getPlainCards()).toHaveLength(0);
+
+  act(() => onLostChange?.(true));
+  await waitFor(() =>
+    expect(getPlainCards().some(({ style }) => style.opacity === '1')).toBe(true),
+  );
+
+  act(() => onLostChange?.(false));
+  expect(getPlainCards()).toHaveLength(0);
+  vi.doUnmock('./cardRenderer');
 });

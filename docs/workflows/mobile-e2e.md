@@ -12,13 +12,14 @@ NEXT_PUBLIC_API_MOCKING=enabled SENTRY_AUTH_TOKEN= NEXT_PUBLIC_SENTRY_DSN= pnpm 
 NEXT_PUBLIC_API_MOCKING=enabled pnpm --filter @app/web exec next start --hostname 127.0.0.1 --port 3200
 
 # 터미널 2: apps/mobile-shell. E2E 빌드를 만들어 켜 둔 시뮬레이터에 설치하고 flow 실행
-pnpm ios:sync:clean
+pnpm ios:sync:clean --e2e
 pnpm e2e:ios:build
 xcrun simctl install booted build/e2e/Build/Products/Release-iphonesimulator/Bunch.app
 pnpm e2e:ios
 ```
 
 - E2E 빌드는 `EXPO_PUBLIC_E2E=1`로 같은 기기의 http 웹만 열 수 있게 만든 Release 빌드다. 스토어 빌드에 쓰지 않으며, EAS production 빌드에 이 값이 있으면 `app.config.js`가 빌드를 멈춘다. EAS를 거치지 않는 Release 빌드(Xcode Archive 등)는 막지 않으므로 `.env.local`에 이 값을 남기지 않는다.
+- `--e2e`는 로그인 키가 없을 때 Archive용 sync가 멈추는 검사를 끈다. E2E는 소셜 로그인 키 없이 빌드하기 때문이다(CI도 같은 옵션으로 실행).
 - flow는 웹이 정한 문구(탭 이름 등)로 판정해 시뮬레이터 언어와 관계없이 같은 결과를 낸다. 시스템 문구(예: 「탭 막대」)는 판정에 쓰지 않는다.
 - 가짜 DB가 로그인·가입 완료 상태로 시작하고, 각 flow는 `clearState`로 저장된 상태 없이 시작한다. 알림 권한은 `launch-fresh.yaml`이 미리 허용한다(`permissions: notifications: allow`). 웹이 묻는 시스템 알림 창이 앱 화면을 덮으면 Maestro가 그 아래 요소를 찾지 못한다(2026-11-26 로컬 실행에서 번치 전환 시트 위를 덮은 것을 확인).
 - `known-issue` 태그 flow는 아직 고치지 않은 문제를 재현하므로 기본 실행에서 빠진다(`config.yaml`의 `excludeTags`). 따로 돌릴 때는 파일 경로로 실행한다(태그로 고르면 `excludeTags`와 겹쳐 아무 flow도 고르지 않음). 지금은 해당 flow가 없다: 시작 직후 입력 무시(`90-startup-first-input.yaml`)를 #520에서 고쳐 기본 실행에 넣었고, CI의 별도 확인 단계도 지웠다(2026-11-23). 다시 생기면 job을 막지 않는 단계를 둔다.
