@@ -109,7 +109,7 @@ const runBatch = async (
 ) => {
   // 앱을 떠난 직후에도 가공·presign·전송 넣기를 잠시 이어 감(시스템이 정한 시간 안)
   const task = module.beginBackgroundTask();
-  uploadActivity.add(photos.length);
+  uploadActivity.add(photos.map((photo) => photo.id));
   const sends: Promise<void>[] = [];
   // 끝(stored·uploaded·failed)을 알린 사진. Live Activity는 저장소 전송이 끝난 사진을 웹 결과 대기로 셈(ok는 stored만)
   const ended = new Set<string>();

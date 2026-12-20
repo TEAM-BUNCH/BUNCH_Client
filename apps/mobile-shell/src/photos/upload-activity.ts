@@ -40,6 +40,11 @@ let heartbeat: ReturnType<typeof setInterval> | undefined;
 // 저장소 전송을 마치고 웹 결과를 기다리는 사진 id별 수(웹이 알린 결과는 여기 있는 사진만 셈)
 // 「다시 시도」로 같은 id가 두 번 전송될 수 있어 수로 셈(웹은 id마다 결과를 한 번 알림)
 const awaitingIds = new Map<string, number>();
+// 보내는 중인 사진 id와, 전송이 끝나기 전에 웹이 먼저 정한 결과(웹이 이벤트 끊김으로 먼저 끝낸 경우)
+// 전송이 끝나면 기다리지 않고 이 결과로 셈. 보내는 중이 아닌 id의 결과는 버림
+// 「다시 시도」로 같은 id가 두 묶음에서 함께 보내질 수 있어 수로 셈
+const sendingIds = new Map<string, number>();
+const earlyResults = new Map<string, boolean>();
 let waitTimer: ReturnType<typeof setTimeout> | undefined;
 let waitExpired = false;
 type Widgets = {
@@ -131,6 +136,8 @@ const reset = () => {
   waitTimer = undefined;
   waitExpired = false;
   awaitingIds.clear();
+  sendingIds.clear();
+  earlyResults.clear();
   progress = EMPTY_PROGRESS;
   activity = null;
   thumbnail = undefined;
@@ -212,9 +219,10 @@ AppState.addEventListener('change', (state) => {
  * 저장소 전송을 마친 사진은 웹이 알린 결과(사진함에 들어갔는지)로 올린 수를 셈
  */
 export const uploadActivity = {
-  /** 묶음 시작: 보낼 사진 수를 더함 */
-  add(count: number) {
-    progress = addPhotos(progress, count);
+  /** 묶음 시작: 보낼 사진을 더함 */
+  add(ids: readonly string[]) {
+    progress = addPhotos(progress, ids.length);
+    for (const id of ids) sendingIds.set(id, (sendingIds.get(id) ?? 0) + 1);
     render();
   },
   /** 사진 하나의 쉘 단계 끝(저장소 전송을 마침·실패) */
@@ -222,15 +230,24 @@ export const uploadActivity = {
     const next = settlePhoto(progress, outcome);
     if (next === progress) return;
     progress = next;
-    if (outcome === 'stored') awaitingIds.set(id, (awaitingIds.get(id) ?? 0) + 1);
+    const sending = (sendingIds.get(id) ?? 0) - 1;
+    if (sending > 0) sendingIds.set(id, sending);
+    else sendingIds.delete(id);
+    const early = earlyResults.get(id);
+    earlyResults.delete(id);
+    if (outcome === 'stored' && early !== undefined) progress = confirmPhoto(progress, early);
+    else if (outcome === 'stored') awaitingIds.set(id, (awaitingIds.get(id) ?? 0) + 1);
     render();
   },
-  /** 웹이 정한 사진별 최종 결과(기다리던 사진만 셈) */
+  /** 웹이 정한 사진별 최종 결과(기다리던 사진만 셈, 아직 보내는 중이면 전송이 끝날 때 셈) */
   confirm(results: readonly { id: string; ok: boolean }[]) {
     let changed = false;
     for (const { id, ok } of results) {
       const count = awaitingIds.get(id);
-      if (!count) continue;
+      if (!count) {
+        if (sendingIds.has(id)) earlyResults.set(id, ok);
+        continue;
+      }
       awaitingIds.delete(id);
       for (let i = 0; i < count; i += 1) progress = confirmPhoto(progress, ok);
       changed = true;
