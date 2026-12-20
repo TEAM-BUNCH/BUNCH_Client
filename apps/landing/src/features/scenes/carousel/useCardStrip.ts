@@ -30,7 +30,8 @@ export function useCardStrip(layout: StageLayout, getStep: () => number) {
       try {
         const { createCardRenderer } = await import('./cardRenderer');
         if (!isStopped && canvasRef.current)
-          renderer = createCardRenderer(canvasRef.current, layout);
+          // 연결이 끊긴 동안에는 휘지 않는 카드로 대체
+          renderer = createCardRenderer(canvasRef.current, layout, setIsPlain);
       } catch {
         // WebGL을 쓸 수 없거나 파일을 받지 못하면 휘지 않는 카드로 대체
         if (!isStopped) setIsPlain(true);
