@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '../../../utils';
 import { PageCounter } from '../pageCounter';
+import { PhotoSlide } from './PhotoSlide.internal';
 
 export type PhotoCarouselItem = {
   src: string;
@@ -46,10 +47,6 @@ export const PhotoCarousel = <TPhoto extends PhotoCarouselItem>({
   className,
   ...props
 }: PhotoCarouselProps<TPhoto>) => {
-  // 불러오지 못한 주소의 사진은 숨겨 iOS 깨진 이미지 표시(파란 물음표) 대신 칸 바탕을 보임. 새 주소를 받으면 다시 보임
-  const [failedSrcs, setFailedSrcs] = useState<readonly string[]>([]);
-  // hero 출발 사진을 받은 뒤에는 lazy 해제: lazy 원본의 복사본은 한두 프레임 빈 칸으로 그려져 흰 깜빡임(#763)
-  const [heroLoaded, setHeroLoaded] = useState(false);
   const total = photos.length;
 
   return (
@@ -68,34 +65,16 @@ export const PhotoCarousel = <TPhoto extends PhotoCarouselItem>({
       )}
     >
       {photos.map((photo, index) => (
-        <div
+        <PhotoSlide
           // 순서로 둠: 주소로 두면 미리보기 → 원본으로 바뀔 때 칸이 새로 생겨 디코딩 전 한 프레임 빔(#678)
-          // 사진 순서는 정해져 있고 불러오기 실패 표시는 주소 기준(failedSrcs)
           key={index}
+          photo={photo}
+          first={index === 0}
+          heroKey={heroKey}
+          priority={priority}
           data-hero-exit-key={index === 0 ? heroKey : undefined}
-          // 화면 전환이 사진 대신 이 대체 이미지를 기다리게 알림(앱의 hero 가드)
-          data-hero-placeholder={photo.placeholderSrc}
-          // 사진을 받기 전·받지 못한 칸은 스켈레톤 색, 대신 보일 이미지가 있으면 그 위에
-          className="bg-surface-secondary rounded-r10 relative aspect-4/5 w-full shrink-0 snap-center snap-always overflow-hidden bg-cover bg-center"
-          style={
-            photo.placeholderSrc
-              ? { backgroundImage: `url(${JSON.stringify(photo.placeholderSrc)})` }
-              : undefined
-          }
+          className="rounded-r10"
         >
-          <img
-            src={photo.src}
-            alt={photo.alt ?? ''}
-            decoding={heroKey && index === 0 ? undefined : 'async'}
-            loading={index === 0 && (priority !== false || heroLoaded) ? undefined : 'lazy'}
-            fetchPriority={index === 0 && priority ? 'high' : undefined}
-            onLoad={index === 0 && heroKey ? () => setHeroLoaded(true) : undefined}
-            data-failed={failedSrcs.includes(photo.src) || undefined}
-            onError={() =>
-              setFailedSrcs((list) => (list.includes(photo.src) ? list : [...list, photo.src]))
-            }
-            className="absolute inset-0 size-full object-cover data-failed:opacity-0"
-          />
           {renderOverlay?.(photo, index)}
           {total > 1 ? (
             <PageCounter
@@ -104,7 +83,7 @@ export const PhotoCarousel = <TPhoto extends PhotoCarouselItem>({
               className="right-padding-p8 bottom-padding-p8 pointer-events-none absolute"
             />
           ) : null}
-        </div>
+        </PhotoSlide>
       ))}
     </div>
   );

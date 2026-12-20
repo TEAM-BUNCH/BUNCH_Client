@@ -60,6 +60,7 @@
 - Figma 인스턴스 바깥 틀은 `radius-r7`(14)이고 안의 사진이 `radius-r10`(24)이다. 겹친 결과 보이는 모서리는 24라 24만 썼다.
 - Figma 카드 높이는 430, 4:5(343 폭에서 429)와 1px 다르다. `BundlePhoto`와 같이 비율을 지켰다.
 - 허용되는 dependency: `PageCounter`, `cn`.
+- 사진 칸 하나(대체 이미지 배경, lazy·decode, 불러오기 실패 숨김)는 내부 전용 `PhotoSlide.internal.tsx`가 맡고, `BundlePhoto` thumbnail도 같은 칸을 쓴다(SonarQube 새 코드 중복률 조건, #876). 실패 표시는 칸마다 마지막으로 실패한 주소 기준이다.
 - Storybook: `Default`(2장), `FourPhotos`, `SinglePhoto`, `LoadFailed`.
 
 ## 확인할 항목
