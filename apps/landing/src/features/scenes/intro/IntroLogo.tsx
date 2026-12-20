@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import { Wordmark } from '@/shared/components/Wordmark';
-import { WORDMARK_COLUMNS, WORDMARK_MODULES, WORDMARK_ROWS } from '@/shared/constants/wordmark';
+import { Wordmark } from './Wordmark';
+import { WORDMARK_COLUMNS, WORDMARK_MODULES, WORDMARK_ROWS } from './wordmarkModules';
 
 const toPercent = (count: number, total: number) => `${(count / total) * 100}%`;
 // 조립이 끝나면 조각 사이에 실선이 비치지 않도록 한 장짜리 로고로 덮는 시각
