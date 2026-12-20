@@ -9,6 +9,7 @@ import { getScrollSegments } from '../lib/scrollPace';
 import { STAGE_QUERY, type StageLayout } from '../lib/stage';
 import { createPopTimeline } from '../popCards/popTimeline';
 import { createRingTimeline } from '../ring/ringTimeline';
+import { createVideoTimeline } from '../video/videoTimeline';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
@@ -47,7 +48,8 @@ export function useSceneScroll(rootRef: RefObject<HTMLElement | null>, layout: S
         .add(createIntroTimeline(root, layout), 0)
         .add(createCarouselTimeline(root, layout), 0)
         .add(createPopTimeline(root, layout), 0)
-        .add(createRingTimeline(root, layout), 0);
+        .add(createRingTimeline(root, layout), 0)
+        .add(createVideoTimeline(root), 0);
       sceneRef.current = scene;
       const scroll = gsap.timeline({
         defaults: { ease: 'none', immediateRender: false },
