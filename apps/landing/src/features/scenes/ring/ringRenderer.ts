@@ -6,6 +6,7 @@ import {
   ShaderMaterial,
   WebGLRenderer,
 } from 'three';
+import { watchContextLoss } from '../lib/contextLoss';
 import { createPhotoTextures } from '../lib/photoTextures';
 import { PANEL_STEP, RING, RING_CANVAS_HEIGHT, RING_PANELS } from './ringLayout';
 
@@ -45,8 +46,14 @@ void main() {
   gl_FragColor = vec4(texture2D(photo, at).rgb * inside, inside);
 }`;
 
-/** 사진이 붙은 원통을 WebGL로 그림. WebGL을 쓸 수 없으면 예외 발생 */
-export function createRingRenderer(canvas: HTMLCanvasElement) {
+/**
+ * 사진이 붙은 원통을 WebGL로 그림. WebGL을 쓸 수 없으면 예외 발생.
+ * 쓰는 중에 GPU 연결이 끊기거나 돌아오면 `onLostChange`로 알림
+ */
+export function createRingRenderer(
+  canvas: HTMLCanvasElement,
+  onLostChange: (isLost: boolean) => void,
+) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
   const scene = new Scene();
   const fieldOfView = (Math.atan(RING_CANVAS_HEIGHT / 2 / perspective) * 360) / Math.PI;
@@ -92,8 +99,7 @@ export function createRingRenderer(canvas: HTMLCanvasElement) {
     lastAngle = angle;
   };
 
-  // GPU 연결이 끊겼다 돌아오면 캔버스가 비어 있음
-  canvas.addEventListener('webglcontextrestored', redraw);
+  const unwatch = watchContextLoss(canvas, { redraw, onLostChange });
   photos.load(renderer.compileAsync(scene, camera));
 
   const resize = () => {
@@ -115,7 +121,7 @@ export function createRingRenderer(canvas: HTMLCanvasElement) {
       if (angle !== lastAngle) render(angle);
     },
     dispose() {
-      canvas.removeEventListener('webglcontextrestored', redraw);
+      unwatch();
       observer.disconnect();
       photos.dispose();
       panels.forEach(({ mesh }) => mesh.material.dispose());

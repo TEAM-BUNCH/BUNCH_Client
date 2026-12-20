@@ -1,5 +1,6 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { createRingRenderer } from './ringRenderer';
 import { PREPAINT } from '../lib/prepaint';
 import { getScrollSegments } from '../lib/scrollPace';
 import { getGauge, getTargetAngle, PANEL_STEP, RING, RING_PANELS, RING_STEP } from './ringLayout';
@@ -79,6 +80,22 @@ describe('04 링 장면', () => {
       const ring = container.querySelector<HTMLElement>('.transform-3d');
       expect(parseFloat(ring?.style.getPropertyValue('--ring-angle') ?? '')).toBeLessThan(0);
     });
+  });
+
+  it('그리는 중에 WebGL 연결이 끊기면 휘지 않는 사진으로 링을 만들고, 돌아오면 치운다', async () => {
+    const create = vi.fn<typeof createRingRenderer>(() => ({ draw: vi.fn(), dispose: vi.fn() }));
+    vi.doMock('./ringRenderer', () => ({ createRingRenderer: create }));
+    const { container } = render(<RingScene layout="desktop" getStep={() => RING_STEP.turned} />);
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    const onLostChange = create.mock.calls[0]?.[1];
+    expect(container.querySelector('img')).not.toBeInTheDocument();
+
+    act(() => onLostChange?.(true));
+    expect(container.querySelectorAll('img')).toHaveLength(RING_PANELS.length);
+
+    act(() => onLostChange?.(false));
+    expect(container.querySelector('img')).not.toBeInTheDocument();
+    vi.doUnmock('./ringRenderer');
   });
 
   it('정지 화면은 정면과 양옆 사진, 문구를 보여 준다', () => {

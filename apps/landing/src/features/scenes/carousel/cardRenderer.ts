@@ -12,6 +12,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { StageLayout } from '../lib/stage';
+import { watchContextLoss } from '../lib/contextLoss';
 import { createPhotoTextures } from '../lib/photoTextures';
 import { CARD, STILL_STRIP, type StripFrame } from './cardStrip';
 import { CANVAS_AREA, getFrameCenter } from './carouselLayout';
@@ -159,14 +160,7 @@ export function createCardRenderer(
     lastFrame = frame;
   };
 
-  // 다른 앱에 다녀오는 등으로 GPU 연결이 끊기면 캔버스가 비고, 돌아온 뒤에도 다시 그려야 보임
-  const handleLost = () => onLostChange(true);
-  const handleRestored = () => {
-    redraw();
-    onLostChange(false);
-  };
-  canvas.addEventListener('webglcontextlost', handleLost);
-  canvas.addEventListener('webglcontextrestored', handleRestored);
+  const unwatch = watchContextLoss(canvas, { redraw, onLostChange });
 
   // 셰이더도 카드를 처음 그리는 순간 끊기지 않도록 먼저 준비
   photos.load(renderer.compileAsync(scene, camera));
@@ -189,8 +183,7 @@ export function createCardRenderer(
       if (frame.key !== lastFrame?.key) render(frame);
     },
     dispose() {
-      canvas.removeEventListener('webglcontextlost', handleLost);
-      canvas.removeEventListener('webglcontextrestored', handleRestored);
+      unwatch();
       observer.disconnect();
       photos.dispose();
       cards.forEach(({ mesh }) => mesh.material.dispose());

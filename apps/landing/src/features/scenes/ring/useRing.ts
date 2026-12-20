@@ -26,7 +26,9 @@ export function useRing(getStep: () => number) {
       isLoading = true;
       try {
         const { createRingRenderer } = await import('./ringRenderer');
-        if (!isStopped && canvasRef.current) renderer = createRingRenderer(canvasRef.current);
+        if (!isStopped && canvasRef.current)
+          // 연결이 끊긴 동안에는 휘지 않는 사진으로 대체
+          renderer = createRingRenderer(canvasRef.current, setIsPlain);
       } catch {
         // WebGL을 쓸 수 없거나 파일을 받지 못하면 휘지 않는 사진으로 대체
         if (!isStopped) setIsPlain(true);
