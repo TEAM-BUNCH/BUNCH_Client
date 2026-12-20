@@ -1,31 +1,52 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { server } from '@/mocks/server';
 import { shouldReportApiError } from '@/shared/lib/reportApiError';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
+import type * as AppVersionPolicy from '../lib/appVersionPolicy';
 import { appUpdateKeys } from '../queries/keys';
 import { AppUpdateDialog, UPDATE_CHECK_WAIT_MS } from './AppUpdateDialog';
 
 const shell = vi.hoisted(() => ({
   inShell: true,
   hasVersion: true,
+  // 탭 화면 WebView의 탭 ID, 첫 화면은 null
+  tab: 'bunch' as string | null,
   // 기본은 최소 버전 이상(시작 판정이 막지 않음), 서버 답으로 막는지 봄
   getAppVersion: vi.fn(() => Promise.resolve({ version: '9.0.0', build: '7' })),
 }));
 vi.mock('@/shared/bridge/client', () => ({
   isNativeShell: () => shell.inShell,
+  nativeShellTab: () => shell.tab,
   hasNativeMethod: () => shell.hasVersion,
   appBridge: { getAppVersion: shell.getAppVersion },
 }));
 // 스플래시를 붙잡는 표시와 준비 신호는 호출만 기록(모듈 상태가 테스트 사이에 남지 않게)
-const startup = vi.hoisted(() => ({
-  notifyAppReady: vi.fn(),
-  updateCheckGate: { begin: vi.fn(), done: vi.fn() },
-}));
+const startup = vi.hoisted(() => {
+  // 이 WebView가 스플래시를 걷는 신호를 보냈는지. 보내면 기다리던 쪽을 부름
+  const ready = { sent: true, waiting: new Set<() => void>() };
+  return {
+    ready,
+    notifyAppReady: vi.fn(),
+    updateCheckGate: { begin: vi.fn(), done: vi.fn() },
+    whenAppReadySent: (listener: () => void) => {
+      if (ready.sent) listener();
+      else ready.waiting.add(listener);
+      return () => ready.waiting.delete(listener);
+    },
+  };
+});
 vi.mock('@/shared/bridge/appReady', () => startup);
+// 최신 버전을 최소 버전(1.2.6)보다 높여 선택 안내 구간(1.2.6 이상 2.0.0 미만)을 만듦
+vi.mock('../lib/appVersionPolicy', async (importOriginal) => ({
+  ...(await importOriginal<typeof AppVersionPolicy>()),
+  LATEST_APP_VERSION: '2.0.0',
+}));
+const FORCED = { name: '업데이트가 필요해요' };
+const OPTIONAL = { name: 'BUNCH의 새 업데이트가 있어요' };
 
 const respond = (updateRequired: boolean, seen: URLSearchParams[] = []) =>
   server.use(
@@ -53,8 +74,12 @@ describe('AppUpdateDialog', () => {
   afterEach(() => {
     shell.inShell = true;
     shell.hasVersion = true;
+    shell.tab = 'bunch';
     vi.clearAllMocks();
     vi.useRealTimers();
+    window.localStorage.clear();
+    startup.ready.sent = true;
+    startup.ready.waiting.clear();
     // 테스트가 중간에 실패해도 바꾼 쉘 응답이 다음 테스트로 새지 않게
     shell.getAppVersion.mockReset();
   });
@@ -116,7 +141,9 @@ describe('AppUpdateDialog', () => {
     respond(false);
     const state = await settled(renderDialog());
     expect(state?.data).toBe(false);
-    await vi.waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('alertdialog', FORCED)).not.toBeInTheDocument(),
+    );
   });
 
   it('서버 확인이 실패하면 시작 판정을 유지한다', async () => {
@@ -211,5 +238,108 @@ describe('AppUpdateDialog', () => {
     respond(true, seen);
     renderDialog();
     expect(seen).toHaveLength(0);
+  });
+
+  describe('선택 업데이트 안내(#849)', () => {
+    const KEY = 'bunch:app-update-suggested';
+    const atLatestMinusOne = () => {
+      shell.getAppVersion.mockResolvedValue({ version: '1.3.0', build: '1' });
+      respond(false);
+    };
+
+    it('최신 버전보다만 낮으면 닫을 수 있는 안내를 띄우고 띄운 버전을 기록한다', async () => {
+      atLatestMinusOne();
+      renderDialog();
+
+      const dialog = await screen.findByRole('alertdialog', OPTIONAL);
+      expect(dialog).toHaveAccessibleDescription('지금 업데이트하고 새로워진 BUNCH를 만나 보세요.');
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: '나중에' })).toHaveFocus());
+      expect(window.localStorage.getItem(KEY)).toBe('2.0.0');
+      // 스플래시를 붙잡아 두거나 직접 걷지 않음(첫 화면이 걷음)
+      expect(startup.notifyAppReady).not.toHaveBeenCalled();
+
+      await userEvent.click(screen.getByRole('button', { name: '나중에' }));
+      await vi.waitFor(() =>
+        expect(screen.queryByRole('alertdialog', OPTIONAL)).not.toBeInTheDocument(),
+      );
+    });
+
+    it('한 번 띄운 버전은 다음에 앱을 열어도 다시 띄우지 않는다', async () => {
+      window.localStorage.setItem(KEY, '2.0.0');
+      atLatestMinusOne();
+      await settled(renderDialog());
+      await vi.waitFor(() => expect(startup.updateCheckGate.done).toHaveBeenCalled());
+      expect(screen.queryByRole('alertdialog', OPTIONAL)).not.toBeInTheDocument();
+    });
+
+    it('스플래시를 걷는 신호를 보낸 WebView만, 보낸 뒤에 띄운다(미리 그려진 탭은 띄우지 않음)', async () => {
+      startup.ready.sent = false;
+      atLatestMinusOne();
+      await settled(renderDialog());
+      await vi.waitFor(() => expect(startup.ready.waiting.size).toBe(1));
+      expect(screen.queryByRole('alertdialog', OPTIONAL)).not.toBeInTheDocument();
+      expect(window.localStorage.getItem(KEY)).toBeNull();
+
+      startup.ready.sent = true;
+      act(() => startup.ready.waiting.forEach((listener) => listener()));
+      expect(await screen.findByRole('alertdialog', OPTIONAL)).toBeInTheDocument();
+    });
+
+    it('「업데이트」는 안내를 연 채 App Store로 이동한다', async () => {
+      atLatestMinusOne();
+      renderDialog();
+      await screen.findByRole('alertdialog', OPTIONAL);
+
+      const assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, assign });
+      await userEvent.click(screen.getByRole('button', { name: '업데이트' }));
+      expect(assign).toHaveBeenCalledWith('https://apps.apple.com/app/id6834488511');
+      expect(screen.getByRole('alertdialog', OPTIONAL)).toBeInTheDocument();
+      vi.unstubAllGlobals();
+    });
+
+    it('첫 화면은 띄울 때 기록하지 않고 「나중에」·「업데이트」를 누를 때 기록한다(탭 화면으로 넘어가며 버려질 수 있음)', async () => {
+      shell.tab = null;
+      atLatestMinusOne();
+      renderDialog();
+      await screen.findByRole('alertdialog', OPTIONAL);
+      expect(window.localStorage.getItem(KEY)).toBeNull();
+
+      const assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, assign });
+      await userEvent.click(screen.getByRole('button', { name: '업데이트' }));
+      expect(window.localStorage.getItem(KEY)).toBe('2.0.0');
+      vi.unstubAllGlobals();
+
+      window.localStorage.clear();
+      await userEvent.click(screen.getByRole('button', { name: '나중에' }));
+      expect(window.localStorage.getItem(KEY)).toBe('2.0.0');
+    });
+
+    it('ESC로 닫는다(바깥 누르기는 닫지 않음)', async () => {
+      atLatestMinusOne();
+      renderDialog();
+      await screen.findByRole('alertdialog', OPTIONAL);
+      await userEvent.keyboard('{Escape}');
+      await vi.waitFor(() =>
+        expect(screen.queryByRole('alertdialog', OPTIONAL)).not.toBeInTheDocument(),
+      );
+    });
+
+    it('강제 업데이트가 필요하면 선택 안내는 띄우지 않고 기록도 하지 않는다', async () => {
+      shell.getAppVersion.mockResolvedValue({ version: '1.0.0', build: '7' });
+      respond(true);
+      renderDialog();
+      await screen.findByRole('alertdialog', FORCED);
+      expect(screen.queryByRole('alertdialog', OPTIONAL)).not.toBeInTheDocument();
+      expect(window.localStorage.getItem(KEY)).toBeNull();
+    });
+
+    it('최신 버전 이상이면 안내하지 않는다', async () => {
+      respond(false);
+      await settled(renderDialog());
+      await vi.waitFor(() => expect(startup.updateCheckGate.done).toHaveBeenCalled());
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
   });
 });
