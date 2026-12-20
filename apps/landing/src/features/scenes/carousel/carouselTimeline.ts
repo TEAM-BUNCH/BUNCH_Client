@@ -43,7 +43,7 @@ export function createCarouselTimeline(root: HTMLElement, layout: StageLayout) {
         3.6,
       )
       .to(photo, { autoAlpha: 0, duration: 0.1, ease: 'none' }, 4.4)
-      // 카드 흐름이 끝날 때까지 장면 시각이 진행되도록 길이 확보
-      .set({}, {}, STRIP_STEP.end)
+      // 카드가 다 멈춘 뒤 03으로 넘어가며 사라짐
+      .to(phone, { autoAlpha: 0, duration: 0.25 }, STRIP_STEP.end)
   );
 }

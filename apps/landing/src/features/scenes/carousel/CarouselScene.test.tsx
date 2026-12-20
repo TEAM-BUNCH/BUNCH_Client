@@ -2,10 +2,15 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { STRIP_STEP } from './cardStrip';
 import { CarouselScene } from './CarouselScene';
+import { useCardStrip } from './useCardStrip';
+
+function TestCarousel({ getStep }: { getStep: () => number }) {
+  return <CarouselScene layout="desktop" strip={useCardStrip('desktop', getStep)} />;
+}
 
 const renderAt = (initialStep: number) => {
   let step = initialStep;
-  const { container } = render(<CarouselScene layout="desktop" getStep={() => step} />);
+  const { container } = render(<TestCarousel getStep={() => step} />);
   return {
     moveTo: (next: number) => {
       step = next;

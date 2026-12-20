@@ -68,6 +68,8 @@ export function useCardStrip(layout: StageLayout, getStep: () => number) {
   return { canvasRef, plainCardsRef, activeIndex, isNear, isPlain };
 }
 
+export type CardStrip = ReturnType<typeof useCardStrip>;
+
 function placePlainCards(container: HTMLElement, { cards }: StripFrame) {
   cards.forEach(({ left, top, opacity, distance }, index) => {
     const element = container.children[index];
