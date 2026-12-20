@@ -4,7 +4,9 @@ import {
   addPhotos,
   clampBody,
   EMPTY_PROGRESS,
+  confirmPhoto,
   isFinished,
+  isSent,
   isOkStatus,
   isStorageUrl,
   parsePresignResults,
@@ -144,15 +146,32 @@ test('응답 본문은 계약 상한까지만 넘긴다', () => {
 test('여러 묶음을 합쳐 세고, 모두 응답받으면 끝난 것으로 본다', () => {
   let progress = addPhotos(EMPTY_PROGRESS, 2);
   progress = addPhotos(progress, 1);
-  progress = settlePhoto(progress, true);
-  progress = settlePhoto(progress, false);
-  assert.deepEqual(progress, { total: 3, settled: 2, failed: 1 });
+  progress = settlePhoto(progress, 'failed');
+  progress = settlePhoto(progress, 'failed');
+  assert.deepEqual(progress, { total: 3, settled: 2, failed: 2, awaiting: 0 });
   assert.equal(isFinished(progress), false);
-  progress = settlePhoto(progress, true);
+  progress = settlePhoto(progress, 'failed');
   assert.equal(isFinished(progress), true);
   // 넘치게 셀 수 없음
-  assert.equal(settlePhoto(progress, true).settled, 3);
+  assert.deepEqual(settlePhoto(progress, 'stored'), progress);
   assert.equal(isFinished(EMPTY_PROGRESS), false);
+});
+
+test('저장소 전송만 끝난 사진은 웹 결과가 올 때까지 끝난 것으로 보지 않는다', () => {
+  let progress = addPhotos(EMPTY_PROGRESS, 3);
+  progress = settlePhoto(progress, 'stored');
+  progress = settlePhoto(progress, 'stored');
+  progress = settlePhoto(progress, 'failed');
+  assert.deepEqual(progress, { total: 3, settled: 3, failed: 1, awaiting: 2 });
+  assert.equal(isSent(progress), true);
+  assert.equal(isFinished(progress), false);
+  progress = confirmPhoto(progress, true);
+  progress = confirmPhoto(progress, false);
+  assert.deepEqual(progress, { total: 3, settled: 3, failed: 2, awaiting: 0 });
+  assert.equal(isSent(progress), false);
+  assert.equal(isFinished(progress), true);
+  // 기다리는 사진이 없으면 더 세지 않음
+  assert.deepEqual(confirmPhoto(progress, false), progress);
 });
 
 test('2xx만 성공으로 센다', () => {

@@ -2,6 +2,7 @@ import { HStack, Image, ProgressView, Spacer, Text, VStack } from '@expo/ui/swif
 import {
   accessibilityHidden,
   accessibilityLabel,
+  activityBackgroundTint,
   aspectRatio,
   clipShape,
   font,
@@ -24,6 +25,10 @@ export type UploadActivityProps = {
   settled: number;
   failed: number;
   finished: boolean;
+  /** iOS 26 이상: 잠금 화면 카드를 알림과 같은 유리 재질로(확장 런타임은 OS 버전을 몰라 앱이 넘김) */
+  glass?: boolean;
+  /** 모두 보냈지만 사진함에 들어갔는지는 모른 채 끝남(앱을 떠나 웹 결과를 받지 못함) */
+  sent?: boolean;
   /** 위젯 폴더(App Group)에 둔 썸네일 file:// 경로. 없으면 사진 기호 */
   thumbnail?: string;
   /** 위젯 폴더에 둔 앱 표시(앱 아이콘) file:// 경로. 없으면 비움 */
@@ -42,34 +47,45 @@ function UploadActivity(props: UploadActivityProps, environment: LiveActivityEnv
   const brand = '#777ff2';
   const success = '#26e26a';
   const fail = '#f04d29';
-  // 바탕은 칠하지 않아 시스템 기본, 글자도 시스템 기본 색이라 바탕에 맞춰 바뀜(#675). 실패 색만 고정
+  // 글자는 시스템 기본 색이라 바탕에 맞춰 바뀜(#675). 실패 색만 고정
+  // 잠금 화면 바탕: 틴트를 안 주면 iOS 26 실기기는 불투명 카드(배경화면 밝기로 검정·흰색). 투명 틴트를 줘야 알림과 같은 유리 재질
+  // iOS 26 미만은 투명 틴트면 라이트 모드 글자가 안 읽혀 시스템 기본 카드 그대로
+  const banner = props.glass ? [activityBackgroundTint('transparent')] : [];
   const primary = { type: 'hierarchical', style: 'primary' } as const;
   const secondary = { type: 'hierarchical', style: 'secondary' } as const;
 
-  const stale = environment.isStale === true && !props.finished;
+  // 끝난 화면: 사진함에 들어간 것을 확인함(finished) 또는 보내기만 확인함(sent)
+  const ended = props.finished || props.sent === true;
+  const stale = environment.isStale === true && !ended;
   const ratio = props.total > 0 ? props.settled / props.total : 0;
-  const title = props.finished
+  const title = ended
     ? props.failed > 0
       ? `${props.failed}장 못 올렸어요`
-      : `${props.total}장 올렸어요`
+      : props.finished
+        ? `${props.total}장 올렸어요`
+        : `${props.total}장 보냈어요`
     : '사진함에 올리는 중';
   // 진행 중은 숫자만: 앱을 떠나 멈추면 가공 전 사진은 돌아와야 이어져 「계속 올린다」고 하지 않음(결정 기록 033)
   const detail = stale
     ? '앱으로 돌아오면 이어서 보여요'
-    : props.finished
+    : ended
       ? props.failed > 0
         ? '사진함에서 다시 시도할 수 있어요'
-        : '사진함에 들어갔어요'
+        : props.finished
+          ? '사진함에 들어갔어요'
+          : '곧 사진함에 보여요'
       : `${props.total}장 중 ${props.settled}장`;
   // 실패 빨강은 늘 검은 아일랜드에서만. 잠금 화면 카드는 바탕이 밝게 그려지는 OS에서도 읽히게 시스템 글자색(문구로 실패 전달)
-  const titleColor = props.finished && props.failed > 0 ? fail : primary;
+  const titleColor = ended && props.failed > 0 ? fail : primary;
   // VoiceOver: 진행 원·기호 대신 읽을 문구(숫자 「5/12」를 슬래시로 읽지 않게)
-  // 응답받은 수(settled)에는 실패도 들어 있어 올린 수와 실패 수를 나눠 읽음
-  const uploaded = props.settled - props.failed;
+  // 응답받은 수(settled)에는 실패도 들어 있어 보낸 수와 실패 수를 나눠 읽음. 사진함 확정 전이라 「올림」 대신 「보냄」
+  const sentCount = props.settled - props.failed;
   const progressLabel = stale
     ? detail
-    : `${props.total}장 중 ${uploaded}장 올림${props.failed > 0 ? `, ${props.failed}장 실패` : ''}`;
-  const statusLabel = props.finished ? title : progressLabel;
+    : `${props.total}장 중 ${sentCount}장 보냄${props.failed > 0 ? `, ${props.failed}장 실패` : ''}`;
+  // 「보냈어요」는 아직 확정 전이라 뒤 문구까지 읽음
+  const sentOnly = ended && !props.finished && props.failed === 0;
+  const statusLabel = sentOnly ? `${title}, ${detail}` : ended ? title : progressLabel;
 
   // compact는 원형(Figma 24px·반지름 12), 나머지는 둥근 사각(36px·반지름 8)
   const thumbnail = (size: number, round = false) =>
@@ -123,13 +139,25 @@ function UploadActivity(props: UploadActivityProps, environment: LiveActivityEnv
         ]}
       />
     ) : null;
-  const status = props.finished ? (
+  // 보내기만 확인한 끝은 완료 체크 대신 중립색 종이비행기(확정 성공과 모양으로 구분)
+  const sentMark = (labelled: boolean) => (
+    <Image
+      systemName="paperplane.fill"
+      modifiers={[
+        foregroundStyle(secondary),
+        labelled ? accessibilityLabel(statusLabel) : accessibilityHidden(true),
+      ]}
+    />
+  );
+  const status = ended ? (
     props.failed > 0 ? (
       <Image
         systemName="exclamationmark.circle.fill"
         color={fail}
         modifiers={[accessibilityLabel(statusLabel)]}
       />
+    ) : sentOnly ? (
+      sentMark(true)
     ) : (
       <Image systemName="checkmark" color={success} modifiers={[accessibilityLabel(statusLabel)]} />
     )
@@ -139,11 +167,11 @@ function UploadActivity(props: UploadActivityProps, environment: LiveActivityEnv
   // Figma 진행 바 높이 6px: 위젯의 선형 진행(약 4pt)을 세로로 1.5배
   const bar = (
     <ProgressView
-      value={props.finished ? 1 : ratio}
+      value={ended ? 1 : ratio}
       modifiers={[
         progressViewStyle('linear'),
         scaleEffect({ x: 1, y: 1.5 }),
-        tint(props.finished && props.failed > 0 ? fail : brand),
+        tint(ended && props.failed > 0 ? fail : brand),
         // 같은 진행을 글로 이미 읽으므로 막대는 읽지 않음
         accessibilityHidden(true),
       ]}
@@ -182,7 +210,9 @@ function UploadActivity(props: UploadActivityProps, environment: LiveActivityEnv
       >
         {title}
       </Text>
-      {props.failed > 0 ? null : (
+      {props.failed > 0 ? null : sentOnly ? (
+        sentMark(false)
+      ) : (
         <Image systemName="checkmark" color={success} modifiers={[accessibilityHidden(true)]} />
       )}
     </HStack>
@@ -197,16 +227,16 @@ function UploadActivity(props: UploadActivityProps, environment: LiveActivityEnv
       {thumbnail(36)}
     </HStack>
   );
-  // 잠금 화면 카드는 시스템이 여백을 주지 않아 Figma 카드 안쪽 여백 16px을 직접 둠. 바탕은 칠하지 않아 시스템 재질
+  // 잠금 화면 카드는 시스템이 여백을 주지 않아 Figma 카드 안쪽 여백 16px을 직접 둠
   return {
     banner: (
-      <VStack spacing={12} modifiers={[padding({ all: 16 })]}>
+      <VStack spacing={12} modifiers={[padding({ all: 16 }), ...banner]}>
         {row}
-        {props.finished ? null : bar}
+        {ended ? null : bar}
       </VStack>
     ),
     compactLeading: thumbnail(24, true),
-    compactTrailing: props.finished ? (
+    compactTrailing: ended ? (
       finishedCompact
     ) : (
       <HStack spacing={6}>
@@ -223,7 +253,7 @@ function UploadActivity(props: UploadActivityProps, environment: LiveActivityEnv
         {ring(20, false)}
       </HStack>
     ),
-    minimal: props.finished ? status : ring(22),
+    minimal: ended ? status : ring(22),
     // 펼친 아일랜드도 「앱 표시 | 글 | 사진」 한 줄과 막대를 아래 영역에 함께 둠
     // 양옆 영역은 카메라 옆(위), 가운데는 카메라 아래라 나눠 두면 한 줄로 맞지 않음(시뮬레이터 확인)
     // 아일랜드 아래 모서리가 크게 둥글어 막대 끝이 잘리지 않게 옆·아래 여백을 둠
@@ -231,7 +261,7 @@ function UploadActivity(props: UploadActivityProps, environment: LiveActivityEnv
     expandedBottom: (
       <VStack spacing={10} modifiers={[padding({ horizontal: 8, bottom: 14 })]}>
         {row}
-        {props.finished ? null : bar}
+        {ended ? null : bar}
       </VStack>
     ),
   };

@@ -111,13 +111,13 @@ const runBatch = async (
   const task = module.beginBackgroundTask();
   uploadActivity.add(photos.length);
   const sends: Promise<void>[] = [];
-  // 끝(stored·uploaded·failed)을 알린 사진. Live Activity는 저장소 전송이 끝난 사진을 성공으로 셈
+  // 끝(stored·uploaded·failed)을 알린 사진. Live Activity는 저장소 전송이 끝난 사진을 웹 결과 대기로 셈(ok는 stored만)
   const ended = new Set<string>();
   const end = (event: PickedPhotoUpload, ok: boolean) => {
     if (ended.has(event.id)) return;
     ended.add(event.id);
     safePost(post, event);
-    uploadActivity.settle(ok);
+    uploadActivity.settle(event.id, ok ? 'stored' : 'failed');
   };
   const failed = (id: string) =>
     end({ type: 'failed', uploadBatchId, id, reason: 'network' }, false);
