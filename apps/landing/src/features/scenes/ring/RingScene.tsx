@@ -83,7 +83,7 @@ type PlainRingProps = {
 
 /** 휘지 않는 사진을 둥글게 세운 링. 동작 줄이기의 정지 화면과 WebGL을 쓸 수 없는 기기에서 사용 */
 function PlainRing({ movingRef }: PlainRingProps) {
-  const { radius, perspective, panelWidth, panelHeight } = RING;
+  const { radius, perspective, panelWidth, panelHeight, panelRadius } = RING;
 
   return (
     <div className="absolute" style={{ perspective: stagePx(perspective) }}>
@@ -105,6 +105,7 @@ function PlainRing({ movingRef }: PlainRingProps) {
                   top: stagePx(-panelHeight / 2),
                   width: stagePx(panelWidth),
                   height: stagePx(panelHeight),
+                  borderRadius: stagePx(panelRadius),
                   transform: `rotateY(${position * PANEL_STEP}deg) translateZ(${stagePx(radius)})`,
                 }}
               >

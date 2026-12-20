@@ -20,6 +20,7 @@ export const RING = {
   panelAngle: 32.1,
   panelWidth: 710,
   panelHeight: 500,
+  panelRadius: 8,
 };
 
 /** 이웃한 사진의 가운데까지 각도. 사진 사이의 빈틈 포함 */

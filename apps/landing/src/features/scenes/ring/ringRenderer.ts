@@ -12,8 +12,10 @@ import { PANEL_STEP, RING, RING_CANVAS_HEIGHT, RING_PANELS } from './ringLayout'
 const MAX_PIXEL_RATIO = 2;
 // 곡면으로 보이도록 사진 한 장을 세로로 나누는 칸 수
 const PANEL_SLICES = 24;
-const { radius, perspective, panelAngle, panelHeight } = RING;
+const { radius, perspective, panelAngle, panelHeight, panelRadius } = RING;
 const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+// 원통에 감긴 사진을 편 길이. 모서리가 찌그러지지 않게 계산하는 기준
+const PANEL_LENGTH = radius * toRadians(panelAngle);
 
 // 평면을 원통에 감아 붙임. 정면 사진의 가운데가 깊이 0
 const VERTEX_SHADER = `
@@ -36,7 +38,11 @@ uniform sampler2D photo;
 varying vec2 at;
 
 void main() {
-  gl_FragColor = vec4(texture2D(photo, at).rgb, 1.0);
+  vec2 size = vec2(${PANEL_LENGTH.toFixed(1)}, ${panelHeight.toFixed(1)});
+  vec2 corner = abs(at * size - size * 0.5) - (size * 0.5 - ${panelRadius.toFixed(1)});
+  float edge = length(max(corner, 0.0)) + min(max(corner.x, corner.y), 0.0) - ${panelRadius.toFixed(1)};
+  float inside = clamp(0.5 - edge / max(fwidth(edge), 0.0001), 0.0, 1.0);
+  gl_FragColor = vec4(texture2D(photo, at).rgb * inside, inside);
 }`;
 
 /** 사진이 붙은 원통을 WebGL로 그림. WebGL을 쓸 수 없으면 예외 발생 */
@@ -67,6 +73,8 @@ export function createRingRenderer(canvas: HTMLCanvasElement) {
       vertexShader: VERTEX_SHADER,
       fragmentShader: FRAGMENT_SHADER,
       uniforms: { photo: texture, angle },
+      transparent: true,
+      premultipliedAlpha: true,
     });
     const mesh = new Mesh(geometry, material);
     mesh.frustumCulled = false;
