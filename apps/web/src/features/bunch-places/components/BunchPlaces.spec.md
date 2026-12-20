@@ -57,6 +57,7 @@
 - Component mapping: `PageShell`, `Header`+`HeaderIconButton`, `PlaceMemberFilter`(feature, `ChipButton` solid·avatar 변형, radio 그룹), `LocationCard`, `MoreMenuSheet`(왼쪽 아이콘, 오른쪽 화살표 없음, 「취소」), `ConfirmDialog`(solid: 취소 왼쪽·콕에서 빼기 오른쪽), `toast`.
 - 칩: 높이 40, 칩 사이 6, 「전체」 좌우 12, 멤버 칩 왼쪽 8·오른쪽 10, 프로필 이미지 24. 선택 칩은 `surface-inversed` + 흰 글자. 방향키로 옮기면 바로 선택되고 Tab은 선택된 칩 하나에만 머문다(photo-box의 `MemberFilter`와 같은 방식이며, 이름 뒤 숫자를 괄호 없이 붙여 feature 간 import를 피해 따로 둔다).
 - 간격: 헤더 아래 칩 위 16, 칩 아래 첫 카드 24, 카드 사이 4, 좌우 16.
+- 목록은 홈 인디케이터 뒤까지 스크롤된다(route의 `data-bottom-bleed="settled"`, 알림 목록과 같음, 2026-12-20). 칸이 있으면 카드가 아래 흰 칸 위에서 잘려 끝났다. 번치 홈에서 들어올 때는 바로, 번들 상세에서 돌아올 때는 전환이 끝난 뒤 칸을 없앤다. 목록 아래 여백과 포커스 스크롤 여백에 Safe Area를 더해 마지막 카드와 포커스가 홈 인디케이터 위에서 멈춘다.
 - Keyboard·focus·accessible name: 더보기 버튼 이름은 「{장소 이름} 더보기」. 카드 버튼과 더보기는 따로 포커스된다. 시트·모달은 열기 전 초점으로 돌아간다(Base UI).
 - Responsive·긴 텍스트·overflow: 장소 이름·주소는 한 줄 말줄임, 「{번치} | {번들}」은 번들 제목만 말줄임(`LocationCard`). 칩이 화면을 넘으면 가로 스크롤. 빈 상태 설명은 `break-keep`.
 
