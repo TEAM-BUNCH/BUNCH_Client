@@ -17,12 +17,14 @@ vi.mock('@/features/auth/components/LoginForm', () => ({
 
 it('로그인하면 이전 팀원의 피드백 참여를 지우고 신고 화면으로 간다', () => {
   localStorage.setItem('bunch-feedback-session', '{}');
-  localStorage.setItem('impakers-debug-user', '{}');
+  localStorage.setItem('bunch-feedback-widget-user-data', '{}');
+  localStorage.setItem('old-debug-user-data', '{}');
   render(<LoginPage />);
 
   fireEvent.click(screen.getByRole('button', { name: '로그인' }));
 
   expect(localStorage.getItem('bunch-feedback-session')).toBeNull();
-  expect(localStorage.getItem('impakers-debug-user')).toBeNull();
+  expect(localStorage.getItem('bunch-feedback-widget-user-data')).toBeNull();
+  expect(localStorage.getItem('old-debug-user-data')).toBeNull();
   expect(navigate).toHaveBeenCalledWith({ to: '/reports', replace: true });
 });
