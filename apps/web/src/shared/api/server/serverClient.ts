@@ -21,6 +21,13 @@ export const isStagingUserAgent = (userAgent: string | null | undefined) =>
  * 끝 `/` 보정(경로가 든 주소에서 상대 경로 해석이 마지막 경로를 버리는 것 방지)
  */
 export const apiBaseUrl = async () => {
+  if (process.env.NODE_ENV === 'production' && process.env.NEXT_PUBLIC_API_MOCKING === 'enabled') {
+    throw new ApiError({
+      message: '가짜 API 모드에서는 실제 백엔드에 연결하지 않습니다.',
+      category: 'unknown',
+    });
+  }
+
   // 개발 주소가 없으면 요청 헤더를 읽지 않음
   const staging =
     process.env.API_BASE_URL_STAGING && isStagingUserAgent((await headers()).get('user-agent'));
