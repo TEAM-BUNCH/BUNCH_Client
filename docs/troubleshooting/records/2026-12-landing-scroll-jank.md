@@ -1,7 +1,7 @@
 # 랜딩을 스크롤할 때 칸이 채워지는 구간이 끊기던 문제
 
 - 분류: 성능
-- 날짜: 머지 전(2026-12-19~20 측정)
+- 날짜: 머지 전(2026-12-19~21 측정)
 - 관련: 이슈 #842·#852·#855, 결정 기록 042, `apps/landing/src/features/scenes/`의 `carousel/cardRenderer.ts`·`carousel/useCardStrip.ts`·`intro/introTimeline.ts`·`intro/IntroGrid.tsx`·`lib/prepaint.ts`·`carousel/cardStrip.ts`·`ring/useRing.ts`·`video/videoFrames.ts`·`video/videoLayout.ts`·`video/videoTimeline.ts`
 
 ## 증상

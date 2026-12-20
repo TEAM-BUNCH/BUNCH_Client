@@ -98,7 +98,10 @@ describe('커지기 전 영상의 크기', () => {
 
 describe('프레임 받기', () => {
   const left = VIDEO_SOURCE.desktop.cards[0]!;
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   /** 파일마다 받기를 끝낼 시점을 직접 고르고, 그린 파일 이름을 확인 */
   const setup = (layout: StageLayout = 'desktop') => {
@@ -208,6 +211,40 @@ describe('프레임 받기', () => {
     await respond('background');
     expect(draw(left.rest)).toEqual(['background', 'left62']);
     expect(requests.has('/video/desktop/left70.webp')).toBe(false);
+  });
+
+  it('네트워크가 끊겨 모두 받지 못했으면 잠시 뒤 다시 받고, 돌아오면 배경과 카드가 보인다', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const { requests, respond, draw } = setup();
+    for (let url = [...requests.keys()][0]; url; url = [...requests.keys()][0]) {
+      await respond(url.replace('/video/desktop/', '').replace('.webp', ''), false);
+    }
+
+    now.mockReturnValue(4999);
+    expect(draw(left.rest)).toEqual([]);
+    expect(requests.size).toBe(0);
+
+    now.mockReturnValue(5000);
+    draw(left.rest);
+    expect(requests.size).toBe(3);
+    await respond('background');
+    await respond('left70');
+    expect(draw(left.rest)).toEqual(['background', 'left70']);
+  });
+
+  it('배경만 받지 못했으면 나머지를 기다리지 않고, 세 개씩 받는 중에 먼저 다시 받는다', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const { requests, respond, draw } = setup();
+    await respond('background', false);
+    await respond('background', false);
+
+    now.mockReturnValue(5000);
+    draw(left.rest);
+    expect(requests.size).toBe(3);
+    await respond('left70');
+    expect(requests.size).toBe(3);
+    await respond('background');
+    expect(draw(left.rest)).toEqual(['background', 'left70']);
   });
 
   it('장면을 치우면 받은 프레임을 해제하고 남은 프레임을 더 받지 않는다', async () => {
