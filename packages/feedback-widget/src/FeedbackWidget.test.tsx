@@ -18,7 +18,7 @@ const WIDGET_SOURCE = `export const mount = (options) => {
   globalThis.feedbackProbe.mounts.push(options);
   const fab = document.createElement('button');
   fab.type = 'button';
-  fab.dataset.impakersFab = '';
+  fab.dataset.bunchFeedbackFab = '';
   fab.textContent = '피드백 메뉴';
   setTimeout(() => document.body.appendChild(fab));
   return () => { fab.remove(); globalThis.feedbackProbe.unmounts += 1; };
@@ -163,6 +163,8 @@ describe('FeedbackWidget', () => {
     await renderWidget();
 
     fireEvent.click(screen.getByRole('button', { name: '피드백 참여' }));
+    localStorage.setItem('impakers-debug-settings', JSON.stringify({ markerColor: '#123456' }));
+    localStorage.setItem('impakers-debug-user-data', '{}');
     fill('팀원', 'right-code');
     fireEvent.click(screen.getByRole('button', { name: '참여하기' }));
     await waitFor(() => expect(probe().mounts).toHaveLength(1));
@@ -172,6 +174,12 @@ describe('FeedbackWidget', () => {
       'X-Service-Id': 'admin',
     });
     expect(probe().mounts[0]).toMatchObject({ endpoint: ENDPOINT, session: SESSION });
+    expect(localStorage.getItem('bunch-feedback-widget-settings')).toBe(
+      '{"markerColor":"#123456"}',
+    );
+    expect(localStorage.getItem('impakers-debug-settings')).toBeNull();
+    expect(localStorage.getItem('impakers-debug-user-data')).toBeNull();
+    expect(localStorage.getItem('bunch-feedback-widget-user-data')).toBeNull();
     // 로더 버튼은 사라지고 초점은 붙은 위젯 버튼으로
     await waitFor(() => expect(screen.getByRole('button', { name: '피드백 메뉴' })).toHaveFocus());
     expect(
@@ -192,6 +200,7 @@ describe('FeedbackWidget', () => {
     act(() => probe().mounts[1]?.onClose('logout'));
     expect(await screen.findByRole('button', { name: '피드백 참여' })).toBeInTheDocument();
     expect(localStorage.getItem('bunch-feedback-session')).toBeNull();
+    expect(localStorage.getItem('bunch-feedback-widget-settings')).toBeNull();
     expect(localStorage.getItem('impakers-debug-user-data')).toBeNull();
   });
 

@@ -7,14 +7,27 @@ const { start, setupWorker } = vi.hoisted(() => {
 vi.mock('msw/browser', () => ({ setupWorker }));
 
 describe('startApiMocking', () => {
-  it('여러 번 불러도(StrictMode의 effect 이중 실행) 서비스 워커는 한 번만 시작한다', async () => {
-    const { startApiMocking } = await import('./browser');
+  it('현재 CSP 버전에 맞는 서비스 워커를 한 번만 시작한다', async () => {
+    vi.stubEnv('NEXT_PUBLIC_MSW_CSP_VERSION', 'csp-123');
+    try {
+      const { startApiMocking } = await import('./browser');
 
-    await Promise.all([startApiMocking(), startApiMocking()]);
-    await startApiMocking();
+      await Promise.all([startApiMocking(), startApiMocking()]);
+      await startApiMocking();
 
-    expect(setupWorker).toHaveBeenCalledTimes(1);
-    expect(start).toHaveBeenCalledTimes(1);
-    expect(start).toHaveBeenCalledWith(expect.objectContaining({ onUnhandledFrame: 'bypass' }));
+      expect(setupWorker).toHaveBeenCalledTimes(1);
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(start).toHaveBeenCalledWith(
+        expect.objectContaining({
+          onUnhandledFrame: 'bypass',
+          serviceWorker: {
+            url: '/mockServiceWorker.js?v=csp-123',
+            options: { updateViaCache: 'none' },
+          },
+        }),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

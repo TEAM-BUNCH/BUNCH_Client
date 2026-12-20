@@ -43,7 +43,7 @@ function BunchIcon() {
 
 /** 위젯 버튼(외부 위젯의 FAB 표시 속성)으로 초점. 위젯이 body에 따로 비동기로 그려 생길 때까지 2초 기다림 */
 function focusWidgetButton() {
-  const find = () => document.querySelector<HTMLElement>('[data-impakers-fab]');
+  const find = () => document.querySelector<HTMLElement>('[data-bunch-feedback-fab]');
   const fab = find();
   if (fab) return fab.focus();
   const observer = new MutationObserver(() => {
