@@ -2,7 +2,7 @@
 
 - 분류: 성능
 - 날짜: 머지 전(2026-12-19~20 측정)
-- 관련: 이슈 #842·#852, 결정 기록 042, `apps/landing/src/features/scenes/`의 `carousel/cardRenderer.ts`·`carousel/useCardStrip.ts`·`intro/introTimeline.ts`·`intro/IntroGrid.tsx`·`lib/prepaint.ts`·`ring/useRing.ts`
+- 관련: 이슈 #842·#852·#855, 결정 기록 042, `apps/landing/src/features/scenes/`의 `carousel/cardRenderer.ts`·`carousel/useCardStrip.ts`·`intro/introTimeline.ts`·`intro/IntroGrid.tsx`·`lib/prepaint.ts`·`ring/useRing.ts`·`video/videoFrames.ts`·`video/videoTimeline.ts`
 
 ## 증상
 
@@ -77,6 +77,10 @@ PC 첫 방문에서 폰이 나타날 때의 멈춤은 2026-12-20에 따로 고�
 - 03은 미리 그리지 않는다. 01의 화면이 멈춘 구간에서 한 가지나 세 가지 모습을 미리 그려 봤지만 멈춤이 거의 줄지 않았다(2번씩 측정).
 - 폰 사진이 두 번째 바뀔 때의 멈춤은 링의 사진이나 WebGL을 막아도 그대로여서 링 때문이 아니다. 원인은 찾지 못했다.
 - 같은 브라우저로 다시 방문하면 이 멈춤은 사라진다.
+
+### 05가 처음 나타날 때(#855, 2026-12-20)
+
+새로 연 Chrome(1440×900, 그래픽카드 사용)에서 영상 박스가 나타나는 동안(11.7~12.4) 12.1 부근에서 383~417ms 멈췄다. 영상 파일을 막아도 그대로여서 프레임 때문이 아니라 첫 그리기 준비다. 01의 화면이 멈춘 구간(1.3~1.95)에서 투명도 0.004로 미리 그리자 2번 모두 이 자리의 40ms 넘는 멈춤이 없어졌고, 그 구간의 멈춤은 약 0.1초 늘었다(817~866ms → 950~983ms).
 
 ## 재발 방지 / 후속 작업
 
