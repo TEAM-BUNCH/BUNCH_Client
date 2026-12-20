@@ -1,12 +1,11 @@
 // 어드민·랜딩·웹 미리보기의 화면 피드백 참여와 위젯 로딩(docs/workflows/admin-feedback.md)
 
 /** 실행을 허용할 위젯 번들. 위젯을 바꾸면 bunch-team-tools `pnpm build`가 출력한 값으로 PR에서 바꿈 */
-export const WIDGET_SHA256 = '4fe59df47ed88839c2aab918527712cccae2a4ba774ea3d402f0c634f4610ed4';
+export const WIDGET_SHA256 = '4893be287c737e578bc671e99c01025127501e33e11eafe9b81054c513e69e0a';
 
 const SESSION_KEY = 'bunch-feedback-session';
 // 위젯이 따로 남기는 참여 사본·설정
 const WIDGET_STORAGE_PREFIX = 'bunch-feedback-widget-';
-const LEGACY_WIDGET_STORAGE_PREFIX = 'impakers-debug-';
 export const JOIN_FAILED = '참여하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
 export interface FeedbackSession {
@@ -65,9 +64,7 @@ export function clearFeedbackSession() {
   try {
     localStorage.removeItem(SESSION_KEY);
     for (const key of Object.keys(localStorage)) {
-      if (key.startsWith(WIDGET_STORAGE_PREFIX) || key.startsWith(LEGACY_WIDGET_STORAGE_PREFIX)) {
-        localStorage.removeItem(key);
-      }
+      if (key.startsWith(WIDGET_STORAGE_PREFIX)) localStorage.removeItem(key);
     }
   } catch {
     // 저장소 접근 차단, 지우기 생략
@@ -132,38 +129,13 @@ async function fetchWidget(endpoint: string, session: FeedbackSession) {
   }
 }
 
-// 기존 참여를 유지하면서 브라우저 설정과 읽음 기록 이관
-function migrateWidgetStorage() {
-  try {
-    for (const key of Object.keys(localStorage)) {
-      if (!key.startsWith(LEGACY_WIDGET_STORAGE_PREFIX)) continue;
-      const suffix = key.slice(LEGACY_WIDGET_STORAGE_PREFIX.length);
-      const nextKey = WIDGET_STORAGE_PREFIX + suffix;
-      if (!['user-data', 'token', 'token-data'].includes(suffix)) {
-        const value = localStorage.getItem(key);
-        if (value !== null && localStorage.getItem(nextKey) === null) {
-          localStorage.setItem(nextKey, value);
-        }
-      }
-      localStorage.removeItem(key);
-    }
-  } catch {
-    // 저장소 차단이나 용량 부족 시 기존 값 보존
-  }
-}
-
 let widget: Promise<MountWidget> | undefined;
 
 /** 위젯 모듈은 새로고침 전까지 한 번만 실행(콘솔 가로채기 중복 방지), 다시 열면 mount만. 실패하면 다음에 다시 받음 */
 export function loadFeedbackWidget(endpoint: string, session: FeedbackSession) {
-  widget ??= fetchWidget(endpoint, session)
-    .then((mount) => {
-      migrateWidgetStorage();
-      return mount;
-    })
-    .catch((error: unknown) => {
-      widget = undefined;
-      throw error;
-    });
+  widget ??= fetchWidget(endpoint, session).catch((error: unknown) => {
+    widget = undefined;
+    throw error;
+  });
   return widget;
 }
