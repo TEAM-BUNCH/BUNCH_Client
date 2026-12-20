@@ -335,6 +335,29 @@ describe('AppUpdateDialog', () => {
       expect(window.localStorage.getItem(KEY)).toBeNull();
     });
 
+    it('시작 때 막았던 강제 모달이 서버 답으로 풀리면 그때 안내를 띄우고 기록한다', async () => {
+      shell.getAppVersion.mockResolvedValue({ version: '1.0.0', build: '7' });
+      respond(false);
+      renderDialog();
+      await screen.findByRole('alertdialog', OPTIONAL);
+      expect(screen.queryByRole('alertdialog', FORCED)).not.toBeInTheDocument();
+      expect(window.localStorage.getItem(KEY)).toBe('2.0.0');
+    });
+
+    it('시작 판정은 안내 대상이어도 서버가 강제를 요구하면 띄우지도 기록하지도 않는다', async () => {
+      atLatestMinusOne();
+      respond(true);
+      startup.ready.sent = false;
+      renderDialog();
+      await screen.findByRole('alertdialog', FORCED);
+      // 강제 모달이 스플래시 신호를 보낸 뒤에도 선택 안내는 기다리지 않음
+      startup.ready.sent = true;
+      act(() => startup.ready.waiting.forEach((listener) => listener()));
+      expect(startup.ready.waiting.size).toBe(0);
+      expect(screen.queryByRole('alertdialog', OPTIONAL)).not.toBeInTheDocument();
+      expect(window.localStorage.getItem(KEY)).toBeNull();
+    });
+
     it('최신 버전 이상이면 안내하지 않는다', async () => {
       respond(false);
       await settled(renderDialog());

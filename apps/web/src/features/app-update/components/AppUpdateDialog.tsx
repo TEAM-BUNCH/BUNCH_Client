@@ -71,9 +71,8 @@ export function AppUpdateDialog() {
     };
     void readAppVersion().then(
       (app) => {
-        const required = isUpdateRequired(app);
-        decide(required);
-        if (active && !required && isUpdateAvailable(app, LATEST_APP_VERSION)) setAvailable(true);
+        decide(isUpdateRequired(app));
+        if (active && isUpdateAvailable(app, LATEST_APP_VERSION)) setAvailable(true);
       },
       () => decide(false),
     );
@@ -88,16 +87,6 @@ export function AppUpdateDialog() {
   useEffect(() => {
     if (requiredAtStart !== undefined) updateCheckGate.done();
   }, [requiredAtStart]);
-  // 스플래시를 걷은 WebView만 띄움(미리 그려진 숨은 탭은 신호를 보내지 않음). 탭 화면은 띄우는 순간 이 버전을 기록
-  // 첫 화면은 탭 화면으로 넘어가며 버려질 수 있어 「나중에」·「업데이트」를 누를 때 기록
-  useEffect(() => {
-    if (!available) return;
-    return whenAppReadySent(() => {
-      if (wasSuggested()) return;
-      if (nativeShellTab() !== null) saveSuggested();
-      setSuggested(true);
-    });
-  }, [available]);
   const [mountedAt] = useState(() => Date.now());
   const { data: requiredByServer, dataUpdatedAt } = useQuery({
     ...appUpdateRequiredQueryOptions(),
@@ -108,6 +97,16 @@ export function AppUpdateDialog() {
   const updateRequired = answeredAfterMount
     ? requiredByServer
     : requiredAtStart === true || requiredByServer === true;
+  // 스플래시를 걷은 WebView만, 강제 판정이 최종적으로 아닐 때 띄움(서버 답으로 강제가 풀리면 그때 다시 봄)
+  // 탭 화면은 띄우는 순간 기록, 첫 화면은 탭 화면으로 넘어가며 버려질 수 있어 「나중에」·「업데이트」를 누를 때 기록
+  useEffect(() => {
+    if (!available || updateRequired) return;
+    return whenAppReadySent(() => {
+      if (wasSuggested()) return;
+      if (nativeShellTab() !== null) saveSuggested();
+      setSuggested(true);
+    });
+  }, [available, updateRequired]);
   // 업데이트가 필요하면 화면 내용을 기다리지 않고 스플래시를 걷음(숨어 있으면 보이게 될 때)
   useEffect(() => {
     if (!updateRequired) return;
