@@ -1,13 +1,12 @@
 import { isApiError } from '@app/api-core';
 import { toast } from '@app/design-system';
+import { clearFeedbackSession, FeedbackWidget } from '@app/feedback-widget';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Outlet, redirect, useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { meQueryOptions, useLogoutMutation } from '@/api/auth/queries';
 import { pendingReportCountQueryOptions } from '@/api/reports/queries';
 import { AdminLayout } from '@/components/layout/AdminLayout';
-import { FeedbackWidget } from '@/components/layout/FeedbackWidget';
-import { clearFeedbackSession } from '@/components/layout/feedbackWidgetLoader';
 import { TEMPORARY_ERROR } from '@/lib/messages';
 
 /** 로그인하지 않았으면 로그인 화면으로(기능명세 9.1.1 로직 2). 실제 거절은 백엔드가 담당 */
@@ -70,7 +69,7 @@ function AdminRoute() {
       }}
     >
       <Outlet />
-      <FeedbackWidget />
+      <FeedbackWidget endpoint={import.meta.env.VITE_FEEDBACK_ENDPOINT} />
     </AdminLayout>
   );
 }

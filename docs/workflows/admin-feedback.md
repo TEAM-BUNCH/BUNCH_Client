@@ -1,21 +1,24 @@
-# 어드민 화면 피드백 위젯
+# 화면 피드백 위젯
 
-어드민(`apps/admin`)에는 팀원이 화면 요소를 눌러 피드백을 남기는 위젯이 있다. 위젯은 develop 기준 미리보기(`https://bunch-admin-dev.vercel.app`, [미리보기 배포](./preview-deployment.md))에만 붙이고, 운영 어드민(`admin.bunch.kr`)에는 붙이지 않는다. 피드백은 팀원끼리 공유된다. 다른 팀원이 남긴 피드백도 같은 화면에 표시(핀)로 보이고, 목록(수신함)과 댓글로 이어서 이야기한다. 새 피드백과 댓글은 Discord 피드백 채널에 카드로 알린다. 👀·✨로 이슈를 만드는 대상은 새 피드백 카드뿐이다.
+어드민(`apps/admin`)과 랜딩(`apps/landing`)에는 팀원이 화면 요소를 눌러 피드백을 남기는 위젯이 있다. 위젯은 develop 기준 미리보기(어드민 `https://bunch-admin-dev.vercel.app`, 랜딩 `https://bunch-landing-dev.vercel.app`, [미리보기 배포](./preview-deployment.md))에만 붙이고, 운영 어드민(`admin.bunch.kr`)에는 붙이지 않는다. 랜딩은 #858부터 붙였다. 피드백은 팀원끼리 공유된다. 다른 팀원이 남긴 피드백도 같은 화면에 표시(핀)로 보이고, 목록(수신함)과 댓글로 이어서 이야기한다. 새 피드백과 댓글은 Discord 피드백 채널에 카드로 알린다. 👀·✨로 이슈를 만드는 대상은 새 피드백 카드뿐이다.
 
 ## 구성
 
-| 부분      | 위치                                                                                                   |
-| --------- | ------------------------------------------------------------------------------------------------------ |
-| 로더      | `apps/admin/src/components/layout/FeedbackWidget.tsx`(화면), `feedbackWidgetLoader.ts`(요청·참여 보관) |
-| 위젯 코드 | 비공개 저장소 `TEAM-BUNCH/bunch-team-tools`의 `widget/`, 서버가 참여한 팀원에게만 내려줌               |
-| 받는 서버 | 같은 저장소의 `/feedback` API(Render)                                                                  |
-| 저장소    | Supabase(피드백·댓글 테이블, 스크린샷 비공개 버킷)                                                     |
-| 알림      | 같은 서버의 Discord 봇이 피드백 채널에 보냄                                                            |
+| 부분      | 위치                                                                                                                                                      |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 로더      | 공유 패키지 `packages/feedback-widget`의 `FeedbackWidget.tsx`(버튼), `JoinForm.tsx`(참여 폼), `loader.ts`(요청·참여 보관). 어드민은 `_admin.tsx`에서 붙임 |
+| 위젯 코드 | 비공개 저장소 `TEAM-BUNCH/bunch-team-tools`의 `widget/`, 서버가 참여한 팀원에게만 내려줌                                                                  |
+| 받는 서버 | 같은 저장소의 `/feedback` API(Render)                                                                                                                     |
+| 저장소    | Supabase(피드백·댓글 테이블, 스크린샷 비공개 버킷)                                                                                                        |
+| 알림      | 같은 서버의 Discord 봇이 피드백 채널에 보냄                                                                                                               |
 
 - 어드민 저장소에는 위젯 코드가 없다. 로더는 참여 양식, 위젯 받기·확인, 붙이기만 맡는다.
+- 로더 스타일은 디자인 시스템·앱 토큰 없이 고정 값으로 쓴다. 참여 폼은 디자인 시스템 입력란·버튼(sm)과 같은 값이다. 토큰이 다른 앱(랜딩, 결정 042)에도 같은 모양으로 붙이기 위해서다. 쓰는 앱은 전역 CSS에 패키지 `@source`를 둔다.
 - 서버 코드, 위젯 빌드, 테이블 정의, 서버 환경 변수, 운영 방법은 `bunch-team-tools`의 README 「화면 피드백 서버」를 따른다.
-- 로더는 `VITE_FEEDBACK_ENDPOINT`(서버 주소 `…/feedback`)가 있는 빌드에서만 그린다. 비우면 아무것도 그리지 않는다. 미리보기에서는 GitHub environment `preview`의 `ADMIN_FEEDBACK_ENDPOINT`로 넣고, 운영 workflow는 빈 값으로 고정한다.
-- 로더는 관리 화면(`_admin`)에만 그린다. 이것은 보이는 위치일 뿐 접근 통제가 아니다(「공개 범위」).
+- 로더는 서버 주소(`…/feedback`)를 `endpoint`로 받은 빌드에서만 그린다. 어드민은 `VITE_FEEDBACK_ENDPOINT`, 랜딩은 `NEXT_PUBLIC_FEEDBACK_ENDPOINT`를 넘긴다. 비우면 아무것도 그리지 않는다. 미리보기에서는 GitHub environment `preview`의 `ADMIN_FEEDBACK_ENDPOINT`·`LANDING_FEEDBACK_ENDPOINT`로 넣고, 어드민 운영 workflow는 빈 값으로 고정한다. 랜딩은 운영 배포가 없다.
+- 어드민은 관리 화면(`_admin`)에만, 랜딩은 모든 화면(루트 레이아웃)에 그린다. 이것은 보이는 위치일 뿐 접근 통제가 아니다(「공개 범위」).
+- 랜딩은 서버에서 먼저 그리므로 로더는 브라우저에서만 그린다(참여가 브라우저 저장소에 있어 서버 화면과 달라지기 때문).
+- 참여는 주소(출처)마다 따로 저장된다. 어드민 미리보기에서 참여했어도 랜딩 미리보기에서는 한 번 더 참여한다.
 
 ## 팀원이 쓰는 법
 
@@ -37,19 +40,19 @@
 1. 로더가 이름·코드를 `POST {주소}/auth/join`으로 보낸다. 서버는 코드가 맞으면 30일 참여 토큰을 준다.
 2. 로더는 응답을 `localStorage`의 `bunch-feedback-session`에 둔다.
 3. 토큰으로 `GET {주소}/widget.js`를 받는다.
-4. 받은 파일의 SHA-256이 `feedbackWidgetLoader.ts`의 `WIDGET_SHA256`과 같을 때만 blob 주소로 불러와 `mount`를 부른다.
+4. 받은 파일의 SHA-256이 `packages/feedback-widget/src/loader.ts`의 `WIDGET_SHA256`과 같을 때만 blob 주소로 불러와 `mount`를 부른다.
 5. 위젯이 같은 토큰으로 피드백·댓글 API를 부른다.
 
 - 위젯 모듈은 새로고침 전까지 한 번만 실행한다. 숨겼다 다시 열면 `mount`만 다시 부른다. 위젯이 콘솔을 가로채는 코드를 모듈을 불러올 때 실행하기 때문이다.
 - 그래서 어드민에서 로그아웃해도 새로고침 전까지는 위젯이 모은 최근 콘솔 로그가 남는다. 다음 사람이 바로 참여해 남긴 피드백에 이전 로그가 섞일 수 있다.
 - `widget.js`가 401·403이면 참여를 지우고 참여 버튼으로 돌아간다.
-- 다른 실패(서버 장애, 해시 불일치)는 「피드백 위젯을 불러오지 못했어요.」 토스트를 띄우고 참여는 남긴다.
+- 다른 실패(서버 장애, 해시 불일치)는 버튼 위에 「피드백 위젯을 불러오지 못했어요.」 안내를 띄우고 참여는 남긴다. 안내는 버튼을 다시 누르면 사라진다.
 
 ## 위젯 바꾸기
 
 1. `bunch-team-tools`에서 위젯을 고치고 `pnpm build`를 돌린다. 마지막 줄에 `widget.js sha256 …`이 나온다.
 2. BUNCH PR에서 `WIDGET_SHA256`을 그 값으로 바꾼다.
-3. 봇 저장소 머지(Render 배포)와 BUNCH develop 머지(미리보기 배포)를 가깝게 맞춘다. 둘 사이에는 해시가 달라 위젯이 뜨지 않는다. 참여한 팀원은 관리 화면에 들어올 때마다 「피드백 위젯을 불러오지 못했어요.」 토스트를 본다. 다른 화면 동작에는 영향이 없다.
+3. 봇 저장소 머지(Render 배포)와 BUNCH develop 머지(미리보기 배포)를 가깝게 맞춘다. 둘 사이에는 해시가 달라 위젯이 뜨지 않는다. 참여한 팀원은 위젯을 붙인 화면에 들어올 때마다 「피드백 위젯을 불러오지 못했어요.」 안내를 본다. 다른 화면 동작에는 영향이 없다.
 4. 배포 뒤 Render가 내려주는 `widget.js`의 해시가 같은지 확인한다. 빌드는 폴더 위치와 상관없이 같은 파일을 만든다(2026-12-19 확인).
 
 ## 공개 범위
@@ -70,10 +73,10 @@
   - 고른 요소와 그 주변의 화면 텍스트
   - 브라우저 정보
 - 위젯이 함께 모은 쿠키 값과 JWT 내용은 저장하지 않는다.
-- 브라우저 요청은 등록한 사이트(미리보기 `bunch-admin-dev.vercel.app`, 로컬 `localhost`)에서 온 것만 받는다. 운영 `admin.bunch.kr`은 등록하지 않아, 운영 빌드에 값이 들어가도 위젯을 받지 못한다. 이 확인은 브라우저 밖에서 꾸밀 수 있어 보안 장치로 보지 않는다.
-- 어드민에 CSP를 넣으면 `script-src`에 `blob:`, `connect-src`에 피드백 서버 출처를 허용해야 위젯이 뜬다.
-- 급히 막아야 하면 Render 서비스를 멈춘다. 로더까지 없애려면 GitHub environment `preview`의 `ADMIN_FEEDBACK_ENDPOINT`를 비우고 미리보기를 다시 배포한다.
+- 브라우저 요청은 등록한 사이트(미리보기 `bunch-admin-dev.vercel.app`·`bunch-landing-dev.vercel.app`, 로컬 `localhost`)에서 온 것만 받는다. 랜딩 미리보기 주소는 봇 저장소에 등록해야 받는다(#858). 운영 `admin.bunch.kr`은 등록하지 않아, 운영 빌드에 값이 들어가도 위젯을 받지 못한다. 이 확인은 브라우저 밖에서 꾸밀 수 있어 보안 장치로 보지 않는다.
+- 어드민·랜딩에 CSP를 넣으면 `script-src`에 `blob:`, `connect-src`에 피드백 서버 출처를 허용해야 위젯이 뜬다.
+- 급히 막아야 하면 Render 서비스를 멈춘다. 로더까지 없애려면 GitHub environment `preview`의 `ADMIN_FEEDBACK_ENDPOINT`·`LANDING_FEEDBACK_ENDPOINT`를 비우고 미리보기를 다시 배포한다.
 
 ## 로컬에서 확인
 
-`apps/admin/.env.local`에 `VITE_FEEDBACK_ENDPOINT`를 넣고 개발 서버를 연다. Render 서버 주소를 넣으면 같은 피드백 저장소에 로컬 서비스(`로컬 개발`)로 따로 쌓인다.
+`apps/admin/.env.local`에 `VITE_FEEDBACK_ENDPOINT`, 랜딩은 `apps/landing/.env.local`에 `NEXT_PUBLIC_FEEDBACK_ENDPOINT`를 넣고 개발 서버를 연다. Render 서버 주소를 넣으면 같은 피드백 저장소에 로컬 서비스(`로컬 개발`)로 따로 쌓인다.
