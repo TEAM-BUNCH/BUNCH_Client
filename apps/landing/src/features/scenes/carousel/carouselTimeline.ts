@@ -1,6 +1,7 @@
 import gsap from 'gsap';
 import type { StageLayout } from '../lib/stage';
 import { GRID } from '../intro/gridLayout';
+import { PREPAINT } from '../lib/prepaint';
 import { STRIP_STEP } from './cardStrip';
 import { getFeedCardRect } from './carouselLayout';
 
@@ -32,6 +33,8 @@ export function createCarouselTimeline(root: HTMLElement, layout: StageLayout) {
         },
         3.5,
       )
+      .set(phone, { autoAlpha: PREPAINT.opacity }, PREPAINT.from)
+      .set(phone, { autoAlpha: 0 }, PREPAINT.until)
       // 아래 320px에서 등장(시안 높이 900 기준 비율)
       .fromTo(
         phone,

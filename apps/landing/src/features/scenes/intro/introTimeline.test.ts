@@ -54,6 +54,19 @@ describe.each(LAYOUTS)('인트로 타임라인(%s)', (layout) => {
     expect(getOpacities(layers.photo)).toEqual(['1']);
   });
 
+  it('화면이 멈춘 구간에서 사진을 옅게 미리 그리고, 칸이 채워지기 전에 숨긴다', () => {
+    const { root, photo } = renderLayers(layout);
+    const timeline = createIntroTimeline(root, layout);
+
+    timeline.time(1.5);
+    const opacity = Number(photo[0]?.style.opacity);
+    expect(opacity).toBeGreaterThan(0);
+    expect(opacity).toBeLessThan(0.005);
+
+    timeline.time(2);
+    expect(getOpacities(photo)).toEqual(['0']);
+  });
+
   it('칸은 가운데에 가까운 것부터 채워지고, 되감아도 같은 모습이다', () => {
     const { root, cells } = renderLayers(layout);
     const timeline = createIntroTimeline(root, layout);

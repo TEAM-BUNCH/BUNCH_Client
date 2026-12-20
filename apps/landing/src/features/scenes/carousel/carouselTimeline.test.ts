@@ -25,6 +25,21 @@ describe.each(LAYOUTS)('캐러셀로 넘어가는 타임라인(%s)', (layout) =>
     expect(phone?.visibility).toBe('hidden');
   });
 
+  it('화면이 멈춘 구간에서 폰을 옅게 미리 그리고, 칸이 채워지기 전에 숨긴다', () => {
+    const { root, phone } = renderLayers();
+    const timeline = createCarouselTimeline(root, layout).pause();
+
+    timeline.time(1.5);
+    expect(phone?.visibility).toBe('inherit');
+    expect(Number(phone?.opacity)).toBeLessThan(0.005);
+
+    timeline.time(2);
+    expect(phone?.visibility).toBe('hidden');
+
+    timeline.time(4.4).time(1);
+    expect(phone?.visibility).toBe('hidden');
+  });
+
   it('스크롤이 끝나면 폰만 남고 그리드와 날아온 사진은 사라진다', () => {
     const { root, grid, photo, phone } = renderLayers();
     const timeline = createCarouselTimeline(root, layout).pause();
