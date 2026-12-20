@@ -73,3 +73,34 @@ describe('updateCheckGate(#637)', () => {
     expect(updateCheckGate.passed()).toBe(true);
   });
 });
+
+describe('whenAppReadySent', () => {
+  it('신호를 보낼 때 한 번 부르고, 이미 보냈으면 바로 부른다', async () => {
+    const { notifyAppReady, whenAppReadySent } = await load();
+    const before = vi.fn();
+    whenAppReadySent(before);
+    expect(before).not.toHaveBeenCalled();
+
+    notifyAppReady();
+    notifyAppReady();
+    expect(before).toHaveBeenCalledTimes(1);
+
+    const after = vi.fn();
+    whenAppReadySent(after);
+    expect(after).toHaveBeenCalledTimes(1);
+  });
+
+  it('보이지 않는 WebView는 보내지 않아 부르지 않고, 해제하면 보낼 때도 부르지 않는다', async () => {
+    const { notifyAppReady, whenAppReadySent } = await load();
+    const listener = vi.fn();
+    const stop = whenAppReadySent(listener);
+    setVisibility('hidden');
+    notifyAppReady();
+    expect(listener).not.toHaveBeenCalled();
+
+    stop();
+    setVisibility('visible');
+    notifyAppReady();
+    expect(listener).not.toHaveBeenCalled();
+  });
+});

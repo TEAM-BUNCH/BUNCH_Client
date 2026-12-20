@@ -7,6 +7,12 @@ const requireOnEas = (name) => {
   if (process.env.EAS_BUILD) {
     throw new Error(`${name}가 없습니다. EAS 환경변수에 등록해 주세요.`);
   }
+  // Archive용 ios:sync(옵션 없음·--staging)도 같은 이유로 멈춤. .env.local이 없는 worktree에서 자주 생김
+  if (process.env.IOS_SYNC_ARCHIVE) {
+    throw new Error(
+      `${name}가 없습니다. 앱 폴더 .env.local을 확인해 주세요(worktree면 원래 checkout에서 복사). 개발용이면 --no-live-activity로 실행하세요.`,
+    );
+  }
   console.warn(`[app.config] ${name}가 없어 해당 로그인 설정을 넣지 않습니다(.env.local 확인).`);
 };
 

@@ -8,6 +8,12 @@ import type { AppVersion } from '@app/bridge';
  */
 export const MINIMUM_APP_VERSION: AppVersion = { version: '1.2.6', build: '0' };
 
+/**
+ * 이 버전보다 낮은 앱에는 닫을 수 있는 업데이트 안내를 띄움(#849). 빌드 번호는 보지 않음
+ * 최소 버전과 같은 원칙으로 App Store 「판매 중」이 된 뒤에 올림. 최소 버전과 같으면 아무도 안내를 보지 않음
+ */
+export const LATEST_APP_VERSION = '1.2.6';
+
 /** `getAppVersion`이 없는 마지막 앱(1.1.1 빌드 1). 이전 쉘은 이 버전으로 보고 비교 */
 export const LAST_LEGACY_APP_VERSION: AppVersion = { version: '1.1.1', build: '1' };
 
@@ -28,3 +34,7 @@ export const isUpdateRequired = (app: AppVersion | 'legacy', minimum = MINIMUM_A
   const byVersion = compareVersions(installed.version, minimum.version);
   return byVersion < 0 || (byVersion === 0 && Number(installed.build) < Number(minimum.build));
 };
+
+/** 앱 버전(이전 쉘은 `legacy`)이 최신 버전보다 낮은지. 강제 업데이트 대상인지는 따로 판정 */
+export const isUpdateAvailable = (app: AppVersion | 'legacy', latest: string) =>
+  compareVersions((app === 'legacy' ? LAST_LEGACY_APP_VERSION : app).version, latest) < 0;

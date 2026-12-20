@@ -1,6 +1,7 @@
 import { appBridge, isHandedOffToNativeTabs, isNativeShell, nativeShellTab } from './client';
 
 let appReadySent = false;
+const sentListeners = new Set<() => void>();
 /**
  * 앱 쉘에 첫 화면 준비를 한 번만 알림(쉘은 이 신호로 스플래시를 걷음, 이전 앱이라 메서드가 없어도 무시)
  * 보이는 WebView만 보냄: 뒤에서 미리 그려지는 탭·탭 화면으로 넘긴 첫 화면이 먼저 걷지 않게. 보냈으면 true
@@ -14,7 +15,21 @@ export const notifyAppReady = () => {
   document.documentElement.setAttribute('data-app-ready', '');
   // 보낸 WebView를 알려 쉘이 화면에 보이는 WebView의 신호로만 화면 전환 덮개를 걷게 함(#611)
   void appBridge.appReady(nativeShellTab()).catch(() => {});
+  sentListeners.forEach((listener) => listener());
+  sentListeners.clear();
   return true;
+};
+
+/** 이 WebView가 스플래시를 걷는 신호를 보냈을 때 한 번 부름(이미 보냈으면 바로). 해제 함수를 돌려줌 */
+export const whenAppReadySent = (listener: () => void) => {
+  if (appReadySent) {
+    listener();
+    return () => {};
+  }
+  sentListeners.add(listener);
+  return () => {
+    sentListeners.delete(listener);
+  };
 };
 
 type Listener = () => void;
