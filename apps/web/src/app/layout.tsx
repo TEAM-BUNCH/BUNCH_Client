@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import { FeedbackWidget } from '@app/feedback-widget';
 import { ApiMockingGate } from '@/mocks/ApiMockingGate';
 import './globals.css';
 import { InputModality } from '@/shared/components/layout/InputModality';
@@ -50,6 +51,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <PressScrollGuard />
         <InputModality />
         <ApiMockingGate>{children}</ApiMockingGate>
+        {process.env.NEXT_PUBLIC_API_MOCKING === 'enabled' && (
+          <FeedbackWidget endpoint={process.env.NEXT_PUBLIC_FEEDBACK_ENDPOINT} />
+        )}
       </body>
     </html>
   );

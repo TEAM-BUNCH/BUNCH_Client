@@ -72,6 +72,10 @@ export const buildCsp = (env, { report = true, cloudflareAnalytics = true } = {}
   const cloudflare = cloudflareAnalytics
     ? { script: [CLOUDFLARE_ANALYTICS_SCRIPT], connect: [CLOUDFLARE_ANALYTICS_BEACON] }
     : { script: [], connect: [] };
+  const feedback =
+    env.NEXT_PUBLIC_API_MOCKING === 'enabled'
+      ? originOf(env.NEXT_PUBLIC_FEEDBACK_ENDPOINT)
+      : undefined;
   const storage = [
     UPLOAD_STORAGE_ORIGIN,
     env.NEXT_PUBLIC_API_MOCKING === 'enabled' ? MOCK_UPLOAD_STORAGE_ORIGIN : undefined,
@@ -84,6 +88,7 @@ export const buildCsp = (env, { report = true, cloudflareAnalytics = true } = {}
     ...posthog,
     ...cloudflare.script,
   ];
+  if (feedback) scriptSrc.push('blob:');
   if (env.NODE_ENV === 'development') scriptSrc.push("'unsafe-eval'");
 
   const directives = [
@@ -95,7 +100,7 @@ export const buildCsp = (env, { report = true, cloudflareAnalytics = true } = {}
     "img-src 'self' data: blob: https:",
     "font-src 'self'",
     "media-src 'self'",
-    `connect-src ${["'self'", ws, wsStaging, sentry, ...posthog, ...cloudflare.connect, ...storage].filter(Boolean).join(' ')}`,
+    `connect-src ${["'self'", ws, wsStaging, sentry, ...posthog, ...cloudflare.connect, ...storage, feedback].filter(Boolean).join(' ')}`,
     "worker-src 'self' blob:",
     "frame-src 'none'",
     // 다른 사이트의 iframe 삽입 차단

@@ -1,6 +1,6 @@
 # 화면 피드백 위젯
 
-어드민(`apps/admin`)과 랜딩(`apps/landing`)에는 팀원이 화면 요소를 눌러 피드백을 남기는 위젯이 있다. 위젯은 develop 기준 미리보기(어드민 `https://bunch-admin-dev.vercel.app`, 랜딩 `https://bunch-landing-dev.vercel.app`, [미리보기 배포](./preview-deployment.md))에만 붙이고, 운영 어드민(`admin.bunch.kr`)에는 붙이지 않는다. 랜딩은 #858부터 붙였다. 피드백은 팀원끼리 공유된다. 다른 팀원이 남긴 피드백도 같은 화면에 표시(핀)로 보이고, 목록(수신함)과 댓글로 이어서 이야기한다. 새 피드백과 댓글은 Discord 피드백 채널에 카드로 알린다. 👀·✨로 이슈를 만드는 대상은 새 피드백 카드뿐이다.
+어드민(`apps/admin`)·랜딩(`apps/landing`)·웹(`apps/web`)에는 팀원이 화면 요소를 눌러 피드백을 남기는 위젯이 있다. 위젯은 develop 기준 미리보기(어드민 `https://bunch-admin-dev.vercel.app`, 랜딩 `https://bunch-landing-dev.vercel.app`, 웹 `https://bunch-web-dev.vercel.app`, [미리보기 배포](./preview-deployment.md))에만 붙이고, 운영 어드민(`admin.bunch.kr`)에는 붙이지 않는다. 랜딩은 #858부터 붙였다. 피드백은 팀원끼리 공유된다. 다른 팀원이 남긴 피드백도 같은 화면에 표시(핀)로 보이고, 목록(수신함)과 댓글로 이어서 이야기한다. 새 피드백과 댓글은 Discord 피드백 채널에 카드로 알린다. 👀·✨로 이슈를 만드는 대상은 새 피드백 카드뿐이다.
 
 ## 구성
 
@@ -15,14 +15,14 @@
 - 어드민 저장소에는 위젯 코드가 없다. 로더는 참여 양식, 위젯 받기·확인, 붙이기만 맡는다.
 - 로더 스타일은 디자인 시스템·앱 토큰 없이 고정 값으로 쓴다. 참여 폼은 디자인 시스템 입력란·버튼(sm)과 같은 값이다. 토큰이 다른 앱(랜딩, 결정 042)에도 같은 모양으로 붙이기 위해서다. 쓰는 앱은 전역 CSS에 패키지 `@source`를 둔다.
 - 서버 코드, 위젯 빌드, 테이블 정의, 서버 환경 변수, 운영 방법은 `bunch-team-tools`의 README 「화면 피드백 서버」를 따른다.
-- 로더는 서버 주소(`…/feedback`)를 `endpoint`로 받은 빌드에서만 그린다. 어드민은 `VITE_FEEDBACK_ENDPOINT`, 랜딩은 `NEXT_PUBLIC_FEEDBACK_ENDPOINT`를 넘긴다. 비우면 아무것도 그리지 않는다. 미리보기에서는 GitHub environment `preview`의 `ADMIN_FEEDBACK_ENDPOINT`·`LANDING_FEEDBACK_ENDPOINT`로 넣고, 어드민 운영 workflow는 빈 값으로 고정한다. 랜딩은 운영 배포가 없다.
-- 어드민은 관리 화면(`_admin`)에만, 랜딩은 모든 화면(루트 레이아웃)에 그린다. 이것은 보이는 위치일 뿐 접근 통제가 아니다(「공개 범위」).
+- 로더는 서버 주소(`…/feedback`)를 `endpoint`로 받은 빌드에서만 그린다. 어드민은 `VITE_FEEDBACK_ENDPOINT`, 랜딩과 웹은 `NEXT_PUBLIC_FEEDBACK_ENDPOINT`를 넘긴다. 비우면 아무것도 그리지 않는다. 미리보기에서는 GitHub environment `preview`의 `ADMIN_FEEDBACK_ENDPOINT`·`LANDING_FEEDBACK_ENDPOINT`·`WEB_FEEDBACK_ENDPOINT`로 넣고, 어드민 운영 workflow는 빈 값으로 고정한다. 랜딩은 운영 배포가 없다.
+- 어드민은 관리 화면(`_admin`)에만, 랜딩과 웹은 모든 화면(루트 레이아웃)에 그린다. 웹은 가짜 API를 켠 빌드에만 붙이고 버튼을 하단 메뉴 위에 둔다. 이것은 보이는 위치일 뿐 접근 통제가 아니다(「공개 범위」).
 - 랜딩은 서버에서 먼저 그리므로 로더는 브라우저에서만 그린다(참여가 브라우저 저장소에 있어 서버 화면과 달라지기 때문).
 - 참여는 주소(출처)마다 따로 저장된다. 어드민 미리보기에서 참여했어도 랜딩 미리보기에서는 한 번 더 참여한다.
 
 ## 팀원이 쓰는 법
 
-1. 관리 화면 오른쪽 아래 파란 BUNCH 얼굴 버튼(「피드백 참여」, 디스코드 봇 프로필과 같은 그림)을 누른다.
+1. 미리보기 화면 오른쪽 아래 파란 BUNCH 얼굴 버튼(「피드백 참여」, 디스코드 봇 프로필과 같은 그림)을 누른다.
 2. 팀원에게 보일 이름과 서비스 코드를 넣는다. 코드는 팀 Discord에서 받는다.
 3. 참여하면 같은 자리에 피드백 버튼(BUNCH 아이콘)이 뜬다. 메뉴에서 말풍선 버튼을 누르면 화면 둘레에 테두리가 생기며 피드백 모드가 켜진다.
 4. 고칠 요소를 누르고 내용을 적어 「등록」을 누른다. 스크린샷이 함께 저장된다.
@@ -73,9 +73,9 @@
   - 고른 요소와 그 주변의 화면 텍스트
   - 브라우저 정보
 - 위젯이 함께 모은 쿠키 값과 JWT 내용은 저장하지 않는다.
-- 브라우저 요청은 등록한 사이트(미리보기 `bunch-admin-dev.vercel.app`·`bunch-landing-dev.vercel.app`, 로컬 `localhost`)에서 온 것만 받는다. 랜딩 미리보기 주소는 봇 저장소에 등록해야 받는다(#858). 운영 `admin.bunch.kr`은 등록하지 않아, 운영 빌드에 값이 들어가도 위젯을 받지 못한다. 이 확인은 브라우저 밖에서 꾸밀 수 있어 보안 장치로 보지 않는다.
-- 어드민·랜딩에 CSP를 넣으면 `script-src`에 `blob:`, `connect-src`에 피드백 서버 출처를 허용해야 위젯이 뜬다.
-- 급히 막아야 하면 Render 서비스를 멈춘다. 로더까지 없애려면 GitHub environment `preview`의 `ADMIN_FEEDBACK_ENDPOINT`·`LANDING_FEEDBACK_ENDPOINT`를 비우고 미리보기를 다시 배포한다.
+- 브라우저 요청은 등록한 사이트(미리보기 `bunch-admin-dev.vercel.app`·`bunch-landing-dev.vercel.app`·`bunch-web-dev.vercel.app`, 로컬 `localhost`)에서 온 것만 받는다. 랜딩 미리보기 주소는 봇 저장소에 등록해야 받는다(#858). 운영 `admin.bunch.kr`은 등록하지 않아, 운영 빌드에 값이 들어가도 위젯을 받지 못한다. 이 확인은 브라우저 밖에서 꾸밀 수 있어 보안 장치로 보지 않는다.
+- 웹 미리보기는 서버 주소가 설정된 가짜 API 빌드에서만 CSP에 위젯 실행과 연결에 필요한 출처를 추가한다. 어드민·랜딩에 CSP를 넣으면 `script-src`에 `blob:`, `connect-src`에 피드백 서버 출처를 허용해야 위젯이 뜬다.
+- 급히 막아야 하면 Render 서비스를 멈춘다. 로더까지 없애려면 GitHub environment `preview`의 `ADMIN_FEEDBACK_ENDPOINT`·`LANDING_FEEDBACK_ENDPOINT`·`WEB_FEEDBACK_ENDPOINT`를 비우고 미리보기를 다시 배포한다.
 
 ## 로컬에서 확인
 

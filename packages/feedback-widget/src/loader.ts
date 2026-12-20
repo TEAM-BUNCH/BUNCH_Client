@@ -1,7 +1,7 @@
 // 팀원 화면 피드백 서버 요청·참여 보관(docs/workflows/admin-feedback.md). 어드민·랜딩 미리보기가 같이 씀, 앱 백엔드는 부르지 않음
 
 /** 실행을 허용할 위젯 번들. 위젯을 바꾸면 bunch-team-tools `pnpm build`가 출력한 값으로 PR에서 바꿈 */
-export const WIDGET_SHA256 = '1cad868c65501b5a5ed32facedcff1a03375eda4420a0214d2bd0f9fc2901bb5';
+export const WIDGET_SHA256 = '5aad94158b4edd0fb1a7be4b4729804fe4fc03b383c9cf3a5a652e8bdc3efcaa';
 
 const SESSION_KEY = 'bunch-feedback-session';
 // 위젯이 따로 남기는 참여 사본·설정
