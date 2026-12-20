@@ -6,6 +6,8 @@ export const WIDGET_SHA256 = '4893be287c737e578bc671e99c01025127501e33e11eafe9b8
 const SESSION_KEY = 'bunch-feedback-session';
 // 위젯이 따로 남기는 참여 사본·설정
 const WIDGET_STORAGE_PREFIX = 'bunch-feedback-widget-';
+// 0.1.0 이전 위젯이 다른 접두사로 남긴 참여 사본(토큰·이름·이메일)
+const OLD_WIDGET_AUTH_KEY = /-debug-(user-data|token|token-data)$/;
 export const JOIN_FAILED = '참여하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
 export interface FeedbackSession {
@@ -36,8 +38,15 @@ export class FeedbackJoinError extends Error {
 /** 참여가 만료됐거나 멤버에서 빠짐(다시 참여해야 함) */
 export class FeedbackSessionExpiredError extends Error {}
 
+function removeOldWidgetAuth() {
+  for (const key of Object.keys(localStorage)) {
+    if (OLD_WIDGET_AUTH_KEY.test(key)) localStorage.removeItem(key);
+  }
+}
+
 export function readFeedbackSession(): FeedbackSession | null {
   try {
+    removeOldWidgetAuth();
     const session = JSON.parse(
       localStorage.getItem(SESSION_KEY) ?? 'null',
     ) as FeedbackSession | null;
@@ -66,6 +75,7 @@ export function clearFeedbackSession() {
     for (const key of Object.keys(localStorage)) {
       if (key.startsWith(WIDGET_STORAGE_PREFIX)) localStorage.removeItem(key);
     }
+    removeOldWidgetAuth();
   } catch {
     // 저장소 접근 차단, 지우기 생략
   }
