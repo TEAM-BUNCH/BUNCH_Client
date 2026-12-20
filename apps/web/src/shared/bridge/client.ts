@@ -277,6 +277,7 @@ export const photoUploadBridge = linkBridge<AppBridge, AppPostMessageSchema>({
     'readPickedPhoto',
     'uploadPickedPhotos',
     'releasePickedPhotos',
+    'reportPickedPhotoResults',
     'saveImagesToAlbum',
     'openAppSettings',
   ],

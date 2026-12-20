@@ -34,7 +34,7 @@ pnpm dlx eas-cli@latest build --platform ios --profile development
 
 앱 버전은 `app.json`의 `version`, iOS 빌드 번호는 `ios.buildNumber`에 둔다(2026-11-20). prebuild(`ios:sync`)가 이 값을 `Info.plist`의 `CFBundleShortVersionString`·`CFBundleVersion`에 숫자로 쓴다. 그래서 Xcode General 탭의 Version·Build 칸을 바꿔도 Archive에는 반영되지 않는다. General 탭이 보여 주는 빌드 설정(`MARKETING_VERSION`·`CURRENT_PROJECT_VERSION`)은 prebuild가 바꾸지 않아 템플릿 값(1.0)이 남으므로, `ios:sync`가 끝에 이 두 값도 `app.json`으로 맞춘다(2026-11-23).
 
-- Xcode Archive로 올릴 때: `ios.buildNumber`를 App Store Connect에 올린 같은 버전의 마지막 번호보다 크게 올리고 커밋한 뒤 `pnpm ios:sync`를 하고 Archive한다. 개발용으로 `--no-live-activity`를 썼다면 옵션 없이 다시 실행해야 Live Activity가 들어간다(스크립트가 `ios/`를 새로 만듦). 버전을 바꾸면(`version`) 빌드 번호는 다시 1부터 써도 된다.
+- Xcode Archive로 올릴 때: `ios.buildNumber`를 App Store Connect에 올린 같은 버전의 마지막 번호보다 크게 올리고 커밋한 뒤 `pnpm ios:sync`를 하고 Archive한다. 개발용으로 `--no-live-activity`를 썼다면 옵션 없이 다시 실행해야 Live Activity가 들어간다(스크립트가 `ios/`를 새로 만듦). 버전을 바꾸면(`version`) 빌드 번호는 다시 1부터 써도 된다. 앱 폴더 `.env.local`에 카카오·구글 키가 없으면 Archive용 `ios:sync`가 prebuild 전에 멈춘다. 로그인 설정이 빠진 앱을 올리지 않기 위해서다(2026-12-20, `.env.local`이 없는 worktree에서 sync한 일).
 - Xcode Archive의 Sentry 소스맵 업로드는 Xcode 셸 단계에서 돌아 앱 폴더 `.env.local`을 읽지 않는다. 그래서 `pnpm ios:sync`(`--clean` 포함)가 `ios/.xcode.env.local`(gitignore)에 `.env.local`의 `SENTRY_AUTH_TOKEN`을 빌드 때 읽어 `export`하는 줄을 넣는다(토큰 값은 복사하지 않음). 이 줄이 없으면 Archive가 `Auth token required`로 실패한다(2026-11-23). 업로드 없이 올리려면 같은 파일에 `export SENTRY_DISABLE_AUTO_UPLOAD=true`를 둔다(오류 화면의 스택을 읽을 수 없게 됨).
 - 업로드 뒤 App Store Connect의 알려진 경고(2026-11-23 확인, 업로드는 성공). 지금은 둘 다 업로드를 막지 않는다.
   - `SDK version issue`: 2027년 4월부터 Xcode 27(iOS 27 SDK) 빌드만 받는다는 예고다. 그 전에 제출하는 Archive를 Xcode 27로 만들고, Xcode를 올릴 때마다 Expo SDK가 그 iOS SDK를 지원하는지 함께 확인한다. Xcode 27.2(macOS 26.6 이상 필요)로 Expo 58 그대로 Debug·Release 빌드가 되는 것은 확인했다(2026-12-11, 시뮬레이터). 시뮬레이터 빌드는 제출 빌드의 SDK를 보장하지 않으므로, Archive한 뒤 `plutil -p <xcarchive>/Products/Applications/*.app/Info.plist | grep DT`로 `DTSDKName`이 `iphoneos27`로 시작하는지 본다. EAS로 올리면 빌드 로그의 Xcode 버전을 확인한다. Xcode 27 Archive로 이 경고가 사라지는지는 아직 확인하지 않았다(미검증).
@@ -57,7 +57,7 @@ pnpm dlx eas-cli@latest build --platform ios --profile development
 - 같은 버전을 다시 제출할 때(심사 거절 뒤 수정 등)는 버전은 두고 빌드 번호만 올린다.
 - 새 bridge 메서드를 쓰는 웹은 그 메서드가 없는 이전 앱 버전에서도 동작해야 한다(`hasNativeMethod`로 확인).
 
-#### 이전 앱을 업데이트로 막기
+#### 이전 앱을 업데이트로 막기·알리기
 
 웹과 함께 쓸 수 없게 된 이전 앱은 `apps/web/src/features/app-update/lib/appVersionPolicy.ts`의 `MINIMUM_APP_VERSION`을 올려 막는다(#577). 이 값보다 낮은 앱은 닫을 수 없는 업데이트 모달을 본다. 웹 배포만으로 적용되며, 새로 연 앱은 스플래시가 걷히자마자(새 웹 코드의 최소 버전으로 바로 판정, #637, 배포 직후 60초는 응답 캐시의 이전 답이 와 잠깐 막혔다 풀릴 수 있음), 이미 열려 있던 앱은 마지막 확인에서 30분이 지나 앱으로 돌아올 때 서버 확인으로 막힌다(응답 캐시 60초).
 
@@ -65,6 +65,7 @@ pnpm dlx eas-cli@latest build --platform ios --profile development
 - 새 버전이 App Store에서 「판매 중」이 된 뒤에 올린다. 심사 중에 올리면 사용자가 받을 업데이트가 없다. 심사 빌드는 더 새 버전이라 막히지 않는다.
 - 같은 버전 안의 이전 빌드만 막을 때는 `build`도 올린다(아래 빌드 번호 확인이 먼저).
 - 버전을 알려 주지 못하는 이전 앱(1.1.1 이하)은 1.1.1 빌드 1로 보고 비교한다. 최소값을 이보다 올리면 이전 앱 모두가 막힌다.
+- 막지는 않고 새 버전만 알리려면 같은 파일의 `LATEST_APP_VERSION`을 올린다(#849). 이 값보다 낮은 앱은 앱을 열어 스플래시가 걷힐 때 「나중에」로 닫을 수 있는 안내를 한 번 본다. 스플래시를 걷은 WebView만 띄우고(미리 그려진 탭은 띄우지 않음), 띄운 버전은 기기에 기록해 다시 띄우지 않는다(탭 화면으로 넘어가며 버려질 수 있는 첫 화면은 「나중에」·「업데이트」를 누를 때 기록). 강제 모달이 뜨면 띄우지 않는다. 앱을 열 때만 판정하므로 열려 있던 앱에는 다음에 열 때 보인다. 올리는 시점은 최소값과 같이 「판매 중」이 된 뒤다.
 - 빌드 번호는 쉘이 `expo-constants`로 읽는 `ios.buildNumber`다. `eas.json`은 원격 번호 자동 증가(`appVersionSource: remote`, `autoIncrement`)인데, 이 번호가 쉘이 보고하는 값에 들어가는지는 확인하지 않았다(`app.json`에 직접 적는 값). 그래서 최소값의 `build`는 형식상 가장 작은 0으로 두고 버전만 올린다. 같은 버전 안의 이전 빌드를 막아야 하면 실기기에서 쉘이 보고하는 값부터 확인한다.
 
 ### TestFlight 테스터용 빌드와 심사용 빌드

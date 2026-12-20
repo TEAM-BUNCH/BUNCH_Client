@@ -12,15 +12,16 @@ NEXT_PUBLIC_API_MOCKING=enabled SENTRY_AUTH_TOKEN= NEXT_PUBLIC_SENTRY_DSN= pnpm 
 NEXT_PUBLIC_API_MOCKING=enabled pnpm --filter @app/web exec next start --hostname 127.0.0.1 --port 3200
 
 # 터미널 2: apps/mobile-shell. E2E 빌드를 만들어 켜 둔 시뮬레이터에 설치하고 flow 실행
-pnpm ios:sync:clean
+pnpm ios:sync:clean --e2e
 pnpm e2e:ios:build
 xcrun simctl install booted build/e2e/Build/Products/Release-iphonesimulator/Bunch.app
 pnpm e2e:ios
 ```
 
 - E2E 빌드는 `EXPO_PUBLIC_E2E=1`로 같은 기기의 http 웹만 열 수 있게 만든 Release 빌드다. 스토어 빌드에 쓰지 않으며, EAS production 빌드에 이 값이 있으면 `app.config.js`가 빌드를 멈춘다. EAS를 거치지 않는 Release 빌드(Xcode Archive 등)는 막지 않으므로 `.env.local`에 이 값을 남기지 않는다.
+- `--e2e`는 로그인 키가 없을 때 Archive용 sync가 멈추는 검사를 끈다. E2E는 소셜 로그인 키 없이 빌드하기 때문이다(CI도 같은 옵션으로 실행).
 - flow는 웹이 정한 문구(탭 이름 등)로 판정해 시뮬레이터 언어와 관계없이 같은 결과를 낸다. 시스템 문구(예: 「탭 막대」)는 판정에 쓰지 않는다.
-- 가짜 DB가 로그인·가입 완료 상태로 시작하고, 각 flow는 `clearState`로 저장된 상태 없이 시작한다. 알림 권한은 `launch-fresh.yaml`이 미리 허용한다(`permissions: notifications: allow`). 웹이 묻는 시스템 알림 창이 앱 화면을 덮으면 Maestro가 그 아래 요소를 찾지 못한다(2026-11-26 로컬 실행에서 번치 전환 시트 위를 덮은 것을 확인).
+- 가짜 DB가 로그인·가입 완료 상태로 시작하고, 각 flow는 `clearState`로 저장된 상태 없이 시작한다. 알림 권한은 `launch-fresh.yaml`이 미리 허용하도록 설정한다(`permissions: notifications: allow`). 웹이 묻는 시스템 알림 창이 앱 화면을 덮으면 Maestro가 그 아래 요소를 찾지 못한다(2026-11-26 로컬 실행에서 번치 전환 시트 위를 덮은 것을 확인). 다만 이 설정으로는 웹이 홈을 그리고 약 2초 뒤 묻는 창이 막히지 않아 매번 뜬다(2026-12-20 CI). 대부분의 flow는 홈을 기다리는 동안 Maestro가 창의 허용 버튼을 먼저 누르거나(같은 실행의 xctest 로그에 6회 기록) 첫 입력을 다시 눌러 영향이 없다. 홈이 보이자마자 한 번만 누르는 시작 직후 입력 flow는 창이 첫 탭을 받아 실패했다. 그래서 이 flow는 `launch-answered.yaml`로 창에 먼저 답하고 상태를 지우지 않은 채 다시 시작한 뒤 누른다.
 - `known-issue` 태그 flow는 아직 고치지 않은 문제를 재현하므로 기본 실행에서 빠진다(`config.yaml`의 `excludeTags`). 따로 돌릴 때는 파일 경로로 실행한다(태그로 고르면 `excludeTags`와 겹쳐 아무 flow도 고르지 않음). 지금은 해당 flow가 없다: 시작 직후 입력 무시(`90-startup-first-input.yaml`)를 #520에서 고쳐 기본 실행에 넣었고, CI의 별도 확인 단계도 지웠다(2026-11-23). 다시 생기면 job을 막지 않는 단계를 둔다.
 - 시뮬레이터는 실기기와 입력·렌더 속도가 달라, 통과해도 실기기 확인을 대신하지 않는다.
 - 시스템 탭 바의 탭은 이름이 아니라 탭 버튼의 식별자로 고른다(`id: 'tab-bunch'`, 쉘 `app/(tabs)/_layout.tsx`의 `NativeTabs.Trigger` `testID`가 iOS accessibility identifier가 됨). 탭 화면 전체가 탭 이름과 같은 접근성 이름을 가져, 이름만 쓰면 Maestro가 화면 전체를 골라 그 가운데(번치 홈 그리드 칸)를 누른다(2026-11-24 CI, 번치 탭 꾹 누르기·두 번 누르기 flow가 번들 상세로 넘어가 실패). 첫 입력 재시도도 탭은 `subflows/tap-tab-until-visible.yaml`(`TAB_ID`)로, 웹 화면 안 요소만 `tap-until-visible.yaml`(`TARGET`)로 누른다. 시스템이 붙이는 탭 바 이름(`Tab Bar`)은 시뮬레이터 언어에 따라 바뀌어 쓰지 않는다.

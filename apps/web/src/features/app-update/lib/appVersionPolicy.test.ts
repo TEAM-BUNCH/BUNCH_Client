@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isUpdateRequired } from './appVersionPolicy';
+import { isUpdateAvailable, isUpdateRequired } from './appVersionPolicy';
 
 const minimum = { version: '1.2.0', build: '3' };
 
@@ -29,5 +29,14 @@ describe('isUpdateRequired', () => {
     expect(isUpdateRequired({ version: '1.2.6', build: '0' })).toBe(false);
     expect(isUpdateRequired({ version: '1.2.6', build: '1' })).toBe(false);
     expect(isUpdateRequired({ version: '1.3.0', build: '1' })).toBe(false);
+  });
+});
+
+describe('isUpdateAvailable', () => {
+  it('최신 버전보다 낮으면 안내하고, 빌드 번호와 관계없이 같거나 높으면 안내하지 않는다', () => {
+    expect(isUpdateAvailable({ version: '1.2.6', build: '99' }, '1.3.0')).toBe(true);
+    expect(isUpdateAvailable({ version: '1.3', build: '1' }, '1.3.0')).toBe(false);
+    expect(isUpdateAvailable({ version: '1.3.1', build: '1' }, '1.3.0')).toBe(false);
+    expect(isUpdateAvailable('legacy', '1.3.0')).toBe(true);
   });
 });

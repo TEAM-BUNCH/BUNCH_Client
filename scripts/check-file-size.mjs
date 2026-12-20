@@ -5,13 +5,14 @@ import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-// web·쉘(화면 route `app/` 포함, #540)·어드민(#723)·랜딩(#803) 소스
+// web·쉘(화면 route `app/` 포함, #540)·어드민(#723)·랜딩(#803)·피드백 위젯(#858) 소스
 const SOURCES = [
   'apps/web/src',
   'apps/mobile-shell/src',
   'apps/mobile-shell/app',
   'apps/admin/src',
   'apps/landing/src',
+  'packages/feedback-widget/src',
 ];
 const LIMIT = 300;
 const KEEP = '크기 유지:';

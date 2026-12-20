@@ -16,6 +16,7 @@ const shell = vi.hoisted(() => ({
   listeners: new Set<(_event: unknown) => void>(),
   uploadPickedPhotos: vi.fn(),
   releasePickedPhotos: vi.fn(() => Promise.resolve()),
+  reportPickedPhotoResults: vi.fn((_results: { id: string; ok: boolean }[]) => Promise.resolve()),
 }));
 vi.mock('@/shared/bridge/client', () => ({
   appBridge: {
@@ -28,6 +29,7 @@ vi.mock('@/shared/bridge/client', () => ({
     isNativeMethodAvailable: () => true,
     uploadPickedPhotos: shell.uploadPickedPhotos,
     releasePickedPhotos: shell.releasePickedPhotos,
+    reportPickedPhotoResults: shell.reportPickedPhotoResults,
   },
 }));
 
@@ -50,6 +52,7 @@ afterEach(() => {
   shell.listeners.clear();
   shell.uploadPickedPhotos.mockReset();
   shell.releasePickedPhotos.mockClear();
+  shell.reportPickedPhotoResults.mockClear();
 });
 
 describe('uploadInShell', () => {
@@ -81,6 +84,18 @@ describe('uploadInShell', () => {
       { outcome: 'failed-retryable', retry: { kind: 'shell', photo: { id: 'e' } } },
       { outcome: 'failed' },
     ]);
+    // 쉘의 Live Activity에는 사진함에 들어간 것(추가·이미 있음)만 올린 것으로 알림
+    expect(shell.reportPickedPhotoResults.mock.calls.flat(2)).toEqual(
+      expect.arrayContaining([
+        { id: 'a', ok: true },
+        { id: 'b', ok: false },
+        { id: 'c', ok: true },
+        { id: 'd', ok: false },
+        { id: 'e', ok: false },
+        { id: 'f', ok: false },
+      ]),
+    );
+    expect(shell.reportPickedPhotoResults).toHaveBeenCalledTimes(6);
   });
 
   it('성공(2xx)인데 응답 본문이 비면 실패가 아니라 id 모르는 추가로 센다(백그라운드 전송으로 끝난 사진)', async () => {
