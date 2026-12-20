@@ -417,6 +417,7 @@ const ALLOWED_OXLINT_CONFIGS = new Set([
   'packages/design-system/.oxlintrc.json',
   'packages/api-core/.oxlintrc.json',
   'packages/bridge/.oxlintrc.json',
+  'packages/feedback-widget/.oxlintrc.json',
 ]);
 const OXLINT_PRESET = /^packages\/lint-config\/oxlint\/[\w-]+\.json$/;
 // 상대 경로는 저장소 기준으로 풀어 비교, 패키지 이름은 그대로 비교

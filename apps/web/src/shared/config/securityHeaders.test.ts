@@ -57,6 +57,20 @@ describe('buildCsp', () => {
     expect(csp).toContain("'unsafe-eval'");
   });
 
+  it('피드백 서버와 위젯의 blob 모듈은 주소가 있는 가짜 API 빌드에서만 허용한다', () => {
+    const endpoint = 'https://feedback.example.com/feedback';
+    const feedbackOrigin = /connect-src [^;]*https:\/\/feedback\.example\.com/;
+    const widgetModule = /script-src [^;]*blob:/;
+    const preview = { NEXT_PUBLIC_API_MOCKING: 'enabled' };
+    const configured = { NEXT_PUBLIC_FEEDBACK_ENDPOINT: endpoint };
+    const csp = buildCsp({ ...preview, ...configured });
+    expect(csp).toMatch(feedbackOrigin);
+    expect(csp).toMatch(widgetModule);
+    expect(buildCsp(configured)).not.toMatch(feedbackOrigin);
+    expect(buildCsp(configured)).not.toMatch(widgetModule);
+    expect(buildCsp(preview)).not.toMatch(widgetModule);
+  });
+
   it('사진을 직접 올리는 R2 저장소는 늘 허용하고, 가짜 저장소는 가짜 서버 빌드에서만 허용한다(#798)', () => {
     const r2 =
       /connect-src [^;]*https:\/\/67e6dbcbc1d362cf8d959c8b3131593f\.r2\.cloudflarestorage\.com/;

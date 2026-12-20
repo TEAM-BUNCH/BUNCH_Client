@@ -288,7 +288,7 @@ describe('createPresignedUploader', () => {
     expect(count(`PUT ${MOCK_STORAGE_ORIGIN}`)).toBe(1);
   });
 
-  it('처리가 45초 안에 끝나지 않으면 저장 여부를 모르는 「다시 시도」 대상 오류로 끝난다', async () => {
+  it('처리가 45초 안에 끝나지 않고 마지막 확인도 처리 중이면 저장 여부를 모르는 「다시 시도」 대상 오류로 끝난다', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const processing = (uploadIds: string[]) =>
       ok({ uploads: uploadIds.map((uploadId) => ({ uploadId, status: 'PROCESSING' })) });
@@ -309,7 +309,105 @@ describe('createPresignedUploader', () => {
 
     expect(error).toMatchObject({ code: 'UPLOAD_PROCESSING', status: 504 });
     expect(isRetryableUploadError(error)).toBe(true);
-    expect(count('/photos/uploads')).toBe(2);
+    // 두 번째 확인 뒤 마감, 실패로 정하기 전 마지막 확인 1번
+    expect(count('/photos/uploads')).toBe(3);
+  });
+
+  it('앱이 멈춰 있던 사이 마감이 지나도 서버가 처리를 마쳤으면 올린 것으로 끝난다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    let polls = 0;
+    server.use(
+      http.post('/api/bunches/:bunchId/photos/complete/batch', async ({ request }) => {
+        const { uploadIds } = (await request.json()) as { uploadIds: string[] };
+        return ok({ uploads: uploadIds.map((uploadId) => ({ uploadId, status: 'PROCESSING' })) });
+      }),
+      http.get('/api/bunches/:bunchId/photos/uploads', ({ request }) => {
+        const ids = new URL(request.url).searchParams.getAll('ids');
+        polls += 1;
+        if (polls === 1) {
+          // 백그라운드로 1분 멈춘 셈(시계만 흐름)
+          vi.setSystemTime(Date.now() + 60_000);
+          return ok({ uploads: ids.map((uploadId) => ({ uploadId, status: 'PROCESSING' })) });
+        }
+        return ok({
+          uploads: ids.map((uploadId) => ({
+            uploadId,
+            status: 'READY',
+            photoId: 9_003,
+            result: 'STORED',
+          })),
+        });
+      }),
+    );
+
+    const result = await createPresignedUploader(
+      bunchId,
+      crypto.randomUUID(),
+    )({ image: jpeg('background') });
+
+    expect(result).toEqual({ photoId: 9_003, result: 'STORED' });
+    expect(polls).toBe(2);
+  });
+
+  // 앱이 1분 멈췄다 돌아온 뒤의 마지막 확인 응답을 정함
+  const afterBackground = (lastCheck: (ids: string[]) => Response) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    let polls = 0;
+    server.use(
+      http.post('/api/bunches/:bunchId/photos/complete/batch', async ({ request }) => {
+        const { uploadIds } = (await request.json()) as { uploadIds: string[] };
+        return ok({ uploads: uploadIds.map((uploadId) => ({ uploadId, status: 'PROCESSING' })) });
+      }),
+      http.get('/api/bunches/:bunchId/photos/uploads', ({ request }) => {
+        const ids = new URL(request.url).searchParams.getAll('ids');
+        polls += 1;
+        if (polls > 1) return lastCheck(ids);
+        vi.setSystemTime(Date.now() + 60_000);
+        return ok({ uploads: ids.map((uploadId) => ({ uploadId, status: 'PROCESSING' })) });
+      }),
+    );
+    return () => polls;
+  };
+
+  it('돌아온 직후 마지막 확인이 연결 오류면 다시 확인해 READY 결과를 돌려준다', async () => {
+    let failedOnce = false;
+    const polls = afterBackground((ids) => {
+      if (!failedOnce) {
+        failedOnce = true;
+        return HttpResponse.error();
+      }
+      return ok({
+        uploads: ids.map((uploadId) => ({
+          uploadId,
+          status: 'READY',
+          photoId: 9_004,
+          result: 'STORED',
+        })),
+      });
+    });
+
+    const result = await createPresignedUploader(
+      bunchId,
+      crypto.randomUUID(),
+    )({ image: jpeg('reconnect') });
+
+    expect(result).toEqual({ photoId: 9_004, result: 'STORED' });
+    expect(polls()).toBe(3);
+  });
+
+  it('마지막 확인이 FAILED면 다시 시도 대상으로 바꾸지 않고 서버 오류 코드로 던진다', async () => {
+    afterBackground((ids) =>
+      ok({
+        uploads: ids.map((uploadId) => ({ uploadId, status: 'FAILED', errorCode: 'PHOTO_002' })),
+      }),
+    );
+
+    const error = await rejection(
+      createPresignedUploader(bunchId, crypto.randomUUID())({ image: jpeg('last-failed') }),
+    );
+
+    expect(error).toMatchObject({ code: 'PHOTO_002', status: 422 });
+    expect(isUploadLimitError(error)).toBe(true);
   });
   it('묶음의 50번째 사진도 저장소 실패 뒤 새 주소를 받아 올라간다(같은 사진은 장수에 다시 세지 않음)', async () => {
     let failed = false;
@@ -333,7 +431,7 @@ describe('createPresignedUploader', () => {
     expect(count('/photos/presign/batch')).toBe(2);
   });
 
-  it('마감 뒤에 도착한 상태 확인 응답은 쓰지 않고 「다시 시도」 대상 오류로 끝난다', async () => {
+  it('마감 뒤에 도착한 상태 확인 응답은 쓰지 않고 마지막 확인 결과로 끝난다', async () => {
     // 시계는 멈춰 두고 확인 때만 넘김. 타이머는 실제 시간
     vi.useFakeTimers({ toFake: ['Date'] });
     let polls = 0;
@@ -348,6 +446,10 @@ describe('createPresignedUploader', () => {
         if (polls === 1) {
           // 마감까지 0.7초만 남김
           vi.setSystemTime(Date.now() + 44_300);
+          return ok({ uploads: ids.map((uploadId) => ({ uploadId, status: 'PROCESSING' })) });
+        }
+        if (polls === 3) {
+          // 마지막 확인은 아직 처리 중
           return ok({ uploads: ids.map((uploadId) => ({ uploadId, status: 'PROCESSING' })) });
         }
         // 두 번째 확인은 남은 시간보다 늦게 READY
@@ -368,7 +470,7 @@ describe('createPresignedUploader', () => {
     );
 
     expect(error).toMatchObject({ code: 'UPLOAD_PROCESSING', status: 504 });
-    expect(polls).toBe(2);
+    expect(polls).toBe(3);
   });
   it('사진함이 가득 차도 해시 없이 보낸 같은 사진은 PUT 바이트로 확정할 때 합쳐진다', async () => {
     const image = jpeg('full-box-hashless');

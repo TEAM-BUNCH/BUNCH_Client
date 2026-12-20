@@ -77,7 +77,7 @@
 | `API_BASE_URL_STAGING` | 선택. TestFlight 테스터용 쉘의 요청만 보낼 개발 백엔드 주소(#581, `docs/workflows/mobile-release-build.md`). 비우면 테스터 빌드도 운영 백엔드를 본다. `NEXT_PUBLIC_WS_URL_STAGING`(GitHub environment)과 함께 넣거나 함께 비운다 |
 | `KAKAO_REST_API_KEY`   | 카카오 로컬 API(키워드·주소 검색)의 REST API 키. 번들 위치 검색 BFF(`/api/places/search`)가 서버에서만 읽는다(ADR 027). 비우면 위치 검색이 막힌다                                                                                |
 
-- `NEXT_PUBLIC_API_MOCKING`, `NODE_ENV`는 어디에도 넣지 않는다. 가짜 서버가 켜지거나, 인증 쿠키의 `Secure` 판정(`authCookies.ts`)이 바뀐다.
+- 운영 프로젝트에는 `NEXT_PUBLIC_API_MOCKING`, `NODE_ENV`를 넣지 않는다. 가짜 서버가 켜지거나, 인증 쿠키의 `Secure` 판정(`authCookies.ts`)이 바뀐다.
 
 ## 운영 주소 연결
 
@@ -119,4 +119,4 @@
 
 - `public/mock/photos`(WebP 약 5MB, 시연 사진)가 운영 배포에도 정적 파일로 올라간다([가짜 서버와 서버 연동 현황](./mock-server-status.md)).
 - 운영에 그대로 올라가는 샘플 동작은 없다(2026-11-24 확인). [가짜 서버와 서버 연동 현황](./mock-server-status.md)의 샘플 표에 남은 장소 검색은 가짜 서버를 켤 때만 샘플이고, 운영은 실제 BFF를 쓴다.
-- 미리보기(스테이징) 배포는 없다. 로컬 서버 없이 develop을 실기기로 확인해야 하면 추가한다.
+- 브라우저 QA용 웹 미리보기는 가짜 API로 develop을 배포한다. [미리보기 배포](./preview-deployment.md)의 「웹」을 참고한다.

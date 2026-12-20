@@ -1,11 +1,13 @@
-// 팀원 화면 피드백 서버 요청·참여 보관(docs/workflows/admin-feedback.md). 어드민 백엔드는 부르지 않음
+// 어드민·랜딩·웹 미리보기의 화면 피드백 참여와 위젯 로딩(docs/workflows/admin-feedback.md)
 
 /** 실행을 허용할 위젯 번들. 위젯을 바꾸면 bunch-team-tools `pnpm build`가 출력한 값으로 PR에서 바꿈 */
-export const WIDGET_SHA256 = 'f65e3c801454b60ca6fb3acc04f805ded3645518dbd9d14b5bcf1df1ae2dfc8f';
+export const WIDGET_SHA256 = '4893be287c737e578bc671e99c01025127501e33e11eafe9b81054c513e69e0a';
 
 const SESSION_KEY = 'bunch-feedback-session';
 // 위젯이 따로 남기는 참여 사본·설정
-const WIDGET_STORAGE_PREFIX = 'impakers-debug-';
+const WIDGET_STORAGE_PREFIX = 'bunch-feedback-widget-';
+// 0.1.0 이전 위젯이 다른 접두사로 남긴 참여 사본(토큰·이름·이메일)
+const OLD_WIDGET_AUTH_KEY = /-debug-(user-data|token|token-data)$/;
 export const JOIN_FAILED = '참여하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
 export interface FeedbackSession {
@@ -36,8 +38,15 @@ export class FeedbackJoinError extends Error {
 /** 참여가 만료됐거나 멤버에서 빠짐(다시 참여해야 함) */
 export class FeedbackSessionExpiredError extends Error {}
 
+function removeOldWidgetAuth() {
+  for (const key of Object.keys(localStorage)) {
+    if (OLD_WIDGET_AUTH_KEY.test(key)) localStorage.removeItem(key);
+  }
+}
+
 export function readFeedbackSession(): FeedbackSession | null {
   try {
+    removeOldWidgetAuth();
     const session = JSON.parse(
       localStorage.getItem(SESSION_KEY) ?? 'null',
     ) as FeedbackSession | null;
@@ -57,7 +66,7 @@ export function saveFeedbackSession(session: FeedbackSession) {
 let clearCount = 0;
 export const feedbackClearCount = () => clearCount;
 
-/** 참여와 위젯이 남긴 사본·설정까지 지움(위젯 로그아웃·만료·어드민 로그인·로그아웃) */
+/** 참여와 위젯이 남긴 사본·설정까지 지움(위젯 로그아웃·만료, 어드민은 로그인·로그아웃 때도) */
 export function clearFeedbackSession() {
   clearCount += 1;
   // 저장소를 막은 브라우저(SecurityError)에서도 로그아웃·로그인 이동은 계속되게
@@ -66,6 +75,7 @@ export function clearFeedbackSession() {
     for (const key of Object.keys(localStorage)) {
       if (key.startsWith(WIDGET_STORAGE_PREFIX)) localStorage.removeItem(key);
     }
+    removeOldWidgetAuth();
   } catch {
     // 저장소 접근 차단, 지우기 생략
   }
@@ -115,13 +125,15 @@ async function fetchWidget(endpoint: string, session: FeedbackSession) {
   if (response.status === 401 || response.status === 403) throw new FeedbackSessionExpiredError();
   if (!response.ok) throw new Error(`widget.js ${response.status}`);
   const bytes = await response.arrayBuffer();
-  // 피드백 서버·저장소가 털려도 바뀐 코드는 어드민 출처에서 실행하지 않음
+  // 피드백 서버·저장소가 털려도 바뀐 코드는 앱 출처에서 실행하지 않음
   if (toHex(await crypto.subtle.digest('SHA-256', bytes)) !== WIDGET_SHA256) {
     throw new Error('widget.js 해시 불일치');
   }
   const url = URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));
   try {
-    return ((await import(/* @vite-ignore */ url)) as { mount: MountWidget }).mount;
+    return (
+      (await import(/* @vite-ignore */ /* webpackIgnore: true */ url)) as { mount: MountWidget }
+    ).mount;
   } finally {
     URL.revokeObjectURL(url);
   }

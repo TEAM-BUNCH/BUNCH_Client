@@ -39,8 +39,16 @@ describe('가짜 서버 피드', () => {
     const { status, data } = await getFeed();
 
     expect(status).toBe(200);
-    expect(bundleIds(data)).toEqual([901, 902]);
-    expect(data.items.every((item) => item.segment === 'PUBLIC')).toBe(true);
+    expect(bundleIds(data)).toEqual([901, 902, 903, 904, 905, 906]);
+    expect(
+      data.items
+        .filter((item) => item.type === 'BUNDLE')
+        .every((item) => item.segment === 'PUBLIC'),
+    ).toBe(true);
+    expect(data.items.at(-1)).toMatchObject({
+      type: 'ADVERTISEMENT',
+      advertisement: { id: 71, name: '플로디스튜디오' },
+    });
     expect(data).toMatchObject({
       currentBunchId: MOCK_BUNCH_ID,
       canInteract: true,
@@ -90,6 +98,11 @@ describe('가짜 서버 피드', () => {
       'FOLLOWING_CAUGHT_UP',
       'BUNDLE',
       'BUNDLE',
+      'BUNDLE',
+      'BUNDLE',
+      'BUNDLE',
+      'ADVERTISEMENT',
+      'BUNDLE',
     ]);
     expect(data.items[0]).toMatchObject({ segment: 'FOLLOWING', bundle: { id: 950 } });
   });
@@ -97,7 +110,7 @@ describe('가짜 서버 피드', () => {
   it('누적 번들 6개마다 광고를 넣고, 커서로 다음 쪽을 이어 준다', async () => {
     mockDb.update((state) => ({
       ...state,
-      bundles: [...state.bundles, ...[1, 2, 3, 4, 5].map((n) => publicCopy(960 + n, n))],
+      bundles: [...state.bundles, publicCopy(961, 1)],
     }));
 
     const first = await getFeed('?size=4');

@@ -13,6 +13,7 @@ const ROOTS = [
   'apps/admin/src',
   'apps/landing/src',
   'packages/design-system/src',
+  'packages/feedback-widget/src',
 ].map((dir) => join(REPO_ROOT, dir));
 const SKIP_DIRS = new Set(['node_modules', 'generated', '.omc']);
 // 편집기와 같은 px→spacing 변환 기준(1rem = 16px)

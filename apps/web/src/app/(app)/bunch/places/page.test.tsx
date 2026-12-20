@@ -6,6 +6,10 @@ describe('/bunch/places page', () => {
     expect(BunchPlacesPage().props).toMatchObject({ 'data-ssgoi-transition': '/bunch/places' });
   });
 
+  it('목록이 화면 아래 끝까지 이어지게 아래 Safe Area 칸을 없앤다(알림 목록과 같게)', () => {
+    expect(BunchPlacesPage().props).toMatchObject({ 'data-bottom-bleed': 'settled' });
+  });
+
   it('검색에서 제외한다', () => {
     expect(metadata.robots).toEqual({ index: false });
   });

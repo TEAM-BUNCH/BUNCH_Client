@@ -1,13 +1,7 @@
-import type * as designSystem from '@app/design-system';
-import { toast } from '@app/design-system';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearFeedbackSession, WIDGET_SHA256 } from './feedbackWidgetLoader';
-
-vi.mock('@app/design-system', async (importOriginal) => ({
-  ...(await importOriginal<typeof designSystem>()),
-  toast: vi.fn(),
-}));
+import { clearFeedbackSession, readFeedbackSession, WIDGET_SHA256 } from './loader';
 
 const ENDPOINT = 'https://feedback.test/feedback';
 const SESSION = {
@@ -24,7 +18,7 @@ const WIDGET_SOURCE = `export const mount = (options) => {
   globalThis.feedbackProbe.mounts.push(options);
   const fab = document.createElement('button');
   fab.type = 'button';
-  fab.dataset.impakersFab = '';
+  fab.dataset.bunchFeedbackFab = '';
   fab.textContent = '피드백 메뉴';
   setTimeout(() => document.body.appendChild(fab));
   return () => { fab.remove(); globalThis.feedbackProbe.unmounts += 1; };
@@ -37,12 +31,11 @@ const widgetResponse = () => new Response(WIDGET_SOURCE, { status: 200 });
 const hexBytes = (hex: string) =>
   new Uint8Array(hex.match(/../g)?.map((byte) => Number.parseInt(byte, 16)) ?? []).buffer;
 
-// 주소는 모듈을 불러올 때 읽으므로 env를 바꾼 뒤 새로 불러옴(받아 둔 위젯 모듈도 비움)
+// 받아 둔 위젯 모듈을 비우려고 매번 새로 불러옴
 async function renderWidget(endpoint = ENDPOINT) {
-  vi.stubEnv('VITE_FEEDBACK_ENDPOINT', endpoint);
   vi.resetModules();
   const { FeedbackWidget } = await import('./FeedbackWidget');
-  return render(<FeedbackWidget />);
+  return render(<FeedbackWidget endpoint={endpoint} />);
 }
 
 const fill = (name: string, code: string) => {
@@ -60,16 +53,20 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  vi.mocked(toast).mockClear();
 });
 
 describe('FeedbackWidget', () => {
   it('주소가 없는 빌드는 아무것도 그리지 않는다', async () => {
     const { container } = await renderWidget('');
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('서버 렌더(랜딩)에서는 그리지 않는다(참여가 브라우저 저장소에 있어 hydration 불일치 방지)', async () => {
+    localStorage.setItem('bunch-feedback-session', JSON.stringify(SESSION));
+    const { FeedbackWidget } = await import('./FeedbackWidget');
+    expect(renderToString(<FeedbackWidget endpoint={ENDPOINT} />)).toBe('');
   });
 
   it('코드가 틀리면 코드 칸에, 연결 실패는 폼에 알리고 다시 보낼 수 있다', async () => {
@@ -95,7 +92,7 @@ describe('FeedbackWidget', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: '참여하기' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('잠시 후 다시 시도해 주세요');
+    expect(await screen.findByText(/잠시 후 다시 시도해 주세요/)).toHaveAttribute('role', 'alert');
     expect(screen.getByLabelText('서비스 코드')).not.toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('button', { name: '참여하기' })).toBeEnabled();
   });
@@ -127,7 +124,7 @@ describe('FeedbackWidget', () => {
     );
     await renderWidget();
     // 위젯과 같은 모듈(renderWidget이 새로 불러온 것)의 지우기
-    const loader = await import('./feedbackWidgetLoader');
+    const loader = await import('./loader');
     fireEvent.click(screen.getByRole('button', { name: '피드백 참여' }));
     fill('팀원', 'right-code');
     fireEvent.click(screen.getByRole('button', { name: '참여하기' }));
@@ -136,6 +133,13 @@ describe('FeedbackWidget', () => {
     respond(json(200, SESSION));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(localStorage.getItem('bunch-feedback-session')).toBeNull();
+  });
+
+  it('유효한 참여는 유지하고 이전 위젯이 남긴 참여 사본만 지운다', () => {
+    localStorage.setItem('bunch-feedback-session', JSON.stringify(SESSION));
+    localStorage.setItem('old-debug-user-data', '{}');
+    expect(readFeedbackSession()).toEqual(SESSION);
+    expect(Object.keys(localStorage)).toEqual(['bunch-feedback-session']);
   });
 
   it('저장소 접근이 막혀도 참여 지우기는 오류를 내지 않는다(로그아웃 이동 보장)', () => {
@@ -191,11 +195,16 @@ describe('FeedbackWidget', () => {
     await waitFor(() => expect(probe().mounts).toHaveLength(2));
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
-    localStorage.setItem('impakers-debug-user-data', '{}');
+    localStorage.setItem('bunch-feedback-widget-user-data', '{}');
+    localStorage.setItem('old-debug-user-data', '{}');
+    localStorage.setItem('old-debug-token', 'token');
+    localStorage.setItem('old-debug-token-data', '{}');
+    localStorage.setItem('other-debug-settings', 'keep');
     act(() => probe().mounts[1]?.onClose('logout'));
     expect(await screen.findByRole('button', { name: '피드백 참여' })).toBeInTheDocument();
     expect(localStorage.getItem('bunch-feedback-session')).toBeNull();
-    expect(localStorage.getItem('impakers-debug-user-data')).toBeNull();
+    expect(localStorage.getItem('bunch-feedback-widget-user-data')).toBeNull();
+    expect(Object.keys(localStorage)).toEqual(['other-debug-settings']);
   });
 
   it('직접 연 위젯을 불러오지 못하면 알리고 「피드백 열기」로 초점을 되돌린다', async () => {
@@ -210,7 +219,14 @@ describe('FeedbackWidget', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: '피드백 열기' })).toHaveFocus());
     expect(screen.getByRole('status')).toHaveTextContent('');
-    expect(toast).toHaveBeenCalledWith('피드백 위젯을 불러오지 못했어요.');
+    expect(screen.getByRole('alert')).toHaveTextContent('피드백 위젯을 불러오지 못했어요.');
+
+    // 다시 누르면 안내를 지우고 다시 받음
+    fireEvent.click(screen.getByRole('button', { name: '피드백 열기' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('');
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('피드백 위젯을 불러오지 못했어요.'),
+    );
   });
 
   it('받은 위젯이 고정한 해시와 다르면 실행하지 않고 알린다', async () => {
@@ -219,7 +235,7 @@ describe('FeedbackWidget', () => {
     await renderWidget();
 
     expect(await screen.findByRole('button', { name: '피드백 열기' })).toBeInTheDocument();
-    expect(toast).toHaveBeenCalledWith('피드백 위젯을 불러오지 못했어요.');
+    expect(screen.getByRole('alert')).toHaveTextContent('피드백 위젯을 불러오지 못했어요.');
     expect(probe().mounts).toHaveLength(0);
   });
 
@@ -234,7 +250,7 @@ describe('FeedbackWidget', () => {
       const button = await screen.findByRole('button', { name: '피드백 참여' });
       expect(button).not.toHaveFocus();
       expect(localStorage.getItem('bunch-feedback-session')).toBeNull();
-      expect(toast).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert')).toHaveTextContent('');
     },
   );
 
