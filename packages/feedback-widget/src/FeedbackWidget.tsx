@@ -22,10 +22,10 @@ const text = {
 
 // 위젯 밖 버튼(참여·열기·로딩)을 외부 위젯 FAB와 같은 자리·모양으로 그림. 위젯이 뜰 때 튀지 않게 값도 맞춤(bunch-team-tools fab-menu 스타일)
 const FAB_CLASS =
-  'fixed right-6 bottom-6 z-50 flex size-11 cursor-pointer items-center justify-center rounded-full bg-[rgba(20,20,23,0.95)] text-white shadow-[0_8px_24px_rgba(0,0,0,0.24)] backdrop-blur-md transition-transform duration-120 motion-safe:hover:scale-108 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#454edf] disabled:cursor-default disabled:opacity-60 disabled:hover:scale-100 md:size-12';
+  'fixed right-6 bottom-[calc(1.5rem+var(--feedback-widget-bottom-offset,0px))] z-50 flex size-11 cursor-pointer items-center justify-center rounded-full bg-[rgba(20,20,23,0.95)] text-white shadow-[0_8px_24px_rgba(0,0,0,0.24)] backdrop-blur-md transition-transform duration-120 motion-safe:hover:scale-108 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#454edf] disabled:cursor-default disabled:opacity-60 disabled:hover:scale-100 md:size-12';
 
 const ALERT_CLASS =
-  'fixed right-6 bottom-20 z-50 max-w-72 rounded-lg bg-[rgba(20,20,23,0.95)] px-3 py-2 text-[13px] leading-5 text-white shadow-[0_8px_24px_rgba(0,0,0,0.24)] md:bottom-21';
+  'fixed right-6 bottom-[calc(5rem+var(--feedback-widget-bottom-offset,0px))] z-50 max-w-72 rounded-lg bg-[rgba(20,20,23,0.95)] px-3 py-2 text-[13px] leading-5 text-white shadow-[0_8px_24px_rgba(0,0,0,0.24)] md:bottom-[calc(5.25rem+var(--feedback-widget-bottom-offset,0px))]';
 
 // BUNCH 얼굴의 눈(viewBox -100 -100 200 200, 파란 원 위 흰색)
 const BUNCH_EYES =
