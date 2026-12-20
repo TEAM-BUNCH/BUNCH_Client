@@ -1,0 +1,20 @@
+# 알림 권한 창에 답해 둔 뒤 앱을 다시 시작하고 번치 홈이 그려질 때까지 기다림(시작 직후 입력 flow 전용)
+# launch-fresh의 permissions 설정이 있어도 웹이 홈을 그리고 약 2초 뒤 묻는 창이 매번 뜸(usePushDeviceSync)
+# 2026-12-20 CI 로그 시각(12:58:초): 홈 보임 08.62초, 창 표시 10.08초, 첫 탭 10.91초가 창 바깥에 맞아 사라짐. 권한이 정해지면 웹이 다시 묻지 않음
+appId: kr.bunch.app
+---
+- runFlow: launch-fresh.yaml
+# 같은 실행에서 JS 응답이 30초 넘게 걸린 적이 있어 넉넉히. Maestro가 허용을 먼저 눌렀으면(같은 실행 xctest 로그) 넘어감
+- extendedWaitUntil:
+    visible: 'Allow|허용'
+    timeout: 60000
+    optional: true
+- tapOn:
+    text: 'Allow|허용'
+    optional: true
+# 상태는 지우지 않고 다시 시작해 스플래시 덮개가 걷히는 구간을 다시 만듦
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: '콕한 장소'
+    timeout: 120000

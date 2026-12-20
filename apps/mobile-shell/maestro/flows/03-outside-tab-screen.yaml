@@ -8,8 +8,11 @@ name: 탭 밖 화면(콕한 장소)에서는 탭 바가 숨고 돌아오면 다�
       TARGET: '콕한 장소'
       MARK: '멤버 필터'
 - assertNotVisible: '마이페이지'
-- tapOn: '뒤로 가기'
-- extendedWaitUntil:
-    visible: '마이페이지'
-    timeout: 15000
+# 뒤로 가기 탭이 앱 창까지 갔는데 웹이 반응하지 않은 적이 있음(2026-12-20 CI, 원인 미확정·같은 실행의 flow 05는 같은 버튼이 0.4초에 동작)
+# 홈에는 뒤로 가기가 없어 이미 돌아왔으면 다시 누르지 않음. 한 번에 동작하는지는 flow 05·08이 같은 버튼을 한 번만 눌러 확인
+- runFlow:
+    file: ../subflows/tap-until-visible.yaml
+    env:
+      TARGET: '뒤로 가기'
+      MARK: '마이페이지'
 - assertVisible: '콕한 장소'
