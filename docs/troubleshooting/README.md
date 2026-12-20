@@ -44,3 +44,4 @@
 | [2026-12-bundle-metric-across-bundlers](./records/2026-12-bundle-metric-across-bundlers.md)     | 환경·도구 | Turbopack 전환 뒤 공통 첫 로드 JS가 2.4배로 보였지만 실제 전송량은 줄었던 일         |
 | [2026-12-landing-scroll-jank](./records/2026-12-landing-scroll-jank.md)                         | 성능      | 랜딩 01의 프레임 95% 경계 83→33ms(CPU 4배 감속), 사진 압축 해제를 메인 스레드 밖으로 |
 | [2026-12-upload-background-false-failure](./records/2026-12-upload-background-false-failure.md) | 장애      | 백그라운드에 다녀오면 다 올라간 사진을 「올리지 못했어요」로 세던 문제               |
+| [2026-12-mock-worker-image-csp](./records/2026-12-mock-worker-image-csp.md)                     | 장애      | 웹 미리보기에서 피드백 첨부 사진만 서비스 워커의 CSP에 막히던 문제                   |
