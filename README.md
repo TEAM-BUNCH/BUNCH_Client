@@ -233,19 +233,20 @@
 <summary>워크스페이스 구성</summary>
 <br/>
 
-| 경로                     | 역할                                  |
-| ------------------------ | ------------------------------------- |
-| `apps/web`               | Next.js App Router 사용자 웹          |
-| `apps/admin`             | Vite + TanStack Router 관리자 앱      |
-| `apps/landing`           | Next.js 정적 랜딩 페이지              |
-| `apps/mobile-shell`      | Expo WebView 네이티브 쉘              |
-| `packages/api-core`      | 공통 HTTP transport와 API 계약        |
-| `packages/design-system` | 공용 React UI, 디자인 토큰, Storybook |
-| `packages/bridge`        | web↔mobile-shell 타입 계약            |
-| `packages/lint-config`   | 공용 oxlint 설정·자체 규칙            |
-| `packages/ts-config`     | 공용 TypeScript 설정                  |
-| `e2e`                    | Playwright E2E                        |
-| `turbo/generators`       | 반복 scaffold 생성기                  |
+| 경로                       | 역할                                  |
+| -------------------------- | ------------------------------------- |
+| `apps/web`                 | Next.js App Router 사용자 웹          |
+| `apps/admin`               | Vite + TanStack Router 관리자 앱      |
+| `apps/landing`             | Next.js 정적 랜딩 페이지              |
+| `apps/mobile-shell`        | Expo WebView 네이티브 쉘              |
+| `packages/api-core`        | 공통 HTTP transport와 API 계약        |
+| `packages/design-system`   | 공용 React UI, 디자인 토큰, Storybook |
+| `packages/bridge`          | web↔mobile-shell 타입 계약            |
+| `packages/feedback-widget` | 미리보기 앱의 팀원 피드백 위젯 로더   |
+| `packages/lint-config`     | 공용 oxlint 설정·자체 규칙            |
+| `packages/ts-config`       | 공용 TypeScript 설정                  |
+| `e2e`                      | Playwright E2E                        |
+| `turbo/generators`         | 반복 scaffold 생성기                  |
 
 </details>
 

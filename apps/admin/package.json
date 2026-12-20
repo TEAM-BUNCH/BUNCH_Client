@@ -17,6 +17,7 @@
   "dependencies": {
     "@app/api-core": "workspace:*",
     "@app/design-system": "workspace:*",
+    "@app/feedback-widget": "workspace:*",
     "@tanstack/react-query": "catalog:",
     "@tanstack/react-router": "catalog:",
     "react": "catalog:",

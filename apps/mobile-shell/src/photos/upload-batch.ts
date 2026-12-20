@@ -91,26 +91,51 @@ export const clampBody = (body: string, max: number) =>
 /** Live Activity에 보일 진행(여러 묶음을 한 줄로 합침) */
 export type UploadProgress = {
   total: number;
-  /** 응답을 받은 사진(성공·실패 모두) */
+  /** 쉘이 맡은 단계를 마친 사진(저장소 전송 완료·실패 모두). 진행 막대 기준 */
   settled: number;
   failed: number;
+  /** 저장소 전송은 끝났고 웹의 최종 결과(사진함에 들어갔는지)를 기다리는 사진 */
+  awaiting: number;
 };
 
-export const EMPTY_PROGRESS: UploadProgress = { total: 0, settled: 0, failed: 0 };
+export const EMPTY_PROGRESS: UploadProgress = { total: 0, settled: 0, failed: 0, awaiting: 0 };
 
 export const addPhotos = (progress: UploadProgress, count: number): UploadProgress => ({
   ...progress,
   total: progress.total + count,
 });
 
-export const settlePhoto = (progress: UploadProgress, ok: boolean): UploadProgress => ({
-  ...progress,
-  settled: Math.min(progress.total, progress.settled + 1),
-  failed: ok ? progress.failed : progress.failed + 1,
-});
+/** 쉘 단계의 끝: 저장소 전송을 마쳤으면(`stored`) 웹 결과를 기다리고, 실패는 바로 실패로 셈 */
+export const settlePhoto = (
+  progress: UploadProgress,
+  outcome: 'stored' | 'failed',
+): UploadProgress => {
+  if (progress.settled >= progress.total) return progress;
+  return {
+    ...progress,
+    settled: progress.settled + 1,
+    failed: outcome === 'failed' ? progress.failed + 1 : progress.failed,
+    awaiting: outcome === 'stored' ? progress.awaiting + 1 : progress.awaiting,
+  };
+};
 
+/** 웹이 알려 준 최종 결과(기다리던 사진만) */
+export const confirmPhoto = (progress: UploadProgress, ok: boolean): UploadProgress => {
+  if (progress.awaiting === 0) return progress;
+  return {
+    ...progress,
+    awaiting: progress.awaiting - 1,
+    failed: ok ? progress.failed : progress.failed + 1,
+  };
+};
+
+/** 모든 사진의 최종 결과가 정해짐 */
 export const isFinished = (progress: UploadProgress) =>
-  progress.total > 0 && progress.settled >= progress.total;
+  progress.total > 0 && progress.settled >= progress.total && progress.awaiting === 0;
+
+/** 모두 보냈지만 웹 결과를 기다리는 사진이 남음(사진함에는 서버 확정 뒤에 보임) */
+export const isSent = (progress: UploadProgress) =>
+  progress.total > 0 && progress.settled >= progress.total && progress.awaiting > 0;
 
 /** 2xx 응답만 성공으로 셈(본문 해석은 웹이 함, 여기는 아일랜드 숫자용) */
 export const isOkStatus = (status: number) => status >= 200 && status < 300;

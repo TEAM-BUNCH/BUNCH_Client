@@ -1,10 +1,11 @@
 # 미리보기 배포(develop)
 
-디자이너처럼 GitHub에 들어오지 않는 팀원이 develop 기준 화면을 보는 고정 주소다. 앱마다 주소가 하나씩 있고, develop에 push가 들어올 때마다 최신 커밋으로 덮어쓴다. 피드백 위젯은 이 미리보기에만 붙인다([어드민 화면 피드백 위젯](./admin-feedback.md)).
+디자이너처럼 GitHub에 들어오지 않는 팀원이 develop 기준 화면을 보는 고정 주소다. 앱마다 주소가 하나씩 있고, develop에 push가 들어올 때마다 최신 커밋으로 덮어쓴다. 피드백 위젯은 이 미리보기에만 붙인다([화면 피드백 위젯](./admin-feedback.md)).
 
-| 앱     | 주소                                 | workflow                   | 앱별 세부                                         |
-| ------ | ------------------------------------ | -------------------------- | ------------------------------------------------- |
-| 어드민 | `https://bunch-admin-dev.vercel.app` | `admin-preview-deploy.yml` | [어드민 배포](./admin-deployment.md) 「미리보기」 |
+| 앱     | 주소                                   | workflow             | 앱별 세부                                         |
+| ------ | -------------------------------------- | -------------------- | ------------------------------------------------- |
+| 어드민 | `https://bunch-admin-dev.vercel.app`   | `preview-deploy.yml` | [어드민 배포](./admin-deployment.md) 「미리보기」 |
+| 랜딩   | `https://bunch-landing-dev.vercel.app` | `preview-deploy.yml` | 아래 「랜딩」                                     |
 
 ## 공통 규칙
 
@@ -30,7 +31,14 @@ Vercel 토큰은 프로젝트 단위로 좁힐 수 없어, 미리보기 토큰�
 ## 새 앱 붙이기
 
 1. BUNCH 팀 Vercel에 운영과 같은 설정의 미리보기 프로젝트를 만든다(이름 `bunch-<앱>-dev`).
-2. 운영 workflow를 바탕으로 `<앱>-preview-deploy.yml`을 만든다. 트리거·environment·브랜치 확인은 위 공통 규칙대로 둔다.
+2. `preview-deploy.yml`에 그 앱의 설정·빌드·배포 job을 더한다. 운영 workflow가 있으면 그 job을 바탕으로 하고, job은 앱마다 따로 두어 한 앱이 실패해도 다른 앱 배포는 계속되게 한다. 트리거·environment·브랜치 확인은 위 공통 규칙대로 둔다.
 3. environment `preview`에 프로젝트 ID secret(`VERCEL_<앱>_PREVIEW_PROJECT_ID`)과 앱별 변수를 더한다. environment를 모든 앱이 같이 쓰므로 앱별 변수는 앱 이름을 붙여 두고(`<앱>_…`), workflow가 빌드 변수(`VITE_…` 등)로 넘긴다. 접두사 없는 이름을 쓰면 다른 앱 빌드에도 같은 값이 들어간다.
 4. 피드백 위젯을 붙이면 봇 서버(`bunch-team-tools`)의 받는 사이트에 미리보기 주소를 더한다.
 5. 위 표와 앱 배포 문서, `docs/workflows/ci.md` workflow 표를 갱신한다.
+
+## 랜딩
+
+- **주소**: `https://bunch-landing-dev.vercel.app`(Vercel 프로젝트 `bunch-landing-dev`, Framework Next.js, Root Directory `apps/landing`, Git 연결 없음). 랜딩은 운영 배포가 없어 미리보기가 유일한 배포다(#858).
+- **job**: `preview-deploy.yml`의 `landing-settings` → `landing-build` → `landing-deploy`. 어드민과 같은 방식으로 토큰을 나누고, 결과물을 검사한 뒤 새 버전의 `/`를 확인하고 고정 주소를 옮긴다. 백엔드가 없어 `/api` 전달과 개발 서버 출처 검사는 없다.
+- **environment `preview` 값**: secret `VERCEL_LANDING_PREVIEW_PROJECT_ID`, 변수 `LANDING_FEEDBACK_ENDPOINT`(선택, 피드백 서버 `https://…/feedback`). 빌드가 변수를 `NEXT_PUBLIC_FEEDBACK_ENDPOINT`로 넘기고, 비우면 위젯을 그리지 않는다([화면 피드백 위젯](./admin-feedback.md)).
+- **값을 넣기 전**: 프로젝트 ID secret이 없으면 `landing-settings`가 실패한다. 어드민 job과 이어지지 않아 어드민 미리보기 배포는 그대로 된다.

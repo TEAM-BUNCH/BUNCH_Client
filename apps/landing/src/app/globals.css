@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @import 'lenis/dist/lenis.css';
 @import '../../tokens/tokens.css';
+/* 팀원 피드백 위젯(미리보기 빌드에만 그림, 고정 값 스타일). 앱 밖 패키지라 class 스캔 등록 */
+@source '../../../../packages/feedback-widget/src';
+@source not '../../../../packages/feedback-widget/src/**/*.test.tsx';
 
 /* 데스크톱 배치 조건(화면설계서: 폭 900px 미만이거나 세로로 긴 창은 모바일). STAGE_QUERY.desktop과 같은 값 */
 @custom-variant desktop (@media (min-width: 900px) and (min-aspect-ratio: 11/10));

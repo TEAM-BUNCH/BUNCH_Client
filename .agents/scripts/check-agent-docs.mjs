@@ -141,6 +141,7 @@ const workspacePaths = [
   'packages/api-core',
   'packages/design-system',
   'packages/bridge',
+  'packages/feedback-widget',
 ];
 
 for (const workspacePath of workspacePaths) {

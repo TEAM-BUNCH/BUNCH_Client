@@ -17,6 +17,7 @@ import {
   pickPhotosResultSchema,
   pickedPhotoIdSchema,
   pickedPhotoIdsSchema,
+  pickedPhotoResultsSchema,
   pickedPhotoSchema,
   pickedPhotoUploadSchema,
   pushDeviceRegistrationSchema,
@@ -212,6 +213,21 @@ void test('놓아 줄 사진 id 목록은 문자열 배열만 받고 500개까�
   assert.equal(pickedPhotoIdsSchema.safeParse(['a', '']).success, false);
   assert.equal(pickedPhotoIdsSchema.safeParse('a').success, false);
   assert.equal(pickedPhotoIdsSchema.safeParse(Array(501).fill('a')).success, false);
+});
+
+void test('사진별 최종 결과는 id와 성공 여부만 받고 500개까지 허용한다', () => {
+  assert.equal(pickedPhotoResultsSchema.safeParse([{ id: 'a', ok: true }]).success, true);
+  assert.equal(pickedPhotoResultsSchema.safeParse([]).success, true);
+  assert.equal(pickedPhotoResultsSchema.safeParse([{ id: '', ok: true }]).success, false);
+  assert.equal(pickedPhotoResultsSchema.safeParse([{ id: 'a', ok: 'yes' }]).success, false);
+  assert.equal(
+    pickedPhotoResultsSchema.safeParse([{ id: 'a', ok: true, photoId: 1 }]).success,
+    false,
+  );
+  assert.equal(
+    pickedPhotoResultsSchema.safeParse(Array(501).fill({ id: 'a', ok: true })).success,
+    false,
+  );
 });
 
 void test('앨범에 저장할 주소는 https 주소 1~50개만 받는다', () => {
