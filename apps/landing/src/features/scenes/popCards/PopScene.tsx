@@ -161,7 +161,7 @@ function CoverPhoto({ image, anchor }: Photo) {
 
 /** 흰 박스와 그 안에 기울어 담긴 폰 */
 function Phone({ photos }: { photos: Photo[] }) {
-  const { x, y, width, height, radius, skew } = PHONE_PHOTO;
+  const { x, y, width, height, radius, perspective, rotate } = PHONE_PHOTO;
 
   return (
     <div
@@ -210,7 +210,7 @@ function Phone({ photos }: { photos: Photo[] }) {
                 top: stagePx(y - height / 2),
                 width: stagePx(width),
                 height: stagePx(height),
-                transform: skew,
+                transform: `perspective(${stagePx(perspective)}) rotateX(${rotate[0]}deg) rotateY(${rotate[1]}deg) rotateZ(${rotate[2]}deg)`,
               }}
             >
               {POP_CARDS.map(({ slot }, index) => {
