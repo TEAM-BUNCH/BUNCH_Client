@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
+import gsap from 'gsap';
 import { describe, expect, it, vi } from 'vitest';
 import type { createRingRenderer } from './ringRenderer';
 import { PREPAINT } from '../lib/prepaint';
@@ -62,11 +63,20 @@ it('링이 다 돌 때까지 보이는 자리에 사진이 빠지지 않는다',
   expect(Math.max(...positions) + reach).toBeGreaterThan(getTargetAngle(RING_STEP.end) + edge);
 });
 
+/** 장면이 한 번 갱신되고, 그때 받기 시작한 파일이 있으면 다 받을 때까지 기다림 */
+const passOneTick = () =>
+  act(async () => {
+    await new Promise<void>((resolve) => {
+      gsap.ticker.add(() => resolve(), true);
+    });
+    await vi.dynamicImportSettled();
+  });
+
 describe('04 링 장면', () => {
   it('WebGL을 쓸 수 없으면 휘지 않는 사진으로 링을 만들고 스크롤한 만큼 돌린다', async () => {
-    let step = 0;
+    let step = RING_STEP.prepare - 0.1;
     const { container } = render(<RingScene layout="desktop" getStep={() => step} />);
-    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+    await passOneTick();
     expect(container.querySelector('img')).not.toBeInTheDocument();
 
     step = RING_STEP.turned;
