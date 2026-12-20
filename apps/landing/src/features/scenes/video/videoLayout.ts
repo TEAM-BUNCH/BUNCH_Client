@@ -1,5 +1,7 @@
+import type { CSSProperties } from 'react';
 import { getProgress } from '../lib/progress';
 import { stagePx, type StageLayout } from '../lib/stage';
+import { VIDEO_SOURCE, type VideoCard } from './videoSource';
 
 /** 05 영상의 장면 시각(프로토타입 값) */
 export const VIDEO_STEP = {
@@ -13,23 +15,24 @@ export const VIDEO_STEP = {
   end: 15,
 } as const;
 
-/** 영상 원본의 크기와, 그 안에서 카드가 움직이는 영역. 나머지 배경은 멈춰 있어 한 장만 사용 */
-export const VIDEO = { width: 1850, height: 1080, cards: { x: 440, y: 190 } } as const;
+/** 장면 시각에 보일 원본 프레임 번호(소수 포함) */
+export const getVideoTime = (step: number, layout: StageLayout) =>
+  getProgress(step, VIDEO_STEP.play, VIDEO_STEP.end) * (VIDEO_SOURCE[layout].original.frames - 1);
 
-const SECONDS = 6;
-const FPS = 30;
-// 카드가 날아오는 구간(원본 19~69번째 프레임)은 모두, 그 뒤 제자리에서 떠다니는 구간은 6장마다 하나
-const FLY = { first: 19, last: 69 } as const;
-const FLOAT_INTERVAL = 6;
-const FLY_COUNT = FLY.last - FLY.first + 1;
-export const CARD_FRAME_COUNT = FLY_COUNT + Math.floor((SECONDS * FPS - FLY.last) / FLOAT_INTERVAL);
+/** 꼭짓점 사이를 천천히 출발해 천천히 멈추는 곡선으로 이은 세로 위치 */
+const getFloatY = ({ float }: VideoCard, time: number) => {
+  const points = float?.points ?? [];
+  const next = points.findIndex(([frame]) => frame > time);
+  const [from, to] = [points[next - 1], points[next]];
+  if (!from || !to) return 0;
 
-/** 장면 시각에 보일 카드 프레임 번호. 0은 카드가 없는 배경 */
-export function getFrameIndex(step: number) {
-  const source = Math.floor(getProgress(step, VIDEO_STEP.play, VIDEO_STEP.end) * SECONDS * FPS);
-  if (source <= FLY.last) return Math.max(0, source - FLY.first + 1);
-  return Math.min(CARD_FRAME_COUNT, FLY_COUNT + Math.floor((source - FLY.last) / FLOAT_INTERVAL));
-}
+  const progress = (time - from[0]) / (to[0] - from[0]);
+  return from[1] + ((to[1] - from[1]) * (1 - Math.cos(Math.PI * progress))) / 2;
+};
+
+/** 자리를 잡은 카드가 그 자리에서 위아래로 떠다닌 거리 */
+export const getFloatOffset = (card: VideoCard, time: number) =>
+  time <= card.rest ? 0 : getFloatY(card, time) - getFloatY(card, card.rest);
 
 // 모바일은 제목이 문단 바로 위. 낮은 창에서 글자가 최소 크기로 커져도 겹치지 않게 문단 세 줄의 실제 높이로 계산
 const TITLE_LIFT = `(63 * var(--text-px) + ${stagePx(12)})`;
@@ -79,11 +82,18 @@ export function getBoxClip(layout: StageLayout) {
   return `inset(${top} ${side} ${bottom} round ${between(stagePx(BOX[layout].radius), '0px')})`;
 }
 
+// 크기가 정수나 화면 픽셀로 반올림돼도 가장자리가 비지 않게 두는 여유
+const ROUNDING_ROOM = 1.002;
+
 /** 창을 빈틈없이 덮는 영상의 크기. 줄였을 때 빈 곳이 보이지 않게 넘치는 부분도 자르지 않음 */
-export const VIDEO_COVER = {
-  width: `max(100vw, 100lvh * ${VIDEO.width} / ${VIDEO.height})`,
-  aspectRatio: `${VIDEO.width} / ${VIDEO.height}`,
-};
+export function getVideoCover(layout: StageLayout): CSSProperties {
+  const { width, height } = VIDEO_SOURCE[layout];
+
+  return {
+    width: `calc(${ROUNDING_ROOM} * max(100vw, 100lvh * ${width} / ${height}))`,
+    aspectRatio: `${width} / ${height}`,
+  };
+}
 
 /** 창을 덮은 영상을 박스에 맞게 줄이고 박스의 가운데로 이동. `--start-scale`은 `useStartScale`이 정함 */
 export function getVideoMove(layout: StageLayout) {
@@ -93,18 +103,28 @@ export function getVideoMove(layout: StageLayout) {
   return `translate(-50%, calc(-50% + ${y})) scale(calc(var(--start-scale) * (1 - var(--grow)) + var(--grow)))`;
 }
 
-/** 박스 아래쪽을 어둡게 하는 그라데이션(시안 값) */
-export function getShade(layout: StageLayout) {
-  const { top, bottom } = BOX[layout];
+/**
+ * 박스 아래쪽을 어둡게 하는 그라데이션(시안 값).
+ * 커지는 동안 다시 그리면 첫 방문에서 멈추므로 창을 채운 크기로 한 번만 그려 두고 옮김.
+ * `--start-shade`는 `useStartScale`이 정함
+ */
+export function getShade(layout: StageLayout): CSSProperties {
   const [percent, reach] = layout === 'desktop' ? [42, 0.38] : [55, 0.5];
-  const edge = getInsets(layout).bottom;
-  const height = between(stagePx(top + bottom), '100lvh');
+  // 소수 px로 옮겨도 박스 아래 끝이 밝아지지 않게 아래로 더 칠하는 길이
+  const spare = '2px';
 
-  return `linear-gradient(to top, rgb(0 0 0 / ${percent}%) ${edge}, transparent calc(${edge} + ${reach} * ${height}))`;
+  return {
+    bottom: `-${spare}`,
+    height: `calc(${reach} * 100lvh + ${spare})`,
+    background: `linear-gradient(to top, rgb(0 0 0 / ${percent}%) ${spare}, transparent)`,
+    transformOrigin: `50% calc(100% - ${spare})`,
+    transform: `translateY(calc(-1 * ${getInsets(layout).bottom})) scaleY(calc(var(--start-shade) * (1 - var(--grow)) + var(--grow)))`,
+  };
 }
 
-// 정수로 반올림된 크기로 계산해도 박스 가장자리가 비지 않게 두는 여유
-const ROUNDING_ROOM = 1.002;
+/** 처음 박스의 높이가 창 높이의 몇 배인지 */
+export const getStartShade = (layout: StageLayout, stageWidth: number, height: number) =>
+  ((BOX[layout].top + BOX[layout].bottom) * stageWidth) / STAGE_WIDTH[layout] / height;
 
 /** 처음 박스를 채우는 영상이 창 전체를 채우는 영상의 몇 배인지 */
 export function getStartScale(
@@ -115,7 +135,7 @@ export function getStartScale(
 ) {
   const { side, top, bottom } = BOX[layout];
   const unit = stageWidth / STAGE_WIDTH[layout];
-  const ratio = VIDEO.width / VIDEO.height;
+  const ratio = VIDEO_SOURCE[layout].width / VIDEO_SOURCE[layout].height;
   const getCoverWidth = (boxWidth: number, boxHeight: number) =>
     Math.max(boxWidth, boxHeight * ratio);
 

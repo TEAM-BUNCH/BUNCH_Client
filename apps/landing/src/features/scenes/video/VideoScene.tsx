@@ -1,26 +1,32 @@
 import type { CSSProperties, ReactNode } from 'react';
-import Image from 'next/image';
+import Image, { type StaticImageData } from 'next/image';
 import videoStill from '../assets/videoStill.webp';
+import videoStillMobile from '../assets/videoStillMobile.webp';
 import { stagePx, type StageLayout } from '../lib/stage';
 import { useStartScale } from './useStartScale';
 import { useVideoFrames } from './useVideoFrames';
-import { getBoxClip, getCopyMove, getShade, getVideoMove, VIDEO, VIDEO_COVER } from './videoLayout';
+import { getBoxClip, getCopyMove, getShade, getVideoCover, getVideoMove } from './videoLayout';
+import { VIDEO_SOURCE } from './videoSource';
 
 const VIDEO_LABEL = '휴대폰으로 번치를 보는 사람 앞에 친구들의 소식 카드가 떠오르는 영상';
 const STILL_LABEL = `${VIDEO_LABEL}의 한 장면`;
+const STILL: Record<StageLayout, StaticImageData> = {
+  desktop: videoStill,
+  mobile: videoStillMobile,
+};
 
 type VideoSceneProps = { layout: StageLayout; getStep: () => number };
 
 /** 05 영상. 등장(`--rise`)과 확장(`--grow`)은 타임라인이 정함 */
 export function VideoScene({ layout, getStep }: VideoSceneProps) {
-  const canvasRef = useVideoFrames(getStep);
+  const canvasRef = useVideoFrames(layout, getStep);
 
   return (
     <VideoFrame layout={layout} rise={0} grow={0}>
       <canvas
         ref={canvasRef}
-        width={VIDEO.width}
-        height={VIDEO.height}
+        width={VIDEO_SOURCE[layout].width}
+        height={VIDEO_SOURCE[layout].height}
         role="img"
         aria-label={VIDEO_LABEL}
         className="size-full"
@@ -33,7 +39,7 @@ export function VideoScene({ layout, getStep }: VideoSceneProps) {
 export function StillVideoScene({ layout }: { layout: StageLayout }) {
   return (
     <VideoFrame layout={layout} rise={1} grow={1}>
-      <Image src={videoStill} alt={STILL_LABEL} fill unoptimized />
+      <Image src={STILL[layout]} alt={STILL_LABEL} fill unoptimized />
     </VideoFrame>
   );
 }
@@ -55,6 +61,7 @@ function VideoFrame({ layout, rise, grow, children }: VideoFrameProps) {
           '--rise': rise,
           '--grow': grow,
           '--start-scale': 1,
+          '--start-shade': 1,
           opacity: 'var(--rise)',
           transform: `translateY(calc((1 - var(--rise)) * ${stagePx(240)})) scale(calc(0.94 + 0.06 * var(--rise)))`,
         } as CSSProperties
@@ -66,11 +73,11 @@ function VideoFrame({ layout, rise, grow, children }: VideoFrameProps) {
       >
         <div
           className="absolute top-1/2 left-1/2 will-change-transform"
-          style={{ ...VIDEO_COVER, transform: getVideoMove(layout) }}
+          style={{ ...getVideoCover(layout), transform: getVideoMove(layout) }}
         >
           {children}
         </div>
-        <div className="absolute inset-0" style={{ background: getShade(layout) }} />
+        <div className="absolute inset-x-0 will-change-transform" style={getShade(layout)} />
         <h2
           className="typography-title-3-medium desktop:typography-heading-1-medium absolute bottom-0 left-0 whitespace-nowrap will-change-transform"
           style={{ transform: getCopyMove(layout, 'title') }}
