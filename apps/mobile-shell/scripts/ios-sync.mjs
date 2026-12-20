@@ -52,13 +52,18 @@ const podInputsHash = () => {
 // 개발 빌드용(`--no-live-activity`): Live Activity를 빼고 만듦(app.config.js, #660)
 // 위젯 확장 타깃은 --no-clean으로 넣고 뺄 수 없어, 지금 ios/와 켜고 끔이 다르면 새로 만듦(Podfile의 exclude로 판단)
 const noLiveActivity = process.argv.includes('--no-live-activity');
-if (noLiveActivity && process.argv.includes('--staging')) {
-  console.error('--staging은 Archive용이라 --no-live-activity와 함께 쓸 수 없어요.');
+const e2e = process.argv.includes('--e2e');
+if ((noLiveActivity || e2e) && process.argv.includes('--staging')) {
+  console.error('--staging은 Archive용이라 --no-live-activity·--e2e와 함께 쓸 수 없어요.');
   process.exit(1);
 }
 // 옵션이 기준: 셸에 남은 값으로 Archive용 sync가 위젯을 빼지 않게 옵션이 없으면 지움
 if (noLiveActivity) process.env.NO_LIVE_ACTIVITY = '1';
 else delete process.env.NO_LIVE_ACTIVITY;
+// Archive용이면 로그인 키가 없을 때 prebuild를 멈춤(app.config.js). 경고만 내면 로그인이 빠진 앱이 올라감
+// E2E 빌드(`--e2e`)는 키 없이 만들므로 제외(CI mobile-e2e.yml)
+if (noLiveActivity || e2e) delete process.env.IOS_SYNC_ARCHIVE;
+else process.env.IOS_SYNC_ARCHIVE = '1';
 const liveActivityChanged =
   existsSync('ios') &&
   readOrEmpty('ios/Podfile').toString().includes('use_expo_modules!(exclude: ["expo-widgets"') !==
@@ -129,6 +134,8 @@ if (staging && !existsSync(XCODE_ENV_LOCAL)) {
   console.warn(
     '개발용: Live Activity를 뺐어요. Archive 전에는 `pnpm ios:sync`(옵션 없음)로 다시 만드세요.',
   );
+} else if (e2e) {
+  console.warn('E2E용: 로그인 키 검사를 껐어요. Archive 전에는 `pnpm ios:sync`로 다시 만드세요.');
 } else {
   console.log(
     staging
