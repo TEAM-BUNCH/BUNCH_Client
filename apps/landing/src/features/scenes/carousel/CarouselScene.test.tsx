@@ -1,12 +1,18 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
+import gsap from 'gsap';
 import { describe, expect, it, vi } from 'vitest';
 import type { createCardRenderer } from './cardRenderer';
 import { STRIP_STEP } from './cardStrip';
 import { CarouselScene } from './CarouselScene';
+import { useCardStrip } from './useCardStrip';
+
+function TestCarousel({ getStep }: { getStep: () => number }) {
+  return <CarouselScene layout="desktop" strip={useCardStrip('desktop', getStep)} />;
+}
 
 const renderAt = (initialStep: number) => {
   let step = initialStep;
-  const { container } = render(<CarouselScene layout="desktop" getStep={() => step} />);
+  const { container } = render(<TestCarousel getStep={() => step} />);
   return {
     moveTo: (next: number) => {
       step = next;
@@ -18,11 +24,20 @@ const renderAt = (initialStep: number) => {
   };
 };
 
+/** 장면이 한 번 갱신되고, 그때 받기 시작한 파일이 있으면 다 받을 때까지 기다림 */
+const passOneTick = () =>
+  act(async () => {
+    await new Promise<void>((resolve) => {
+      gsap.ticker.add(() => resolve(), true);
+    });
+    await vi.dynamicImportSettled();
+  });
+
 // 테스트 환경에는 WebGL이 없어 휘지 않는 카드로 대체됨
 describe('WebGL을 쓸 수 없는 기기의 캐러셀', () => {
   it('첫 화면에서는 사진을 받지 않는다', async () => {
     renderAt(0);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await passOneTick();
 
     expect(document.querySelector('img')).not.toBeInTheDocument();
   });

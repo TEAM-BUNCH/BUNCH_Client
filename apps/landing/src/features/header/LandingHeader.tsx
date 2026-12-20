@@ -1,9 +1,9 @@
 'use client';
 
 import Image from 'next/image';
-import { APP_STORE_URL } from '../constants/links';
-import { useHeaderState, type HeaderState } from '../hooks/useHeaderState';
-import { Wordmark } from './Wordmark';
+import { Wordmark } from '@/features/scenes/intro/Wordmark';
+import { APP_STORE_URL } from './links';
+import { useHeaderState, type HeaderState } from './useHeaderState';
 
 // 이동 0.5초, 배경 0.3초. Tailwind가 블러에 -webkit- 속성을 하나 더 붙여 시간도 네 개
 const FADE_CLASS =

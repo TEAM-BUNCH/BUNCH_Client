@@ -1,19 +1,23 @@
 'use client';
 
-import { Fragment, useRef, type CSSProperties, type ReactNode } from 'react';
-import { CarouselScene, StillCarousel } from './carousel/CarouselScene';
+import { useRef, type CSSProperties, type ReactNode } from 'react';
+import { StillCarousel } from './carousel/CarouselScene';
 import { useSceneScroll } from './hooks/useSceneScroll';
 import { useStageLayout } from './hooks/useStageLayout';
 import { IntroGrid } from './intro/IntroGrid';
 import { IntroLogo } from './intro/IntroLogo';
-import { IntroPhoto } from './intro/IntroPhoto';
 import { ScrollHint } from './intro/ScrollHint';
 import { getScrollScreens } from './lib/scrollPace';
+import { PhotoScenes } from './PhotoScenes';
+import { StillPopScene } from './popCards/PopScene';
+import { StillRingScene } from './ring/RingScene';
 
 const SCROLL_LENGTH = {
   '--mobile-screens': getScrollScreens('mobile'),
   '--desktop-screens': getScrollScreens('desktop'),
 } as CSSProperties;
+
+const STILL_SCENES = [StillCarousel, StillPopScene, StillRingScene];
 
 /** 시안 화면을 가운데에 두는 기준 틀. 창이 더 넓으면 넘치는 부분까지 표시 */
 function StageFrame({ children }: { children: ReactNode }) {
@@ -44,10 +48,7 @@ export function SceneStage() {
             {movingLayout && <IntroGrid key={`grid-${movingLayout}`} layout={movingLayout} />}
             <IntroLogo />
             {movingLayout && (
-              <Fragment key={`carousel-${movingLayout}`}>
-                <CarouselScene layout={movingLayout} getStep={getStep} />
-                <IntroPhoto layout={movingLayout} />
-              </Fragment>
+              <PhotoScenes key={`photos-${movingLayout}`} layout={movingLayout} getStep={getStep} />
             )}
           </StageFrame>
           <div className="pointer-events-none absolute inset-x-0 top-0 h-svh">
@@ -56,13 +57,18 @@ export function SceneStage() {
         </div>
       </div>
       {/* 동작 줄이기에서는 장면을 스크롤로 잇지 않고 한 화면씩 차례로 놓음 */}
-      {isStill && layout && (
-        <div className="bg-surface-inversed-strong text-text-inversed relative h-svh overflow-hidden forced-color-adjust-none">
-          <StageFrame>
-            <StillCarousel layout={layout} />
-          </StageFrame>
-        </div>
-      )}
+      {isStill &&
+        layout &&
+        STILL_SCENES.map((StillScene, index) => (
+          <div
+            key={index}
+            className="bg-surface-inversed-strong text-text-inversed relative h-svh overflow-hidden forced-color-adjust-none"
+          >
+            <StageFrame>
+              <StillScene layout={layout} />
+            </StageFrame>
+          </div>
+        ))}
     </>
   );
 }
