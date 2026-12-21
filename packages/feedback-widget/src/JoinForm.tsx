@@ -86,7 +86,7 @@ export function JoinForm({ endpoint, onCancel, onJoined }: JoinFormProps) {
     <form
       aria-labelledby={headingId}
       onSubmit={(event) => void submit(event)}
-      className="fixed right-6 bottom-6 z-50 flex w-80 flex-col gap-3 rounded-[10px] bg-white p-6 text-[#121212] scheme-light shadow-[4px_5px_10px_rgba(0,0,0,0.14)]"
+      className="fixed right-6 bottom-6 z-50 flex w-80 max-w-[calc(100%-3rem)] flex-col gap-3 rounded-[10px] bg-white p-6 text-[#121212] scheme-light shadow-[4px_5px_10px_rgba(0,0,0,0.14)]"
     >
       <h2 id={headingId} className="text-base">
         {text.heading}

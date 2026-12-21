@@ -10,6 +10,11 @@ async function start() {
   // E2E가 일부러 실패시킨 요청이 먼저(lib/failOverride)
   const worker = setupWorker(failOverrideHandler, ...handlers);
   await worker.start({
+    // 스크립트가 같아도 응답 CSP가 바뀌면 서비스 워커 교체
+    serviceWorker: {
+      url: `/mockServiceWorker.js?v=${encodeURIComponent(process.env.NEXT_PUBLIC_MSW_CSP_VERSION ?? '')}`,
+      options: { updateViaCache: 'none' },
+    },
     onUnhandledFrame: 'bypass',
     quiet: process.env.NODE_ENV === 'production',
   });

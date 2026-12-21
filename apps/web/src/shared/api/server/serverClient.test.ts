@@ -49,6 +49,15 @@ describe('createServerApi', () => {
     expect(request.url).toBe('https://backend.example.com/api/v1/auth/terms');
   });
 
+  it('가짜 API 빌드에서는 주소가 설정돼도 실제 백엔드로 연결하지 않는다', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PUBLIC_API_MOCKING', 'enabled');
+    vi.stubEnv('API_BASE_URL', 'https://backend.example.com/');
+    vi.stubEnv('API_BASE_URL_STAGING', 'https://dev.example.com/');
+
+    await expect(createServerApi()).rejects.toThrow('가짜 API 모드');
+  });
+
   it('API_BASE_URL이 없으면 설정 오류를 던진다', async () => {
     vi.stubEnv('API_BASE_URL', '');
     await expect(createServerApi()).rejects.toThrow('API_BASE_URL이 설정되지 않았습니다.');

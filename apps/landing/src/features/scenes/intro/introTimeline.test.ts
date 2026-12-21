@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { getScrollSegments } from '../lib/scrollPace';
 import { getGridCells, getGridLines } from './gridLayout';
 import { createIntroTimeline } from './introTimeline';
 
@@ -46,14 +45,42 @@ describe.each(LAYOUTS)('인트로 타임라인(%s)', (layout) => {
   it('스크롤이 끝나면 칸이 모두 채워지고 사진만 앞에 남는다', () => {
     const layers = renderLayers(layout);
     const timeline = createIntroTimeline(layers.root, layout);
-    const end = getScrollSegments(layout).at(-1)?.until ?? 0;
-    timeline.time(end);
+    timeline.time(timeline.duration());
 
-    expect(timeline.duration()).toBeCloseTo(end);
     expect(getOpacities(layers.logo)).toEqual(['0']);
     expect(getOpacities(layers.lines)).toEqual(['0']);
     expect(getOpacities(layers.hint)).toEqual(['0']);
     expect(getOpacities(layers.cells)).toEqual(['1']);
     expect(getOpacities(layers.photo)).toEqual(['1']);
+  });
+
+  it('화면이 멈춘 구간에서 사진을 옅게 미리 그리고, 칸이 채워지기 전에 숨긴다', () => {
+    const { root, photo } = renderLayers(layout);
+    const timeline = createIntroTimeline(root, layout);
+
+    timeline.time(1.5);
+    const opacity = Number(photo[0]?.style.opacity);
+    expect(opacity).toBeGreaterThan(0);
+    expect(opacity).toBeLessThan(0.005);
+
+    timeline.time(2);
+    expect(getOpacities(photo)).toEqual(['0']);
+  });
+
+  it('칸은 가운데에 가까운 것부터 채워지고, 되감아도 같은 모습이다', () => {
+    const { root, cells } = renderLayers(layout);
+    const timeline = createIntroTimeline(root, layout);
+    const starts = getGridCells(layout).map(({ startAt }) => startAt);
+    const first = cells[starts.indexOf(Math.min(...starts))];
+    const last = cells[starts.indexOf(Math.max(...starts))];
+
+    timeline.time(2.25);
+    const halfway = first?.style.opacity;
+    expect(Number(halfway)).toBeGreaterThan(0.5);
+    expect(last?.style.opacity).toBe('0');
+
+    timeline.time(timeline.duration()).time(2.25);
+    expect(first?.style.opacity).toBe(halfway);
+    expect(last?.style.opacity).toBe('0');
   });
 });

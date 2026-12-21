@@ -1,5 +1,6 @@
 import gsap from 'gsap';
 import type { StageLayout } from '../lib/stage';
+import { PREPAINT } from '../lib/prepaint';
 import { getGridCells, getGridLines, GRID } from './gridLayout';
 
 const EASE_IN_OUT = gsap.parseEase('power2.inOut');
@@ -9,6 +10,39 @@ const fadeAtEnd = (progress: number) => {
   const dimmed = EASE_IN_OUT(progress);
   return EASE_IN_OUT(Math.max(0, (dimmed - 0.8) / 0.2));
 };
+
+const CELL_SECONDS = 0.3;
+
+/** 칸이 하나씩 채워지는 움직임. 칸마다 트윈을 두면 스타일 계산이 칸 수만큼 반복돼 끊기므로 한 번에 씀 */
+function createCellReveal(root: HTMLElement, layout: StageLayout) {
+  const elements = root.querySelectorAll<HTMLElement>('[data-intro="cell"]');
+  const cells = getGridCells(layout);
+  const starts = cells.map(({ startAt }) => startAt);
+  const roundness = (GRID[layout].cellRadius / (cells[0]?.width ?? 1)) * 100;
+  const shown: number[] = [];
+  const from = Math.min(...starts);
+  let current = from;
+
+  return {
+    from,
+    until: Math.max(...starts) + CELL_SECONDS,
+    time(next?: number) {
+      if (next === undefined) return current;
+      current = next;
+      elements.forEach(({ style }, index) => {
+        const startAt = starts[index] ?? 0;
+        const eased = EASE_IN_OUT(gsap.utils.clamp(0, 1, (next - startAt) / CELL_SECONDS));
+        const progress = Math.round(eased * 1000) / 1000;
+        if (shown[index] === progress) return;
+        shown[index] = progress;
+        style.opacity = String(progress);
+        style.transform = `scale(${0.92 + 0.08 * progress})`;
+        style.borderRadius = `${roundness * progress}%`;
+      });
+      return current;
+    },
+  };
+}
 
 /** 01 인트로. 시각은 `scrollPace.ts`의 step 눈금 */
 export function createIntroTimeline(root: HTMLElement, layout: StageLayout) {
@@ -21,7 +55,7 @@ export function createIntroTimeline(root: HTMLElement, layout: StageLayout) {
     return ((startCenter - endCenter) / photo.end.size) * 100;
   };
 
-  const timeline = gsap.timeline({ paused: true, defaults: { ease: 'power2.inOut' } });
+  const timeline = gsap.timeline({ defaults: { ease: 'power2.inOut' } });
 
   timeline
     .fromTo(
@@ -42,17 +76,17 @@ export function createIntroTimeline(root: HTMLElement, layout: StageLayout) {
     .fromTo(find('lines'), { opacity: 1 }, { opacity: 0, duration: 0.6 }, 2)
     .fromTo(find('gaps'), { opacity: 0 }, { opacity: 1, duration: 0.6 }, 2);
 
-  const cells = find('cell');
-  getGridCells(layout).forEach(({ startAt }, index) => {
-    timeline.fromTo(
-      cells[index] ?? null,
-      { opacity: 0, scale: 0.92, '--roundness': 0 },
-      { opacity: 1, scale: 1, '--roundness': 1, duration: 0.3 },
-      startAt,
-    );
-  });
+  const cells = createCellReveal(root, layout);
+  timeline.fromTo(
+    cells,
+    { time: cells.from },
+    { time: cells.until, duration: cells.until - cells.from, ease: 'none' },
+    cells.from,
+  );
 
   return timeline
+    .set(find('photo'), { opacity: PREPAINT.opacity }, PREPAINT.from)
+    .set(find('photo'), { opacity: 0 }, PREPAINT.until)
     .fromTo(find('photo'), { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'none' }, 2.5)
     .fromTo(find('hint'), { opacity: 1 }, { opacity: 0, duration: 0.4 }, 2.9)
     .fromTo(

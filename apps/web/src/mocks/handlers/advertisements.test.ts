@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { mockDb } from '../db';
 import { MOCK_BUNCH_ID, MOCK_SECOND_BUNCH_ID } from '../db/seed';
 // handler 변경 때 PR CI(`--changed`)가 이 테스트를 고르게 서버를 import
@@ -20,19 +20,6 @@ const feedAds = async () => {
   );
   return feed.data.items.flatMap((item) => (item.advertisement ? [item.advertisement] : []));
 };
-
-// 광고는 누적 번들 6개마다 와서, 901(공개 발행 번들)을 복사해 6개를 채움
-beforeEach(() => {
-  mockDb.update((state) => {
-    const base = state.bundles.find((bundle) => bundle.id === 901)!;
-    const copies = [1, 2, 3, 4, 5, 6].map((n) => ({
-      ...base,
-      id: 980 + n,
-      publishedAt: new Date(Date.now() - n * 3_600_000).toISOString(),
-    }));
-    return { ...state, bundles: [...state.bundles, ...copies] };
-  });
-});
 
 describe('가짜 서버 피드 광고', () => {
   it('콕하면 광고와 피드가 콕한 상태가 되고, 다시 콕해도 하나이며, 콕 취소로 빠진다', async () => {

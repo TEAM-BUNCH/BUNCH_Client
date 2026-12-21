@@ -12,7 +12,12 @@ appId: kr.bunch.app
       - tapOn:
           text: ${TARGET}
           optional: true
-      - waitForAnimationToEnd
+      # 탭이 먹어 화면이 바뀌기 시작하면 누른 요소가 사라짐. 사라질 때까지 기다려야 느린 화면 위를 다시 누르지 않음
+      # 2026-12-20 CI: 첫 탭 7초 뒤 다시 누른 탭이 막 뜬 콕한 장소 목록의 번들 링크에 맞아 번들 상세로 감
+      - extendedWaitUntil:
+          notVisible: ${TARGET}
+          timeout: 10000
+          optional: true
 # 다음 화면이 탭을 처음 여는 경우 CI에서 로딩이 10초를 넘어 60초까지 기다림(결정 기록 029, 2026-12-20 CI에서 30초 초과)
 - extendedWaitUntil:
     visible: ${MARK}

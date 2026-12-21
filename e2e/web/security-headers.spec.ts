@@ -21,6 +21,20 @@ test('응답에 보안 헤더가 붙고 CSP는 강제된다', async ({ page }) =
   expect(headers['x-content-type-options']).toBe('nosniff');
 });
 
+test('외부 사진을 중계하는 https 연결은 가짜 서버의 워커 파일에만 허용된다', async ({
+  request,
+}) => {
+  const connectSrc = async (path: string) => {
+    const csp = (await request.get(path)).headers()['content-security-policy'] ?? '';
+    return csp.match(/connect-src ([^;]*)/)?.[1]?.split(' ') ?? [];
+  };
+
+  expect(await connectSrc('/mockServiceWorker.js?v=test')).toContain('https:');
+  const page = await connectSrc('/feed');
+  expect(page).toContain("'self'");
+  expect(page).not.toContain('https:');
+});
+
 for (const path of [
   '/feed',
   '/photos',
