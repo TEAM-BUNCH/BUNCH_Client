@@ -1,10 +1,14 @@
 import { withSentryConfig } from '@sentry/nextjs/config';
 import { createHash } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
-import { inviteSecurityHeaders, securityHeaders } from './src/shared/config/securityHeaders.mjs';
+import {
+  inviteSecurityHeaders,
+  mockWorkerSecurityHeaders,
+  securityHeaders,
+} from './src/shared/config/securityHeaders.mjs';
 
-const headers = securityHeaders(process.env);
-const csp = headers.find(({ key }) => key === 'Content-Security-Policy')?.value ?? '';
+const mockWorkerHeaders = mockWorkerSecurityHeaders(process.env);
+const mockWorkerCsp = mockWorkerHeaders[0]?.value ?? '';
 
 // React DevTools MCP(react-devtools-cdt-mcp): webpack 개발 서버(`pnpm dev:mcp`)에서만 클라이언트 진입점 맨 앞에 넣음
 // Turbopack은 진입점을 바꾸는 설정이 없어 평소 dev·build는 Turbopack, MCP를 쓸 때만 webpack(결정 038)
@@ -37,8 +41,11 @@ const nextConfig = {
   // 미설정이어도 빈 값으로 빌드 시점에 확정해 꺼진 빌드의 MSW 코드 제외(상수 조건 제거)
   env: {
     NEXT_PUBLIC_API_MOCKING: process.env.NEXT_PUBLIC_API_MOCKING ?? '',
-    // 응답 CSP 변경 시에만 새 서비스 워커 설치
-    NEXT_PUBLIC_MSW_CSP_VERSION: createHash('sha256').update(csp).digest('hex').slice(0, 16),
+    // 워커 파일의 CSP 변경 시에만 새 서비스 워커 설치
+    NEXT_PUBLIC_MSW_CSP_VERSION: createHash('sha256')
+      .update(mockWorkerCsp)
+      .digest('hex')
+      .slice(0, 16),
     // 쿼리 캐시 저장본의 버전(배포마다 달라 이전 배포의 저장본을 버림). Vercel은 커밋, 그 밖은 서버를 켠 시각
     NEXT_PUBLIC_APP_BUILD: process.env.VERCEL_GIT_COMMIT_SHA ?? String(Date.now()),
   },
@@ -46,8 +53,12 @@ const nextConfig = {
   // 지정하지 않으면 매번 다시 확인해 다시 방문할 때마다 파일마다 요청이 한 번씩 나감
   headers: async () => [
     // 보안 헤더는 모든 응답에(#558, src/shared/config/securityHeaders.mjs)
-    { source: '/:path*', headers },
+    { source: '/:path*', headers: securityHeaders(process.env) },
     { source: '/invite/:path*', headers: inviteSecurityHeaders(process.env) },
+    // Next는 빈 headers를 허용하지 않아 가짜 서버 빌드에서만 추가
+    ...(mockWorkerHeaders.length > 0
+      ? [{ source: '/mockServiceWorker.js', headers: mockWorkerHeaders }]
+      : []),
     ...['/images/:path*', '/videos/:path*', '/icons/:path*'].map((source) => ({
       source,
       headers: [

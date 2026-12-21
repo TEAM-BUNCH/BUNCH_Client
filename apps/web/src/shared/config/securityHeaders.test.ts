@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCsp,
   inviteSecurityHeaders,
+  mockWorkerSecurityHeaders,
   securityHeaders,
   sentryCspReportUri,
 } from './securityHeaders.mjs';
@@ -98,4 +99,14 @@ it('초대 페이지 CSP는 토큰이 든 주소가 보고되지 않게 보고 �
   expect(header?.value).not.toContain('report-uri');
   expect(header?.value).toContain("default-src 'self'");
   expect(header?.value).not.toContain('cloudflareinsights');
+});
+
+it('외부 사진을 중계하는 https 연결은 가짜 서버 빌드의 워커 파일에만 허용한다', () => {
+  const anyHttps = /connect-src [^;]*https:(?= |;|$)/;
+  const preview = { NEXT_PUBLIC_API_MOCKING: 'enabled' };
+  const [header] = mockWorkerSecurityHeaders(preview);
+  expect(header?.key).toBe('Content-Security-Policy');
+  expect(header?.value).toMatch(anyHttps);
+  expect(buildCsp(preview)).not.toMatch(anyHttps);
+  expect(mockWorkerSecurityHeaders({})).toEqual([]);
 });
