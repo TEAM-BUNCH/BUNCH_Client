@@ -134,3 +134,16 @@ export const inviteSecurityHeaders = (env) => [
     value: buildCsp(env, { report: false, cloudflareAnalytics: false }),
   },
 ];
+
+// MSW 서비스 워커가 대신 보내는 이미지 요청에는 img-src가 아니라 워커 응답의 connect-src가 적용됨
+// 외부 사진(피드백 첨부 등)이 막히지 않게 가짜 서버 빌드의 워커 파일만 https 전체 허용, 페이지 CSP는 그대로
+/** @param {Record<string, string | undefined>} env */
+export const mockWorkerSecurityHeaders = (env) =>
+  env.NEXT_PUBLIC_API_MOCKING === 'enabled'
+    ? [
+        {
+          key: 'Content-Security-Policy',
+          value: buildCsp(env).replace("connect-src 'self'", "connect-src 'self' https:"),
+        },
+      ]
+    : [];
