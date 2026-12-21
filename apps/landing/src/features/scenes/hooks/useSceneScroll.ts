@@ -3,7 +3,10 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { useCallback, useRef, type RefObject } from 'react';
+import { createBundleTimeline } from '../bundleSteps/bundleTimeline';
 import { createCarouselTimeline } from '../carousel/carouselTimeline';
+import { createDailyTimeline } from '../daily/dailyTimeline';
+import { createFeatureTimeline } from '../featureCards/featureTimeline';
 import { createIntroTimeline } from '../intro/introTimeline';
 import { getScrollSegments } from '../lib/scrollPace';
 import { STAGE_QUERY, type StageLayout } from '../lib/stage';
@@ -49,7 +52,10 @@ export function useSceneScroll(rootRef: RefObject<HTMLElement | null>, layout: S
         .add(createCarouselTimeline(root, layout), 0)
         .add(createPopTimeline(root, layout), 0)
         .add(createRingTimeline(root, layout), 0)
-        .add(createVideoTimeline(root), 0);
+        .add(createVideoTimeline(root, layout), 0)
+        .add(createFeatureTimeline(root, layout), 0)
+        .add(createBundleTimeline(root, layout), 0)
+        .add(createDailyTimeline(root, layout), 0);
       sceneRef.current = scene;
       const scroll = gsap.timeline({
         defaults: { ease: 'none', immediateRender: false },

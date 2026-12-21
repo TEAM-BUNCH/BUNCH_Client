@@ -8,6 +8,22 @@
 /* 데스크톱 배치 조건(화면설계서: 폭 900px 미만이거나 세로로 긴 창은 모바일). STAGE_QUERY.desktop과 같은 값 */
 @custom-variant desktop (@media (min-width: 900px) and (min-aspect-ratio: 11/10));
 
+/* 06 기능 카드 안의 움직임. 데스크톱 조건은 desktop variant·STAGE_QUERY.desktop과 같은 값. 데스크톱 배치에서 마우스를 쓰면 올렸을 때, 그 밖에는 타임라인이 신호를 줄 때 재생 */
+@custom-variant play {
+  @media (prefers-reduced-motion: no-preference) {
+    @media (hover: hover) and (pointer: fine) and (min-width: 900px) and (min-aspect-ratio: 11/10) {
+      [data-feature='card']:hover & {
+        @slot;
+      }
+    }
+    @media not all and (hover: hover) and (pointer: fine) and (min-width: 900px) and (min-aspect-ratio: 11/10) {
+      [data-play='on'] & {
+        @slot;
+      }
+    }
+  }
+}
+
 /* 시안 1px의 실제 길이. 시안 화면(모바일 375×700, 데스크톱 1440×900)이 창에 다 들어오는 배율.
    글자(--text-px)는 낮은 창이나 확대한 창에서도 시안의 80%보다 작아지지 않음 */
 :root {
@@ -19,6 +35,31 @@
     --stage-px: min(100vw / 1440, 100svh / 900);
     --header-px: max(var(--stage-px), 0.8px);
   }
+}
+
+/* 스크롤하는 동안 매 프레임 바뀌는 값. 자식에게 상속되면 안쪽 요소까지 스타일을 다시 계산하느라 끊기므로 등록 */
+@property --rise {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --exit {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --fade {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --stack {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
 }
 
 /* 안쪽 Tailwind 간격 숫자를 시안 px로 해석(w-572 = 시안 572px) */
@@ -38,12 +79,43 @@
   --animate-module:
     module-fade var(--fade-duration) cubic-bezier(0.35, 0, 0.35, 1) var(--module-delay) backwards,
     module-move var(--move-duration) cubic-bezier(0.33, 0, 0.15, 1) var(--module-delay) backwards;
+  --animate-show: show var(--show-duration) cubic-bezier(0.22, 0.9, 0.3, 1) var(--show-delay)
+    backwards;
+  --animate-knob: knob 2.6s cubic-bezier(0.45, 0, 0.25, 1);
+  --animate-knob-text: knob-text 2.6s cubic-bezier(0.45, 0, 0.25, 1);
   --animate-assembled: assembled 1ms step-end backwards;
 
   @keyframes rise {
     from {
       opacity: 0;
       transform: translateY(--spacing(28));
+    }
+  }
+
+  @keyframes show {
+    from {
+      opacity: 0;
+      transform: translateY(var(--show-y));
+    }
+  }
+
+  @keyframes knob {
+    32%,
+    58% {
+      clip-path: var(--knob-public);
+    }
+    90% {
+      clip-path: var(--knob-private);
+    }
+  }
+
+  @keyframes knob-text {
+    32%,
+    58% {
+      color: var(--moved);
+    }
+    90% {
+      color: var(--rest);
     }
   }
 

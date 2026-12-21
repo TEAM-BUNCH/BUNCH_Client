@@ -17,7 +17,7 @@ const STILL: Record<StageLayout, StaticImageData> = {
 
 type VideoSceneProps = { layout: StageLayout; getStep: () => number };
 
-/** 05 영상. 등장(`--rise`)과 확장(`--grow`)은 타임라인이 정함 */
+/** 05 영상. 등장(`--rise`), 확장(`--grow`), 퇴장(`--leave`)은 타임라인이 정함 */
 export function VideoScene({ layout, getStep }: VideoSceneProps) {
   const canvasRef = useVideoFrames(layout, getStep);
 
@@ -60,10 +60,11 @@ function VideoFrame({ layout, rise, grow, children }: VideoFrameProps) {
         {
           '--rise': rise,
           '--grow': grow,
+          '--leave': 0,
           '--start-scale': 1,
           '--start-shade': 1,
-          opacity: 'var(--rise)',
-          transform: `translateY(calc((1 - var(--rise)) * ${stagePx(240)})) scale(calc(0.94 + 0.06 * var(--rise)))`,
+          opacity: 'calc(var(--rise) * (1 - var(--leave)))',
+          transform: `translateY(calc((1 - var(--rise)) * ${stagePx(240)})) scale(calc(0.94 + 0.06 * var(--rise) + 0.04 * var(--leave)))`,
         } as CSSProperties
       }
     >
@@ -96,6 +97,11 @@ function VideoFrame({ layout, rise, grow, children }: VideoFrameProps) {
           <br />
           하나의 번들을 완성해 보세요.
         </p>
+        {/* 사라지며 밝기가 40%까지 어두워지는 효과 */}
+        <div
+          className="absolute inset-0 bg-black"
+          style={{ opacity: 'calc(0.6 * var(--leave))' }}
+        />
       </div>
     </div>
   );

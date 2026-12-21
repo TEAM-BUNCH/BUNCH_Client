@@ -1,7 +1,12 @@
 'use client';
 
 import { useRef, type CSSProperties, type ReactNode } from 'react';
+import type { StageLayout } from './lib/stage';
+import { StillBundleScene } from './bundleSteps/BundleScene';
 import { StillCarousel } from './carousel/CarouselScene';
+import { StillDailyScene } from './daily/DailyScene';
+import { FEATURE_STILL_HEIGHT } from './featureCards/featureLayout';
+import { StillFeatureScene } from './featureCards/FeatureScene';
 import { useSceneScroll } from './hooks/useSceneScroll';
 import { useStageLayout } from './hooks/useStageLayout';
 import { IntroGrid } from './intro/IntroGrid';
@@ -18,7 +23,19 @@ const SCROLL_LENGTH = {
   '--desktop-screens': getScrollScreens('desktop'),
 } as CSSProperties;
 
-const STILL_SCENES = [StillCarousel, StillPopScene, StillRingScene, StillVideoScene];
+const SCREEN_HEIGHT: Record<StageLayout, string> = { desktop: '100svh', mobile: '100svh' };
+const STEPS_HEIGHT: Record<StageLayout, string> = { desktop: '400svh', mobile: '400svh' };
+const DAILY_HEIGHT: Record<StageLayout, string> = { desktop: '200svh', mobile: '200svh' };
+
+const STILL_SCENES = [
+  { StillScene: StillCarousel, height: SCREEN_HEIGHT },
+  { StillScene: StillPopScene, height: SCREEN_HEIGHT },
+  { StillScene: StillRingScene, height: SCREEN_HEIGHT },
+  { StillScene: StillVideoScene, height: SCREEN_HEIGHT },
+  { StillScene: StillFeatureScene, height: FEATURE_STILL_HEIGHT },
+  { StillScene: StillBundleScene, height: STEPS_HEIGHT },
+  { StillScene: StillDailyScene, height: DAILY_HEIGHT },
+];
 
 /** 시안 화면을 가운데에 두는 기준 틀. 창이 더 넓으면 넘치는 부분까지 표시 */
 function StageFrame({ children }: { children: ReactNode }) {
@@ -60,10 +77,11 @@ export function SceneStage() {
       {/* 동작 줄이기에서는 장면을 스크롤로 잇지 않고 한 화면씩 차례로 놓음 */}
       {isStill &&
         layout &&
-        STILL_SCENES.map((StillScene, index) => (
+        STILL_SCENES.map(({ StillScene, height }, index) => (
           <div
             key={index}
-            className="bg-surface-inversed-strong text-text-inversed relative h-svh overflow-hidden forced-color-adjust-none"
+            style={{ height: height[layout] }}
+            className="bg-surface-inversed-strong text-text-inversed relative overflow-hidden forced-color-adjust-none"
           >
             <StageFrame>
               <StillScene layout={layout} />

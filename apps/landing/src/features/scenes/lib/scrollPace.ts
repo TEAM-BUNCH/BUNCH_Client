@@ -4,7 +4,7 @@ import type { StageLayout } from './stage';
  * 스크롤 길이를 정하는 곳. 장면 시각(step)은 프로토타입과 같은 눈금이고,
  * 각 구간을 지나는 데 필요한 스크롤은 `(until - 이전 until) × pace × SCREENS_PER_STEP`개 화면
  */
-const PACE = [
+const PACE: { until: number; pace: number | Record<StageLayout, number> }[] = [
   { until: 1.15, pace: 1.35 }, // 로고가 사라지고 선이 그려지는 구간
   { until: 2, pace: 0.45 }, // 선이 다 그려진 뒤 머무는 구간
   { until: 3, pace: 2.2 }, // 칸이 채워지고 사진이 나타나는 구간
@@ -16,7 +16,16 @@ const PACE = [
   { until: 9.1, pace: 1 }, // 카드가 하나씩 폰 속으로 들어가는 구간
   { until: 12.1, pace: 1 }, // 사진이 붙은 링이 돌아가는 구간(04)
   { until: 15, pace: 0.65 }, // 영상이 재생되며 화면 전체로 커지는 구간(05)
-] as const;
+  { until: 15.25, pace: 1 }, // 화면을 채운 영상이 머무는 구간
+  { until: 16.2, pace: { desktop: 1, mobile: 2.5 } }, // 기능 카드가 나타나는 구간(06). 모바일은 카드 묶음이 화면보다 길어 더 긺
+  { until: 16.5, pace: { desktop: 1, mobile: 1.25 } }, // 카드가 머무는 구간
+  { until: 18.07, pace: { desktop: 1, mobile: 1.25 } }, // 카드가 사라지고 폰과 문구가 나타나는 구간(07)
+  { until: 21.82, pace: { desktop: 1, mobile: 1.4 } }, // 번들 만들기 네 단계를 넘기는 구간
+  { until: 22.5, pace: { desktop: 1, mobile: 1.25 } }, // 폰과 문구가 위로 사라지는 구간
+  // 08이 아래에서 올라와 자리 잡는 구간과 멈춰서 01·02를 넘기는 구간. 모바일은 프로토타입 모바일 거리(1032px, 1500px)에 맞춘 배율
+  { until: 22.89, pace: { desktop: 1, mobile: 1.34 } },
+  { until: 24.34, pace: { desktop: 1, mobile: 1.38 } },
+];
 
 // 전체 스크롤 길이의 배율. 모든 장면을 만든 뒤 직접 굴려 보며 조정할 값
 const SCREENS_PER_STEP: Record<StageLayout, number> = { desktop: 2.3, mobile: 1.85 };
@@ -26,7 +35,8 @@ export type ScrollSegment = { from: number; until: number; screens: number };
 export function getScrollSegments(layout: StageLayout): ScrollSegment[] {
   return PACE.map(({ until, pace }, index) => {
     const from = PACE[index - 1]?.until ?? 0;
-    return { from, until, screens: (until - from) * pace * SCREENS_PER_STEP[layout] };
+    const layoutPace = typeof pace === 'number' ? pace : pace[layout];
+    return { from, until, screens: (until - from) * layoutPace * SCREENS_PER_STEP[layout] };
   });
 }
 

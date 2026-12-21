@@ -13,6 +13,9 @@ export const VIDEO_STEP = {
   appeared: 12.4,
   expand: 12.45,
   end: 15,
+  leave: 15.25,
+  // 기능 카드(06)가 자리를 잡기 전에 사라지는 시각
+  left: { desktop: 16, mobile: 15.63 },
 } as const;
 
 /** 장면 시각에 보일 원본 프레임 번호(소수 포함) */

@@ -51,7 +51,7 @@ describe('영상 박스의 등장과 확장', () => {
     const root = document.createElement('div');
     root.innerHTML = '<div data-video="scene"></div>';
     const scene = root.querySelector<HTMLElement>('[data-video="scene"]');
-    const timeline = createVideoTimeline(root).pause();
+    const timeline = createVideoTimeline(root, 'desktop').pause();
     return (step: number) => {
       timeline.time(step);
       return ['--rise', '--grow'].map((name) => scene?.style.getPropertyValue(name));
@@ -61,11 +61,29 @@ describe('영상 박스의 등장과 확장', () => {
   it('스크롤이 끝나는 시각에 화면을 채우고, 되감으면 다시 작아졌다가 사라진다', () => {
     const getState = createTimeline();
 
-    expect(getScrollSegments('desktop').at(-1)?.until).toBe(VIDEO_STEP.end);
+    expect(getScrollSegments('desktop').some(({ until }) => until === VIDEO_STEP.end)).toBe(true);
     expect(getState(VIDEO_STEP.end)).toEqual(['1', '1']);
     expect(getState(VIDEO_STEP.appeared)).toEqual(['1', '0']);
     expect(getState(VIDEO_STEP.appear)).toEqual(['0', '0']);
   });
+
+  it.each(['desktop', 'mobile'] as const)(
+    '06이 오기 전에 사라지고, 되감으면 다시 보인다(%s)',
+    (layout) => {
+      const root = document.createElement('div');
+      root.innerHTML = '<div data-video="scene"></div>';
+      const scene = root.querySelector<HTMLElement>('[data-video="scene"]');
+      const timeline = createVideoTimeline(root, layout).pause();
+      const getLeave = (step: number) => {
+        timeline.time(step);
+        return scene?.style.getPropertyValue('--leave');
+      };
+
+      expect(getLeave(VIDEO_STEP.left[layout])).toBe('1');
+      expect(getLeave(VIDEO_STEP.leave)).toBe('0');
+      expect(getLeave(VIDEO_STEP.end)).toBe('0');
+    },
+  );
 
   it('처음 내려갈 때 미리 그리는 구간에서만 옅게 있고, 나타나기 전에는 보이지 않는다', () => {
     const getState = createTimeline();
