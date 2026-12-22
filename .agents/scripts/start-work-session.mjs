@@ -44,6 +44,7 @@ export function newSessionLinks(worktree, handoff) {
   const prompt = `AGENTS.md와 인계 메모 \`${memo}\`를 읽고, 현재 git status·diff와 대조한 뒤 메모의 다음 행동부터 이어 가세요. commit·push는 승인 없이 하지 마세요.`;
   const q = encodeURIComponent;
   return {
+    prompt,
     claude: `claude-cli://open?cwd=${q(cwd)}&q=${q(prompt)}`,
     codex: `codex://new?path=${q(cwd)}&prompt=${q(prompt)}`,
   };
@@ -246,8 +247,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const { agent, links, worktree, handoff } = parseArguments(process.argv.slice(2));
     if (links) {
-      const { claude, codex } = newSessionLinks(worktree, handoff);
-      console.log(`Claude Code: ${claude}\nCodex: ${codex}`);
+      const { prompt, claude, codex } = newSessionLinks(worktree, handoff);
+      console.log(`Claude Code: ${claude}\nCodex: ${codex}\n지시문: ${prompt}`);
     } else {
       console.log(`실행 대상: ${agent}`);
       await startSession(prepareSession(worktree, handoff), spawn, console.log, agent);

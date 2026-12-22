@@ -400,7 +400,7 @@ test('새 대화 링크는 인계 메모 경로를 넣고 내용과 길이에 �
     mkdirSync(tree);
     const memo = join(tree, 'handoff & 메모.md');
     writeFileSync(memo, '목표: 이어 가기\n'.repeat(1000));
-    const { claude, codex } = newSessionLinks(tree, memo);
+    const { prompt, claude, codex } = newSessionLinks(tree, memo);
     const claudeUrl = new URL(claude);
     assert.equal(claudeUrl.protocol, 'claude-cli:');
     assert.equal(claudeUrl.searchParams.get('cwd'), realpathSync(tree));
@@ -409,7 +409,8 @@ test('새 대화 링크는 인계 메모 경로를 넣고 내용과 길이에 �
     const codexUrl = new URL(codex);
     assert.equal(codexUrl.protocol, 'codex:');
     assert.equal(codexUrl.searchParams.get('path'), realpathSync(tree));
-    assert.equal(codexUrl.searchParams.get('prompt'), claudeUrl.searchParams.get('q'));
+    assert.equal(codexUrl.searchParams.get('prompt'), prompt);
+    assert.equal(claudeUrl.searchParams.get('q'), prompt);
     assert.throws(() => newSessionLinks('.', memo), /절대 경로/);
     writeFileSync(memo, ' ');
     assert.throws(() => newSessionLinks(tree, memo), /비어/);
