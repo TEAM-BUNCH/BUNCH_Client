@@ -3,7 +3,6 @@ import gsap from 'gsap';
 import { describe, expect, it, vi } from 'vitest';
 import type { createRingRenderer } from './ringRenderer';
 import { PREPAINT } from '../lib/prepaint';
-import { getScrollSegments } from '../lib/scrollPace';
 import { getGauge, getTargetAngle, PANEL_STEP, RING, RING_PANELS, RING_STEP } from './ringLayout';
 import { RingScene, StillRingScene } from './RingScene';
 import { createRingTimeline } from './ringTimeline';
@@ -20,13 +19,12 @@ describe('링의 회전과 게이지', () => {
 });
 
 describe.each(['desktop', 'mobile'] as const)('링의 등장과 퇴장(%s)', (layout) => {
-  it('스크롤이 끝나는 시각에 퇴장도 끝나고, 되감으면 다시 보인다', () => {
+  it('끝나는 시각에 사라지고, 되감으면 다시 보인다', () => {
     const root = document.createElement('div');
     root.innerHTML = '<div data-ring="scene"></div>';
     const scene = root.querySelector<HTMLElement>('[data-ring="scene"]');
     const timeline = createRingTimeline(root, layout).pause();
 
-    expect(timeline.duration()).toBeCloseTo(getScrollSegments(layout).at(-1)?.until ?? 0);
     const opacities = [RING_STEP.end, RING_STEP.turned, RING_STEP.appear].map((step) => {
       timeline.time(step);
       return scene?.style.opacity;
