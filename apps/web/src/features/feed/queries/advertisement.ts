@@ -43,7 +43,7 @@ const readAd = (data: InfiniteData<FeedPage> | undefined, adId: string): AdKok |
     )[0];
 
 /**
- * 광고 장소 콕하기·콕 취소(명세 022·009). 누르면 피드 캐시와 BUNCH SPOT 상세 캐시의 그 광고를 함께 바로 바꾸고, 실패하면 되돌리고 알림
+ * 광고 장소 콕하기·콕 취소(명세 022·009). 누르면 피드 캐시와 BUNCH SPOT 상세 캐시의 그 광고를 함께 바로 바꾸고, 실패하면 각 캐시를 제 값으로 되돌리고 알림
  * 상세에서 바꾼 값이 돌아간 피드 카드에도 보임(6.1.8 상세 동작 6)
  * 다른 멤버가 이미 뺀 콕의 취소는 뺀 상태로 맞추고 알리지 않음(그래서 공통 토스트 대신 여기서 띄움, 화면을 떠난 뒤 실패해도 알림)
  * 번들 장소 콕과 같은 차례로 하나씩 보내고, 마지막 요청이 끝나면 번들 시트의 콕 여부를 다시 받음(같은 장소가 번들에도 있음)
@@ -51,14 +51,18 @@ const readAd = (data: InfiniteData<FeedPage> | undefined, adId: string): AdKok |
  */
 export const useAdKokMutation = () => {
   const queryClient = useQueryClient();
-  const write = (vars: AdKokVariables, adId: string, next: Partial<AdKok>) => {
+  const writeFeed = (vars: AdKokVariables, adId: string, next: Partial<AdKok>) =>
     queryClient.setQueryData<InfiniteData<FeedPage>>(feedKeys.list(vars.viewerId), (data) =>
       patchAd(data, adId, next),
     );
+  const writeSpot = (vars: AdKokVariables, adId: string, next: Partial<AdKok>) =>
     queryClient.setQueryData<AdResponse>(
       feedKeys.spot(adId, vars.viewerId),
       (data) => data && { ...data, ...next },
     );
+  const write = (vars: AdKokVariables, adId: string, next: Partial<AdKok>) => {
+    writeFeed(vars, adId, next);
+    writeSpot(vars, adId, next);
   };
   const readSpot = (vars: AdKokVariables): AdKok | undefined => {
     const data = queryClient.getQueryData<AdResponse>(feedKeys.spot(vars.adId, vars.viewerId));
@@ -79,22 +83,26 @@ export const useAdKokMutation = () => {
       // 피드 받기는 취소하지 않음(다음 쪽 받기를 끊지 않게, 다시 받으면 서버 값으로 맞춰짐)
       // 상세는 한 건이라 진입 때 다시 받는 중이면 멈춤(늦게 온 옛 값이 바꾼 값을 덮지 않게)
       void queryClient.cancelQueries({ queryKey: feedKeys.spot(adId, vars.viewerId), exact: true });
-      // 상세를 바로 열어 피드 캐시에 없으면 상세 캐시의 값
-      const previous =
-        readAd(
-          queryClient.getQueryData<InfiniteData<FeedPage>>(feedKeys.list(vars.viewerId)),
-          adId,
-        ) ?? readSpot(vars);
+      // 되돌릴 값은 캐시마다 따로: 상세는 진입 때 새로 받아 피드보다 새 값일 수 있음(피드 값으로 덮으면 콕 ID를 잃음, PR #887 리뷰)
+      const previousFeed = readAd(
+        queryClient.getQueryData<InfiniteData<FeedPage>>(feedKeys.list(vars.viewerId)),
+        adId,
+      );
+      const previousSpot = readSpot(vars);
       // 취소는 콕 ID도 비움(옛 ID로 다시 취소하지 못하게)
       write(vars, adId, vars.pin ? { pinned: true } : { pinned: false, pinId: null });
-      return { previous, adId };
+      return { previousFeed, previousSpot, adId };
     },
     onError: (error, vars, context) => {
       const gone = isAlreadyUnpinned(error, vars);
       if (!gone) toast(FEED_MESSAGES.actionFailed);
       if (!context) return;
-      const next = gone ? { pinned: false, pinId: null } : context.previous;
-      if (next) write(vars, context.adId, next);
+      if (gone) {
+        write(vars, context.adId, { pinned: false, pinId: null });
+        return;
+      }
+      if (context.previousFeed) writeFeed(vars, context.adId, context.previousFeed);
+      if (context.previousSpot) writeSpot(vars, context.adId, context.previousSpot);
     },
     onSuccess: (pinId, vars, context) => {
       // 그사이 다시 받은 값이 덮었어도 이 요청의 결과로 확정(취소면 콕 ID도 비움)
