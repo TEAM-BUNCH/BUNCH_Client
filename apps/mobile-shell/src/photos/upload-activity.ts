@@ -19,8 +19,9 @@ import {
 const STALE_AFTER_MS = 20_000;
 // 앱이 살아 있는 동안 진행이 없어도 이 간격으로 다시 알려 오래된 것으로 잘못 보이지 않게(큰 사진·느린 망)
 const HEARTBEAT_MS = 10_000;
-// 끝난 뒤 남겨 두는 시간: 모두 올리면 잠깐(Figma 「몇 초 보인 뒤 사라짐」), 실패가 있으면 다시 시도 안내를 읽을 수 있게 길게
-const DISMISS_AFTER_MS = 4_000;
+// 끝난 뒤 남겨 두는 시간: 모두 올리면 웹 사진함 상태 줄이 접히기 시작하는 때(web `UPLOAD_STATUS_COLLAPSE_AT`)와 같게
+// 실패가 있으면 다시 시도 안내를 읽을 수 있게 길게
+const DISMISS_AFTER_MS = 6_890;
 const DISMISS_FAILED_AFTER_MS = 30_000;
 // 모두 보냈지만 웹 결과를 기다리는 상한. 웹의 complete 요청·처리 확인 마감(45초)·마지막 확인(10초)을 넉넉히 넘게
 // 넘거나 앱을 떠나면 「보냈어요」로 끝냄(이 메서드가 없는 이전 웹은 결과를 알리지 않음)
