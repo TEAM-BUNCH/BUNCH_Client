@@ -62,7 +62,9 @@ describe('useOpenSpotDetail', () => {
     expect([first, second]).toEqual([true, false]);
     expect(push).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledWith('/bunch-spots/71');
-    expect(getSpotPreview('71')).toEqual({ ad, heroKey: slotKey });
+    expect(getSpotPreview('71', 'b')).toEqual({ ad, heroKey: slotKey, viewerId: 'b' });
+    // 다른 명의(번치를 바꾼 뒤)에는 카드 데이터를 주지 않음(콕 여부가 명의마다 다름)
+    expect(getSpotPreview('71', 'other')).toBeUndefined();
 
     act(() => {
       vi.advanceTimersByTime(400);

@@ -79,7 +79,7 @@ describe('BunchSpotDetail', () => {
   it('피드 카드로 열면 받는 동안 카드 데이터로 윗부분과 첫 사진(hero 도착 자리)을 먼저 그린다', async () => {
     let resolve: (() => void) | undefined;
     serve(() => new Promise((done) => (resolve = () => done(ok(response())))));
-    rememberSpotPreview(card, 'spot-photo-slot-1');
+    rememberSpotPreview(card, 'spot-photo-slot-1', 'b');
     renderDetail();
 
     expect(screen.getByRole('heading', { name: '플로디스튜디오', hidden: true })).toBeTruthy();
@@ -91,6 +91,15 @@ describe('BunchSpotDetail', () => {
     resolve?.();
     expect(await screen.findByRole('link', { name: /길찾기/ })).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('다른 명의로 연 카드 데이터는 쓰지 않고 받는 동안 스켈레톤을 보여 준다', async () => {
+    serve(() => ok(response({ pinned: true, pinId: 5 })));
+    rememberSpotPreview({ ...card, picked: true, pinId: 9 }, 'spot-photo-slot-1', 'other');
+    renderDetail();
+
+    expect(screen.queryByRole('heading', { name: '플로디스튜디오', hidden: true })).toBeNull();
+    expect(await screen.findByRole('heading', { name: '플로디스튜디오' })).toBeTruthy();
   });
 
   it('프로필 줄·장소 정보·사진·소개글과 「길찾기」(브라우저는 새 탭)를 보여 준다', async () => {
@@ -151,7 +160,7 @@ describe('BunchSpotDetail', () => {
 
   it('볼 수 없는 스팟이면 피드로 돌아가며 「삭제되었거나 볼 수 없는 내용이에요」', async () => {
     serve(() => fail(404, 'RESOURCE_001'));
-    rememberSpotPreview(card, 'spot-photo-slot-1');
+    rememberSpotPreview(card, 'spot-photo-slot-1', 'b');
     renderDetail();
 
     await waitFor(() =>

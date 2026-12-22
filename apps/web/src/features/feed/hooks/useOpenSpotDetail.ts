@@ -40,7 +40,7 @@ export function useOpenSpotDetail() {
       toast(text.bundleUnavailable);
       return false;
     }
-    rememberSpotPreview(ad, heroKey);
+    rememberSpotPreview(ad, heroKey, viewerId);
     prefetch(ad);
     router.push(FEED_PATHS.spot(ad.id));
     return true;

@@ -163,11 +163,13 @@ export const toFeedBundle = (card: BundleCard): FeedBundle => {
 };
 
 // 외부 링크는 https만 허용(쉘이 앱 밖으로 여는 주소와 같은 기준, 그 밖의 주소·형식 오류는 링크 없음으로 처리)
+// 앱 자기 출처도 링크 없음: 쉘은 앱 출처 주소를 웹뷰 안에서 열어 「길찾기」가 앱 밖으로 나가지 않음(#870 보안 리뷰)
 const externalLinkOf = (value: string | null | undefined) => {
   if (!value) return undefined;
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' ? url.href : undefined;
+    if (url.protocol !== 'https:') return undefined;
+    return typeof location !== 'undefined' && url.origin === location.origin ? undefined : url.href;
   } catch {
     return undefined;
   }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { toFeedAd } from './feed';
 
 const ad = {
@@ -37,10 +37,26 @@ describe('toFeedAd', () => {
     });
   });
 
-  it.each(['javascript:alert(1)', 'http://flody.studio', 'not a url'])(
+  it.each(['javascript:alert(1)', 'data:text/html,hi', 'http://flody.studio', 'not a url'])(
     '연결 링크가 https가 아니면(%s) 링크 없음(「길찾기」 숨김)',
     (externalLink) => {
       expect(toFeedAd({ ...ad, externalLink }).linkUrl).toBeUndefined();
     },
   );
+
+  describe('앱 자기 출처', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('연결 링크가 앱 자기 출처면 링크 없음(쉘이 웹뷰 안에서 열어 앱 밖으로 나가지 않음)', () => {
+      vi.stubGlobal('location', { origin: 'https://app.bunch.kr' });
+      expect(
+        toFeedAd({ ...ad, externalLink: 'https://app.bunch.kr/feed' }).linkUrl,
+      ).toBeUndefined();
+      expect(toFeedAd({ ...ad, externalLink: 'https://flody.studio' }).linkUrl).toBe(
+        'https://flody.studio/',
+      );
+    });
+  });
 });
