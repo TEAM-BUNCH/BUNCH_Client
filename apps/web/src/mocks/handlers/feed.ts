@@ -23,10 +23,14 @@ export const MOCK_ADS = [
   {
     id: 71,
     name: '플로디스튜디오',
-    introduction: '여기서 뭉쳐봐요!',
+    introduction: '도자기 원데이 클래스',
     photoUrl: '/mock/photos/AD1.webp',
+    // BUNCH SPOT 상세(6.1.8)의 사진 목록(1~4, 첫 장이 카드 대표)·소개글·연결 링크. 실서버 필드 이름은 확인 전
+    photoUrls: ['/mock/photos/AD1.webp', '/mock/photos/S1.webp', '/mock/photos/P1.webp'],
+    description:
+      '성수동 골목의 작은 도자기 공방이에요.\n친구들과 함께 컵이나 접시를 빚고, 3주 뒤 구워진 작품을 받아 가요.',
     tags: ['최대 4인', '1인 5~6만원', '예약 가능', '프라이빗 클래스'],
-    externalLink: null,
+    externalLink: 'https://map.kakao.com/?q=%EC%84%9C%EC%9A%B8%EC%88%B2%EC%97%AD',
     place: {
       provider: 'kakao',
       externalId: 'ad-71',

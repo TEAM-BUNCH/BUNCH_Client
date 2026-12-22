@@ -17,11 +17,14 @@ const placeSchema = z.object({
   address: z.string().nullish(),
 });
 
-const advertisementSchema = z.object({
+// 계약 미연결: Swagger AdvertisementResponse에 BUNCH SPOT 상세(6.1.8)의 photoUrls·description이 없음(실서버 필드 이름 확인 전, 가짜 서버 기준)
+export const advertisementSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
   introduction: z.string(),
   photoUrl: z.string(),
+  photoUrls: z.array(z.string()).nullish(),
+  description: z.string().nullish(),
   tags: z.array(z.string()),
   externalLink: z.string().nullish(),
   place: placeSchema,
@@ -160,29 +163,38 @@ export const toFeedBundle = (card: BundleCard): FeedBundle => {
 };
 
 // 외부 링크는 https만 허용(쉘이 앱 밖으로 여는 주소와 같은 기준, 그 밖의 주소·형식 오류는 링크 없음으로 처리)
+// 앱 자기 출처도 링크 없음: 쉘은 앱 출처 주소를 웹뷰 안에서 열어 「길찾기」가 앱 밖으로 나가지 않음(#870 보안 리뷰)
 const externalLinkOf = (value: string | null | undefined) => {
   if (!value) return undefined;
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' ? url.href : undefined;
+    if (url.protocol !== 'https:') return undefined;
+    return typeof location !== 'undefined' && url.origin === location.origin ? undefined : url.href;
   } catch {
     return undefined;
   }
 };
 
-// 광고 이름은 카드 제목, 소개는 홍보 문구, 위치는 주소(주소 없는 지역은 장소 이름)
-export const toFeedAd = (ad: z.infer<typeof advertisementSchema>): FeedAd => ({
-  id: toDomainId(ad.id),
-  title: ad.name,
-  imageSrc: imageOrUndefined(ad.photoUrl) ?? '',
-  logoSrc: '/images/feed/bunch-spot-logo.svg',
-  tagline: ad.introduction,
-  location: ad.place.address ?? ad.place.name,
-  tags: ad.tags,
-  picked: ad.pinned,
-  pinId: ad.pinId ?? undefined,
-  linkUrl: externalLinkOf(ad.externalLink),
-});
+// 광고 이름은 카드 제목, 소개는 장소 이름 아래 한 줄 소개, 위치는 주소(주소 없는 지역은 장소 이름)
+// 사진 목록이 없거나 안전하지 않은 주소는 빼고, 하나도 없으면 대표 사진만
+export const toFeedAd = (ad: z.infer<typeof advertisementSchema>): FeedAd => {
+  const imageSrc = imageOrUndefined(ad.photoUrl) ?? '';
+  const photos = (ad.photoUrls ?? []).flatMap((url) => imageOrUndefined(url) ?? []);
+  return {
+    id: toDomainId(ad.id),
+    title: ad.name,
+    imageSrc,
+    photos: photos.length > 0 ? photos : imageSrc ? [imageSrc] : [],
+    logoSrc: '/images/feed/bunch-spot-logo.svg',
+    introduction: ad.introduction || undefined,
+    location: ad.place.address ?? ad.place.name,
+    tags: ad.tags,
+    about: ad.description?.trim() ? ad.description : undefined,
+    picked: ad.pinned,
+    pinId: ad.pinId ?? undefined,
+    linkUrl: externalLinkOf(ad.externalLink),
+  };
+};
 
 /**
  * 받은 쪽들을 화면 순서대로 펼침(모르는 type·사진 없는 광고는 건너뜀)
