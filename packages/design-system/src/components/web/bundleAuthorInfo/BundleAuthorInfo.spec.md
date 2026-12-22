@@ -26,14 +26,15 @@
 
 ## Styling과 의존성
 
-| Figma     | 값                                                    | 토큰·클래스                                                    |
-| --------- | ----------------------------------------------------- | -------------------------------------------------------------- |
-| 이름      | Body-2-Semibold 15/22 `#121212`, 아래 -2              | `typography-body-2-semibold text-text-primary -mb-0.5`         |
-| 시간      | Caption-1-Regular 12/16, 높이 18                      | `typography-caption-1-regular text-text-tertiary h-4.5`        |
-| 광고 배지 | Caption-1-Regular, 좌우 6·위아래 2, 반경 6, `#F5F5F5` | `GroupBadge size="sm" color="gray"`                            |
-| 홍보 문구 | Caption-1-Medium 12/16 자간 0.25, 좌우 4              | `typography-caption-1-medium text-text-tertiary px-padding-p2` |
+| Figma     | 값                                                           | 토큰·클래스                                                         |
+| --------- | ------------------------------------------------------------ | ------------------------------------------------------------------- |
+| 이름      | Body-2-Semibold 15/22 `#121212`, 아래 -2                     | `typography-body-2-semibold text-text-primary -mb-0.5`              |
+| 시간      | Caption-1-Regular 12/16, 높이 18                             | `typography-caption-1-regular text-text-tertiary h-4.5`             |
+| 광고 배지 | Caption-1-Regular, 좌우 6·위아래 2, 반경 6, `black-alpha-10` | `GroupBadge size="sm" color="gray"` + `bg-primitive-black-alpha-10` |
+| 홍보 문구 | Caption-1-Medium 12/16 자간 0.25, 좌우 4, `#25282D`          | `typography-caption-1-medium text-text-secondary px-padding-p2`     |
 
 - Storybook: `Default`, `LongName`, `Ad`.
+- 광고 배지 바탕·홍보 문구 색은 BUNCH SPOT 상세 Figma(`13127:50422`)를 따른다(2026-12-22 사용자 결정). 컴포넌트 원본(`4137:109682`)은 `#F5F5F5`·`text-tertiary`였다.
 
 ## 확인할 항목
 
@@ -42,5 +43,6 @@
 
 ## 검증
 
-- 단위 테스트: 번치·참여 멤버 버튼 분리, 광고 배지·문구·버튼 자리.
-- Storybook(Chromium) 측정: 피드 카드 안에서 375×54(Figma 54), 광고 375×40, 배지 82×20 `#F5F5F5`·`#535A61`.
+- 단위 테스트: 번치·참여 멤버 버튼 분리, 광고 배지·문구·버튼 자리, 광고 배지 바탕·문구 색.
+- Storybook(Chromium) 측정: 피드 카드 안에서 375×54(Figma 54), 광고 375×40, 배지 82×20 `#F5F5F5`·`#535A61`(시안 반영 전 값).
+- 시안 반영 후 web BUNCH SPOT 상세(Chromium, 2026-12-22) 측정: 배지 바탕 `rgba(0,0,0,0.1)`·글자 `#535A61`, 홍보 문구 `#25282D`. Storybook `Ad`는 다시 재지 않았다.
