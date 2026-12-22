@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isUpdateAvailable, isUpdateRequired } from './appVersionPolicy';
+import { isUpdateAvailable, isUpdateRequired, LATEST_APP_VERSION } from './appVersionPolicy';
 
 const minimum = { version: '1.2.0', build: '3' };
 
@@ -38,5 +38,12 @@ describe('isUpdateAvailable', () => {
     expect(isUpdateAvailable({ version: '1.3', build: '1' }, '1.3.0')).toBe(false);
     expect(isUpdateAvailable({ version: '1.3.1', build: '1' }, '1.3.0')).toBe(false);
     expect(isUpdateAvailable('legacy', '1.3.0')).toBe(true);
+  });
+
+  it('지금 정책은 1.2.6에 막지 않고 안내만 하고 1.3.0에는 안내하지 않는다', () => {
+    const previous = { version: '1.2.6', build: '1' };
+    expect(isUpdateRequired(previous)).toBe(false);
+    expect(isUpdateAvailable(previous, LATEST_APP_VERSION)).toBe(true);
+    expect(isUpdateAvailable({ version: '1.3.0', build: '3' }, LATEST_APP_VERSION)).toBe(false);
   });
 });

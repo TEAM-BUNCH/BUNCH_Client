@@ -7,12 +7,16 @@ import { createCarouselTimeline } from '../carousel/carouselTimeline';
 import { createIntroTimeline } from '../intro/introTimeline';
 import { getScrollSegments } from '../lib/scrollPace';
 import { STAGE_QUERY, type StageLayout } from '../lib/stage';
+import { createPopTimeline } from '../popCards/popTimeline';
+import { createRingTimeline } from '../ring/ringTimeline';
+import { createVideoTimeline } from '../video/videoTimeline';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
-// 둘 다 프로토타입의 관성(남은 거리를 초당 4.5배 속도로 따라감)과 비슷한 값. Lenis lerp는 60분의 1초 기준
-const WHEEL_LERP = 4.5 / 60;
-const TOUCH_SCRUB_SECONDS = 0.6;
+// Lenis만 쓰면 휠 한 칸마다 장면 속도가 튀므로 scrub으로 한 번 더 고르게 함
+// 멈추기까지의 시간은 프로토타입(남은 거리를 초당 4.5배 속도로 따라감)과 비슷한 값
+const WHEEL_LERP = 0.1;
+const SCRUB_SECONDS = 0.6;
 
 const startSmoothWheel = () => {
   const lenis = new Lenis({ lerp: WHEEL_LERP });
@@ -38,12 +42,14 @@ export function useSceneScroll(rootRef: RefObject<HTMLElement | null>, layout: S
       const root = rootRef.current;
       if (!root || !layout) return;
 
-      // 관성은 한쪽에만 적용(휠은 Lenis, 터치는 scrub)
       const isTouch = window.matchMedia(STAGE_QUERY.touch).matches;
       const scene = gsap
         .timeline({ paused: true })
         .add(createIntroTimeline(root, layout), 0)
-        .add(createCarouselTimeline(root, layout), 0);
+        .add(createCarouselTimeline(root, layout), 0)
+        .add(createPopTimeline(root, layout), 0)
+        .add(createRingTimeline(root, layout), 0)
+        .add(createVideoTimeline(root), 0);
       sceneRef.current = scene;
       const scroll = gsap.timeline({
         defaults: { ease: 'none', immediateRender: false },
@@ -51,7 +57,7 @@ export function useSceneScroll(rootRef: RefObject<HTMLElement | null>, layout: S
           trigger: root,
           start: 'top top',
           end: 'bottom bottom',
-          scrub: isTouch ? TOUCH_SCRUB_SECONDS : true,
+          scrub: SCRUB_SECONDS,
         },
       });
 

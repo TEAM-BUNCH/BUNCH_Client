@@ -50,6 +50,8 @@ export * from './nudgeBanner';
 export * from './pageCounter';
 export * from './paginationIndicator';
 export * from './paginationIndicatorItem';
+export * from './photoCarousel';
+export * from './photoSlide';
 export * from './photoThumbnail';
 export * from './placePickItem';
 export * from './profileListItem';

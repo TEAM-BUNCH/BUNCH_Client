@@ -48,4 +48,5 @@ Vercel 토큰은 프로젝트 단위로 좁힐 수 없어, 미리보기 토큰�
 
 - Vercel 프로젝트 `bunch-web-dev`의 Root Directory는 `apps/web`이다. Git 연결 없이 만들고 프로젝트 ID를 GitHub environment `preview`의 `VERCEL_WEB_PREVIEW_PROJECT_ID`에 넣는다.
 - 웹 미리보기 빌드는 `NEXT_PUBLIC_API_MOCKING=enabled`로 브라우저의 MSW를 켠다. Vercel 프로젝트에는 `API_BASE_URL`과 `API_BASE_URL_STAGING`을 설정하지 않는다. Next 서버가 직접 조회하는 초대 링크 미리보기 등은 브라우저의 가짜 API가 가로채지 못한다.
+- GitHub environment `preview`의 `WEB_FEEDBACK_ENDPOINT`(선택)는 피드백 서버의 `https://…/feedback` 주소다. 웹 미리보기 빌드에 `NEXT_PUBLIC_FEEDBACK_ENDPOINT`로 넘긴다. 서비스 워커 스크립트 주소는 워커 파일의 CSP가 바뀔 때만 갱신한다. 새 워커가 설치되면 기존에 열어 둔 다른 미리보기 탭도 한 번 새로고침해야 가짜 API에 다시 연결된다.
 - 배포는 새 주소에서 로그인 화면과 서비스 워커 파일 응답을 확인한 뒤 고정 주소를 옮긴다. 브라우저 QA는 샘플 로그인, 피드, 번들 업로드·상태 표시를 확인한다.

@@ -600,9 +600,16 @@ jobs:
           path: .vercel
 
       # 함수에 필요한 파일도 결과물에 포함해 배포 job에서 저장소를 받지 않는다.
+      - name: 피드백 서버 주소 확인
+        env:
+          NEXT_PUBLIC_FEEDBACK_ENDPOINT: ${{ vars.WEB_FEEDBACK_ENDPOINT }}
+        run: |
+          [[ -z "$NEXT_PUBLIC_FEEDBACK_ENDPOINT" || "$NEXT_PUBLIC_FEEDBACK_ENDPOINT" =~ ^https://[a-z0-9.-]+/feedback$ ]] || { echo "WEB_FEEDBACK_ENDPOINT 변수가 https://…/feedback 주소가 아닙니다(GitHub environment preview)."; exit 1; }
+
       - name: 가짜 API로 빌드
         env:
           NEXT_PUBLIC_API_MOCKING: enabled
+          NEXT_PUBLIC_FEEDBACK_ENDPOINT: ${{ vars.WEB_FEEDBACK_ENDPOINT }}
         run: pnpm dlx vercel@65.1.0 build --prod --standalone
 
       - name: 가짜 API 결과물 확인

@@ -1,12 +1,18 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import gsap from 'gsap';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { createCardRenderer } from './cardRenderer';
 import { STRIP_STEP } from './cardStrip';
 import { CarouselScene } from './CarouselScene';
+import { useCardStrip } from './useCardStrip';
+
+function TestCarousel({ getStep }: { getStep: () => number }) {
+  return <CarouselScene layout="desktop" strip={useCardStrip('desktop', getStep)} />;
+}
 
 const renderAt = (initialStep: number) => {
   let step = initialStep;
-  const { container } = render(<CarouselScene layout="desktop" getStep={() => step} />);
+  const { container } = render(<TestCarousel getStep={() => step} />);
   return {
     moveTo: (next: number) => {
       step = next;
@@ -20,11 +26,22 @@ const renderAt = (initialStep: number) => {
 
 // 테스트 환경에는 WebGL이 없어 휘지 않는 카드로 대체됨
 describe('WebGL을 쓸 수 없는 기기의 캐러셀', () => {
-  it('첫 화면에서는 사진을 받지 않는다', async () => {
-    renderAt(0);
-    await new Promise((resolve) => setTimeout(resolve, 100));
+  afterEach(() => vi.restoreAllMocks());
 
+  it('첫 화면이 나타나는 동안에는 사진을 받지 않고, 다 나온 뒤에도 머물러 있으면 받는다', async () => {
+    // 실제 시간에 기대지 않도록 ticker에 등록한 함수를 직접 호출
+    const addTick = vi.spyOn(gsap.ticker, 'add').mockImplementation((callback) => callback);
+    renderAt(0);
+    const passTick = (seconds: number) =>
+      act(async () => {
+        addTick.mock.calls.forEach(([tick]) => tick(seconds, 16, 1, 0));
+        await vi.dynamicImportSettled();
+      });
+
+    await passTick(3.5);
     expect(document.querySelector('img')).not.toBeInTheDocument();
+    await passTick(3.6);
+    expect(document.querySelector('img')).toBeInTheDocument();
   });
 
   it('카드가 나올 차례가 되기 전에는 01 위에 보이지 않고, 차례가 되면 나타난다', async () => {

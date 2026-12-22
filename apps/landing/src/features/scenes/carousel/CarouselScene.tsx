@@ -1,18 +1,18 @@
 import type { CSSProperties, ReactNode } from 'react';
 import Image, { type StaticImageData } from 'next/image';
+import type { CardStrip } from './useCardStrip';
 import hand from '../assets/hand.webp';
 import phoneFeed from '../assets/phoneFeed.webp';
 import { stagePx, type StageLayout } from '../lib/stage';
 import { CANVAS_AREA, CAROUSEL_FRAME } from './carouselLayout';
 import { FeedCard } from './FeedCard';
 import { PlainCards } from './PlainCards';
-import { useCardStrip } from './useCardStrip';
 
-type MovingCarouselProps = { layout: StageLayout; getStep: () => number };
+type CarouselSceneProps = { layout: StageLayout; strip: CardStrip };
 
 /** 02 손·캐러셀. 시작 상태는 타임라인이 정함 */
-export function CarouselScene({ layout, getStep }: MovingCarouselProps) {
-  const { canvasRef, plainCardsRef, activeIndex, isNear, isPlain } = useCardStrip(layout, getStep);
+export function CarouselScene({ layout, strip }: CarouselSceneProps) {
+  const { canvasRef, plainCardsRef, activeIndex, isNear, isPlain } = strip;
   const { top, scale } = CAROUSEL_FRAME[layout];
 
   return (

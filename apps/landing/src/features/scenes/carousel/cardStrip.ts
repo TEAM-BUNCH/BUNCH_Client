@@ -1,4 +1,5 @@
 import gsap from 'gsap';
+import { clamp, easeInOut, easeOut, getProgress } from '../lib/progress';
 import { CAROUSEL_PHOTOS } from './carouselPhotos';
 
 export const CARD = { width: 285, height: 346, top: 168, radius: 26 };
@@ -26,13 +27,10 @@ export const STRIP_STEP = {
   unwarp: 5.7,
   snap: 5.95,
   end: 6.25,
+  // 폰 양옆 두 장씩은 03의 팝 카드로 바뀌고, 나머지는 천천히 사라짐
+  swapped: 6.32,
+  left: 6.95,
 } as const;
-
-const easeInOut = gsap.parseEase('power2.inOut');
-const easeOut = gsap.parseEase('power2.out');
-const clamp = gsap.utils.clamp(0, 1);
-const getProgress = (step: number, from: number, until: number) =>
-  clamp((step - from) / (until - from));
 
 /** 폰 가운데에서 잰 거리를 순환 범위(-LOOP/2 ~ LOOP/2)로 옮김 */
 const wrap = gsap.utils.wrap(-LOOP / 2, LOOP / 2);
@@ -79,40 +77,63 @@ export function getStripFrame(step: number, drift: number): StripFrame {
   const stop = Math.round((getFlow(STRIP_STEP.end) + drift) / PITCH) * PITCH;
   const snap = easeInOut(getProgress(step, STRIP_STEP.snap, STRIP_STEP.end));
 
-  return layoutCards(
-    gsap.utils.interpolate(flowed, stop, snap),
-    getProgress(step, STRIP_STEP.appear, STRIP_STEP.appeared),
-    1 - easeInOut(getProgress(step, STRIP_STEP.unwarp, STRIP_STEP.end)),
-  );
+  return layoutCards(gsap.utils.interpolate(flowed, stop, snap), {
+    appear: getProgress(step, STRIP_STEP.appear, STRIP_STEP.appeared),
+    warp: 1 - easeInOut(getProgress(step, STRIP_STEP.unwarp, STRIP_STEP.end)),
+    swapped: getProgress(step, STRIP_STEP.end, STRIP_STEP.swapped),
+    left: easeInOut(getProgress(step, STRIP_STEP.end, STRIP_STEP.left)),
+  });
 }
 
-function layoutCards(offset: number, appear: number, warp: number): StripFrame {
+/** 폰에서 `slot`칸 떨어진 카드의 중심 x좌표. 왼쪽이 음수 */
+export const getSlotX = (slot: number) => SLOT_X + pullNear(slot * PITCH);
+
+const pullNear = (gap: number) => gap - NEAR_PULL * Math.sign(gap) * clamp(Math.abs(gap) / PITCH);
+
+type StripProgress = { appear: number; warp: number; swapped: number; left: number };
+
+function layoutCards(offset: number, progress: StripProgress): StripFrame {
   const gaps = CAROUSEL_PHOTOS.map((_, index) => wrap(index * PITCH - offset));
   // 한 바퀴(2536)보다 넓은 창에서도 끝까지 차도록 반대편에 한 벌 더 배치
   const cards = [...gaps, ...gaps.map((gap) => (gap > 0 ? gap - LOOP : gap + LOOP))].map(
-    (gap, index) => placeCard(gap, index % CAROUSEL_PHOTOS.length, appear, warp),
+    (gap, index) => placeCard(gap, index % CAROUSEL_PHOTOS.length, progress),
   );
   const activeIndex = gaps.findIndex((gap) => gap > -PITCH * 0.65 && gap <= PITCH * 0.35);
 
-  return { cards, activeIndex, warp, key: [offset, appear, warp].join() };
+  const key = [offset, ...Object.values(progress)].join();
+
+  return { cards, activeIndex, warp: progress.warp, key };
 }
 
-function placeCard(gap: number, photoIndex: number, appear: number, warp: number): StripCard {
-  const fromSlot = gap - NEAR_PULL * Math.sign(gap) * Math.min(1, Math.abs(gap) / PITCH);
+function placeCard(
+  gap: number,
+  photoIndex: number,
+  { appear, warp, swapped, left }: StripProgress,
+): StripCard {
+  const fromSlot = pullNear(gap);
   const distance = Math.abs(fromSlot);
   // 폰에 가까운 카드부터 등장
   const shown = clamp(appear * 1.6 - Math.min(distance / 1400, 0.6));
   // 왜곡이 풀리면 폰 뒤 카드의 양옆이 드러나므로, 폰에 가까운 만큼 함께 숨김
   const behindPhone = 1 - easeInOut(getProgress(distance, 150, 290));
+  const gone = distance < PITCH * 2.5 ? swapped : left;
 
   return {
     photoIndex,
     left: SLOT_X + fromSlot - CARD.width / 2,
     top: CARD.top + (1 - easeOut(shown)) * RISE,
-    opacity: shown * (1 - behindPhone * (1 - warp ** 3)),
+    opacity: shown * (1 - behindPhone * (1 - warp ** 3)) * (1 - gone),
     distance,
   };
 }
 
 /** 움직이지 않는 화면(시안의 배치) */
-export const STILL_STRIP = layoutCards(0, 1, 0);
+export const STILL_STRIP = layoutCards(0, { appear: 1, warp: 0, swapped: 0, left: 0 });
+
+/**
+ * three.js와 사진을 준비할 때인지. 스크롤 도중에 준비하면 느린 기기에서 0.5초 넘게 멈추므로,
+ * 첫 화면의 문구와 안내가 다 나온 뒤 아직 읽고 있으면 미리 준비.
+ * 이미 스크롤하고 있으면 화면이 멈춰 있는 구간(1.15~2)까지 미룸. `seconds`는 GSAP이 시작된 뒤 흐른 시간
+ */
+export const shouldPrepare = (step: number, seconds: number) =>
+  step >= 1.2 || (step === 0 && seconds >= 3.6);

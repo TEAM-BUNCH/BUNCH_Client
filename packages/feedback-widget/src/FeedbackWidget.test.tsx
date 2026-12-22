@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearFeedbackSession, WIDGET_SHA256 } from './loader';
+import { clearFeedbackSession, readFeedbackSession, WIDGET_SHA256 } from './loader';
 
 const ENDPOINT = 'https://feedback.test/feedback';
 const SESSION = {
@@ -18,7 +18,7 @@ const WIDGET_SOURCE = `export const mount = (options) => {
   globalThis.feedbackProbe.mounts.push(options);
   const fab = document.createElement('button');
   fab.type = 'button';
-  fab.dataset.impakersFab = '';
+  fab.dataset.bunchFeedbackFab = '';
   fab.textContent = '피드백 메뉴';
   setTimeout(() => document.body.appendChild(fab));
   return () => { fab.remove(); globalThis.feedbackProbe.unmounts += 1; };
@@ -135,6 +135,13 @@ describe('FeedbackWidget', () => {
     expect(localStorage.getItem('bunch-feedback-session')).toBeNull();
   });
 
+  it('유효한 참여는 유지하고 이전 위젯이 남긴 참여 사본만 지운다', () => {
+    localStorage.setItem('bunch-feedback-session', JSON.stringify(SESSION));
+    localStorage.setItem('old-debug-user-data', '{}');
+    expect(readFeedbackSession()).toEqual(SESSION);
+    expect(Object.keys(localStorage)).toEqual(['bunch-feedback-session']);
+  });
+
   it('저장소 접근이 막혀도 참여 지우기는 오류를 내지 않는다(로그아웃 이동 보장)', () => {
     const denied = () => {
       throw new DOMException('denied', 'SecurityError');
@@ -188,11 +195,16 @@ describe('FeedbackWidget', () => {
     await waitFor(() => expect(probe().mounts).toHaveLength(2));
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
-    localStorage.setItem('impakers-debug-user-data', '{}');
+    localStorage.setItem('bunch-feedback-widget-user-data', '{}');
+    localStorage.setItem('old-debug-user-data', '{}');
+    localStorage.setItem('old-debug-token', 'token');
+    localStorage.setItem('old-debug-token-data', '{}');
+    localStorage.setItem('other-debug-settings', 'keep');
     act(() => probe().mounts[1]?.onClose('logout'));
     expect(await screen.findByRole('button', { name: '피드백 참여' })).toBeInTheDocument();
     expect(localStorage.getItem('bunch-feedback-session')).toBeNull();
-    expect(localStorage.getItem('impakers-debug-user-data')).toBeNull();
+    expect(localStorage.getItem('bunch-feedback-widget-user-data')).toBeNull();
+    expect(Object.keys(localStorage)).toEqual(['other-debug-settings']);
   });
 
   it('직접 연 위젯을 불러오지 못하면 알리고 「피드백 열기」로 초점을 되돌린다', async () => {
