@@ -14,8 +14,8 @@ export type LikeResponse = z.infer<typeof likeResponseSchema>;
 
 /**
  * `PUT·DELETE /feed/advertisements/{advertisementId}/like` 응답(BUNCH SPOT 좋아요, 6.1.5 로직 6, IMP-001)
- * 계약 미연결: 서버 API가 아직 없어 번들 좋아요 응답과 같은 모양으로 둔 가짜 서버 기준(docs/workflows/mock-server-backend-gaps.md)
  */
+// 계약 미연결: 서버 API가 아직 없어 번들 좋아요 응답과 같은 모양으로 둔 가짜 서버 기준(docs/workflows/mock-server-backend-gaps.md)
 export const adLikeResponseSchema = z.object({
   advertisementId: z.number().int().positive(),
   currentBunchId: z.number().int().positive().nullish(),
