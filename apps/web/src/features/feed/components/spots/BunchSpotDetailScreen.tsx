@@ -7,7 +7,7 @@ import {
   FillMapPinSmallIcon,
   PlacePickButton,
 } from '@app/design-system';
-import { BundleAuthorInfo, PhotoCarousel } from '@app/design-system/web';
+import { BundleAuthorInfo, LikeButton, PhotoCarousel } from '@app/design-system/web';
 import { useId } from 'react';
 import { HeaderBackButton } from '@/shared/components/layout/HeaderBackButton';
 import { PageShell } from '@/shared/components/layout/PageShell';
@@ -24,13 +24,17 @@ type BunchSpotDetailScreenProps = {
   /** 콕하기 상태와 누름(카드와 같은 로직, useAdPick) */
   picked: boolean;
   onPick: () => void;
+  /** 좋아요 상태와 누름(카드와 같은 로직, useAdLike). 수는 `ad.likeCount` */
+  liked: boolean;
+  onLike: () => void;
   onBack: () => void;
   /** 「길찾기」를 새 탭으로 여는지(브라우저). 앱 쉘은 같은 창 이동을 쉘이 앱 밖으로 엶 */
   directionsNewTab: boolean;
 };
 
 /**
- * BUNCH SPOT 상세(기능명세서 6.1.8, IMP-001·005): 프로필 줄 → 장소명·한 줄 소개·위치·태그 → 사진 → 소개글 카드, 아래 고정 「길찾기」
+ * BUNCH SPOT 상세(기능명세서 6.1.8, IMP-001·005): 프로필 줄 → 장소명·한 줄 소개·위치·태그 → 사진 → 소개글 카드 → 하트 + 좋아요 수, 아래 고정 「길찾기」
+ * 하트는 받은 뒤에 보임(진입 때 받은 최신 좋아요 수, 6.1.8 상세 6)
  * 받는 중과 받은 뒤가 같은 노드를 이어 써, 피드 카드가 첫 사진 자리로 옮겨 오는 hero 도중 사진 칸이 새로 생기지 않음(번들 상세 #732와 같음)
  */
 export function BunchSpotDetailScreen({
@@ -39,6 +43,8 @@ export function BunchSpotDetailScreen({
   loading,
   picked,
   onPick,
+  liked,
+  onLike,
   onBack,
   directionsNewTab,
 }: BunchSpotDetailScreenProps) {
@@ -136,12 +142,24 @@ export function BunchSpotDetailScreen({
         </div>
       </div>
       {!loading && ad.about ? (
-        <section aria-label={text.spotAboutLabel} className="pb-padding-p8 pt-6">
+        // Figma `13128:48818`: 위 24(아래 여백은 하트 줄의 위 24)
+        <section aria-label={text.spotAboutLabel} className="pt-6">
           <p className="bg-surface-secondary rounded-r5 mx-padding-p8 p-padding-p8 typography-body-3-regular text-text-tertiary wrap-break-word whitespace-pre-line">
             {ad.about}
           </p>
         </section>
       ) : null}
+      {loading ? null : (
+        // Figma `13127:50439`: 위 24·아래 16·좌우 16
+        <div className="pt-s12 pb-padding-p8 px-padding-p8 flex">
+          <LikeButton
+            liked={liked}
+            count={ad.likeCount}
+            aria-describedby={titleId}
+            onClick={onLike}
+          />
+        </div>
+      )}
     </PageShell>
   );
 }

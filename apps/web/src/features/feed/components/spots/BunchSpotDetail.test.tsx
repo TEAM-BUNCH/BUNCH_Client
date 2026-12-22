@@ -42,6 +42,8 @@ const response = (extra: Record<string, unknown> = {}) => ({
   pinned: false,
   pinId: null,
   canPin: true,
+  likeCount: 3,
+  likedByCurrentBunch: false,
   ...extra,
 });
 
@@ -54,6 +56,8 @@ const card: FeedAd = {
   location: '서울숲역',
   tags: ['최대 4인'],
   picked: false,
+  liked: false,
+  likeCount: 3,
 };
 
 const serve = (handler: Parameters<typeof http.get>[1]) =>
@@ -87,10 +91,13 @@ describe('BunchSpotDetail', () => {
     expect(document.querySelector('[data-hero-exit-key="spot-photo-slot-1"] img')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('장소 정보를 불러오는 중이에요');
     expect(screen.queryByRole('link', { name: /길찾기/ })).toBeNull();
+    // 하트는 진입 때 받은 최신 수로(받은 뒤에)
+    expect(screen.queryByRole('button', { name: /좋아요/, hidden: true })).toBeNull();
 
     await waitFor(() => expect(resolve).toBeDefined());
     resolve?.();
     expect(await screen.findByRole('link', { name: /길찾기/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /좋아요/ }).textContent).toContain('3');
     expect(screen.getByRole('status').textContent).toBe('');
   });
 
@@ -169,14 +176,55 @@ describe('BunchSpotDetail', () => {
     );
   });
 
-  it('소속 번치가 없어도 보고, 콕하기는 보내지 않고 안내하며 「길찾기」는 된다', async () => {
+  it('하트를 누르면 보내고 상세와 피드 캐시를 함께 좋아요 +1로 바꾼다', async () => {
+    const requests: string[] = [];
+    serve(() => ok(response()));
+    server.use(
+      http.put('/api/feed/advertisements/:id/like', () => {
+        requests.push('like');
+        return ok({
+          advertisementId: 71,
+          currentBunchId: 98,
+          likedByCurrentBunch: true,
+          likeCount: 4,
+        });
+      }),
+    );
+    const client = renderDetail({ id: '98', name: '여행가조' });
+    client.setQueryData(feedKeys.list('98'), {
+      pages: [{ items: [{ type: 'ADVERTISEMENT', advertisement: response() }] }],
+      pageParams: [null],
+    });
+    const user = userEvent.setup();
+    const heart = await screen.findByRole('button', { name: /좋아요/ });
+    expect(heart).toHaveAccessibleDescription('플로디스튜디오');
+
+    await user.click(heart);
+
+    expect(heart).toHaveAttribute('aria-pressed', 'true');
+    expect(heart.textContent).toContain('4');
+    await waitFor(() => expect(requests).toEqual(['like']));
+    expect(client.getQueryData(feedKeys.spot('71', '98'))).toMatchObject({
+      likedByCurrentBunch: true,
+      likeCount: 4,
+    });
+    expect(
+      client.getQueryData<{ pages: { items: { advertisement: object }[] }[] }>(feedKeys.list('98'))
+        ?.pages[0]?.items[0]?.advertisement,
+    ).toMatchObject({ likedByCurrentBunch: true, likeCount: 4 });
+  });
+
+  it('소속 번치가 없어도 보고, 콕하기·하트는 보내지 않고 안내하며 「길찾기」는 된다', async () => {
     serve(() => ok(response({ canPin: false })));
     renderDetail(null);
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('button', { name: '콕하기' }));
-
     expect(toast).toHaveBeenCalledWith('번치에 참여하면 할 수 있어요.');
+    toast.mockClear();
+    await user.click(screen.getByRole('button', { name: /좋아요/ }));
+    expect(toast).toHaveBeenCalledWith('번치에 참여하면 할 수 있어요.');
+
     expect(screen.getByRole('link', { name: /길찾기/ })).toBeTruthy();
   });
 

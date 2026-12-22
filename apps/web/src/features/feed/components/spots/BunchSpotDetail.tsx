@@ -8,6 +8,7 @@ import { useBackOr } from '@/shared/hooks/useBackOr';
 import { toastAfterNavigation } from '@/shared/lib/navigation/toastAfterNavigation';
 import { FEED_MESSAGES as text } from '../../constants/messages';
 import { FEED_PATHS } from '../../constants/paths';
+import { useAdLike } from '../../hooks/useAdLike';
 import { useAdPick } from '../../hooks/useAdPick';
 import { useFeedViewer } from '../../hooks/useFeedViewer';
 import { getSpotPreview, spotHeroKey } from '../../lib/spotPreview';
@@ -34,6 +35,7 @@ export function BunchSpotDetail({ adId }: { adId: string }) {
   const { picked, pick } = useAdPick(
     ad ?? { id: adId, title: '', picked: false, pinId: undefined },
   );
+  const like = useAdLike(ad ?? { id: adId, liked: false });
 
   // 볼 수 없게 됐으면(404·403·400) 전에 받은 상세가 남아 있어도 떠남: 노출이 끝난 스팟에 콕하기·길찾기가 눌리지 않게(6.1.8 예외, PR #887 리뷰)
   // 그 밖의 실패는 받은 내용이 없을 때만 떠남(이미 받은 상세는 일시적인 다시 받기 실패에도 그대로 둠)
@@ -61,6 +63,8 @@ export function BunchSpotDetail({ adId }: { adId: string }) {
       loading={!detail.data}
       picked={picked}
       onPick={pick}
+      liked={like.liked}
+      onLike={like.toggle}
       onBack={back}
       directionsNewTab={!isNativeShell()}
     />
