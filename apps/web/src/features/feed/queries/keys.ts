@@ -23,6 +23,9 @@ export const feedKeys = {
   memberAll: (memberId: string) => [...feedKeys.all, 'member', memberId] as const,
   member: (memberId: string, viewerId: string | null) =>
     [...feedKeys.memberAll(memberId), viewerId] as const,
+  // BUNCH SPOT 상세(콕 여부가 명의에 따라 달라 명의를 둠)
+  spotAll: (adId: string) => [...feedKeys.all, 'spot', adId] as const,
+  spot: (adId: string, viewerId: string | null) => [...feedKeys.spotAll(adId), viewerId] as const,
   // 원댓글(쪽 단위)과 그 아래 답글. 쪽 데이터와 답글 배열이 같은 앞부분에 섞이므로 캐시를 고칠 때는 exact
   comments: (bundleId: string, viewerId: string | null) =>
     [...feedKeys.bundle(bundleId), 'comments', viewerId] as const,

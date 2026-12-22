@@ -52,10 +52,10 @@ export const BundleAuthorInfo = (props: BundleAuthorInfoProps) => {
             className="outline-border-tertiary outline -outline-offset-1"
           />
           <div className="gap-s2 flex min-w-0 flex-1 flex-col items-start">
-            <GroupBadge size="sm" color="gray">
+            <GroupBadge size="sm" color="gray" className="bg-primitive-black-alpha-10">
               {badge}
             </GroupBadge>
-            <p className="px-padding-p2 typography-caption-1-medium text-text-tertiary w-full truncate">
+            <p className="px-padding-p2 typography-caption-1-medium text-text-secondary w-full truncate">
               {tagline}
             </p>
           </div>

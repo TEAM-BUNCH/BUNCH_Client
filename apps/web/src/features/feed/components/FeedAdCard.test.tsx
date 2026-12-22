@@ -15,7 +15,14 @@ import { FeedAdCard } from './FeedAdCard';
 
 const toast = vi.fn();
 const onGone = vi.fn();
+const onOpen = vi.fn();
+const onPrefetch = vi.fn();
 const onLinkOpen = vi.fn();
+const shell = { inShell: false };
+vi.mock('@/shared/bridge/client', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isNativeShell: () => shell.inShell,
+}));
 vi.mock('@app/design-system', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   toast: (...args: unknown[]) => {
@@ -25,7 +32,7 @@ vi.mock('@app/design-system', async (importOriginal) => ({
 
 // 서버의 광고 콕 상태와 받은 요청
 let kok: { pinned: boolean; pinId: number | null };
-let externalLink: string | null;
+let link: string | null;
 let requests: string[];
 const serveAd = () =>
   server.use(
@@ -41,10 +48,10 @@ const serveAd = () =>
             advertisement: {
               id: 71,
               name: '플로디스튜디오',
-              introduction: '여기서 뭉쳐봐요!',
+              introduction: '도자기 원데이 클래스',
               photoUrl: '/ad.jpg',
               tags: [],
-              externalLink,
+              externalLink: link,
               place: { provider: 'kakao', externalId: 'ad-71', name: '플로디스튜디오' },
               ...kok,
               canPin: true,
@@ -73,22 +80,38 @@ const serveAd = () =>
   );
 
 // 피드 화면처럼 피드 캐시의 광고를 카드에 넘김
-function Harness({ viewerId }: { viewerId: string | null }) {
+function Harness({
+  viewerId,
+  detailEnabled,
+}: {
+  viewerId: string | null;
+  detailEnabled?: boolean | undefined;
+}) {
   const { data } = useInfiniteQuery(feedQueryOptions(viewerId));
   const entry = data && toFeedEntries(data.pages)[0];
   return (
     <ul>
       {entry?.kind === 'ad' ? (
-        <FeedAdCard ad={entry.ad} onGone={onGone} onLinkOpen={onLinkOpen} />
+        <FeedAdCard
+          ad={entry.ad}
+          heroKey="spot-photo-slot-1"
+          onGone={onGone}
+          onOpen={onOpen}
+          onPrefetch={onPrefetch}
+          detailEnabled={detailEnabled}
+          onLinkOpen={onLinkOpen}
+        />
       ) : null}
     </ul>
   );
 }
 
-const render$ = (bunch: { id: string; name: string } | null) => {
+const render$ = (bunch: { id: string; name: string } | null, detailEnabled?: boolean) => {
   const client = createTestQueryClient();
   client.setQueryData(sharedKeys.me(), { memberId: 'me', bunch });
-  render(<Harness viewerId={bunch?.id ?? null} />, { wrapper: createQueryWrapper(client) });
+  render(<Harness viewerId={bunch?.id ?? null} detailEnabled={detailEnabled} />, {
+    wrapper: createQueryWrapper(client),
+  });
   return client;
 };
 
@@ -100,7 +123,7 @@ const setup = async (
   return userEvent.setup();
 };
 
-// 4초·400ms 타이머를 직접 넘기는 테스트용
+// 3초·400ms 타이머를 직접 넘기는 테스트용
 const setupWithTimers = async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
@@ -117,9 +140,12 @@ const openConfirm = async (user: ReturnType<typeof userEvent.setup>) => {
 beforeEach(() => {
   toast.mockClear();
   onGone.mockClear();
+  onOpen.mockClear();
+  onPrefetch.mockClear();
   onLinkOpen.mockClear();
-  externalLink = null;
+  shell.inShell = false;
   kok = { pinned: false, pinId: null };
+  link = 'https://example.com/ad-71';
   requests = [];
   serveAd();
   clearHiddenAds();
@@ -212,7 +238,7 @@ describe('FeedAdCard', () => {
     expect(readHiddenAds().has('71')).toBe(false);
   });
 
-  it('숨김 안내를 4초 보여 준 뒤 접히기 시작하고, 끝나면 사라졌다고 알린다', async () => {
+  it('숨김 안내를 3초 보여 준 뒤 접히기 시작하고, 끝나면 사라졌다고 알린다', async () => {
     const user = await setupWithTimers();
 
     const sheet = await openConfirm(user);
@@ -222,7 +248,11 @@ describe('FeedAdCard', () => {
     expect(wrapper.classList.contains('opacity-0')).toBe(false);
 
     act(() => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(2500);
+    });
+    expect(wrapper.classList.contains('opacity-0')).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(500);
     });
     expect(wrapper.classList.contains('opacity-0')).toBe(true);
     expect(onGone).not.toHaveBeenCalled();
@@ -359,37 +389,76 @@ describe('FeedAdCard', () => {
     expect(requests).toEqual([]);
   });
 
-  it('외부 링크가 있으면 사진 영역이 그 링크(브라우저는 새 탭)이고, 누르면 클릭을 알리며 빠른 둘째 탭은 열지도 세지도 않는다', async () => {
-    externalLink = 'https://flody.studio/oneday';
+  it('위쪽은 고정 문구, 한 줄 소개는 장소 이름 아래이고, 카드를 누르면 상세로 가며(닿을 때 미리 받기) 외부 링크는 없다', async () => {
     const user = await setup();
-    const link = screen.getByRole('link', { name: '플로디스튜디오 링크 열기, 새 탭에서 열림' });
-    expect(link.getAttribute('href')).toBe('https://flody.studio/oneday');
-    expect(link.getAttribute('target')).toBe('_blank');
-    // 테스트 환경에서 실제로 이동하지 않게 막되, 카드가 막았는지(둘째 탭)는 따로 기록
-    // React는 root에서 받아서, 그 뒤에 도는 document 단계에서 확인
-    const blocked: boolean[] = [];
-    const record = (event: MouseEvent) => {
-      if (event.target !== link) return;
-      blocked.push(event.defaultPrevented);
-      event.preventDefault();
-    };
-    document.addEventListener('click', record);
+    const card = screen.getByRole('article', { name: '광고 플로디스튜디오' });
+    expect(within(card).getByText('여기서 뭉쳐봐요!')).toBeTruthy();
+    expect(within(card).getByText('도자기 원데이 클래스')).toBeTruthy();
+    expect(card.getAttribute('data-hero-enter-key')).toBe('spot-photo-slot-1');
+    expect(screen.queryByRole('link')).toBeNull();
 
-    await user.click(link);
-    await user.click(link);
-    document.removeEventListener('click', record);
+    await user.click(screen.getByRole('button', { name: '플로디스튜디오 자세히 보기' }));
 
-    expect(blocked).toEqual([false, true]);
+    expect(onPrefetch).toHaveBeenCalledWith(expect.objectContaining({ id: '71' }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: '71' }));
+  });
+
+  it('콕하기·더보기를 눌러도 상세로 가지 않는다', async () => {
+    const user = await setup();
+    await user.click(screen.getByRole('button', { name: '콕하기' }));
+    await openConfirm(user);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
+  it('상세가 꺼져 있으면 카드를 눌러 외부 링크를 새 탭으로 열고 한 번만 세며, 콕하기는 그대로다', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    render$({ id: 'b', name: '여행가조' }, false);
+    const user = userEvent.setup();
+    const link = await screen.findByRole('button', {
+      name: '플로디스튜디오 링크 열기, 새 탭에서 열림',
+    });
+    expect(screen.getByRole('button', { name: '콕하기' })).toBeTruthy();
+
+    await user.dblClick(link);
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledWith('https://example.com/ad-71', '_blank', 'noopener,noreferrer');
     expect(onLinkOpen).toHaveBeenCalledTimes(1);
+    expect(onLinkOpen).toHaveBeenCalledWith('71');
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(onPrefetch).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+
+  it('상세가 꺼져 있고 쉘이면 같은 창 이동으로 외부 링크를 연다(쉘이 앱 밖으로 넘김)', async () => {
+    shell.inShell = true;
+    render$({ id: 'b', name: '여행가조' }, false);
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', { name: '플로디스튜디오 링크 열기' });
+    // 피드를 받은 뒤에만 바꿈(요청 주소가 location을 씀)
+    const assign = vi.fn();
+    const location = vi
+      .spyOn(window, 'location', 'get')
+      .mockReturnValue({ ...window.location, assign });
+    try {
+      await user.click(button);
+    } finally {
+      location.mockRestore();
+    }
+
+    expect(assign).toHaveBeenCalledWith('https://example.com/ad-71');
     expect(onLinkOpen).toHaveBeenCalledWith('71');
   });
 
-  it.each(['javascript:alert(1)', 'http://flody.studio', 'not a url'])(
-    '외부 링크가 https가 아니면(%s) 사진은 링크가 아니다',
-    async (value) => {
-      externalLink = value;
-      await setup();
-      expect(screen.queryByRole('link')).toBeNull();
-    },
-  );
+  it('상세가 꺼져 있고 링크가 없으면 카드를 누를 수 없고 세지 않는다', async () => {
+    link = null;
+    serveAd();
+    render$({ id: 'b', name: '여행가조' }, false);
+    await screen.findByRole('button', { name: /더보기/ });
+
+    expect(screen.queryByRole('button', { name: /링크 열기|자세히 보기/ })).toBeNull();
+    expect(onLinkOpen).not.toHaveBeenCalled();
+  });
 });

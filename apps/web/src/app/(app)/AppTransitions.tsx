@@ -271,6 +271,13 @@ const rules: SsgoiTransitionRule[] = [
     bidirectional: true,
     transition: feedBundleHero,
   },
+  // 피드 BUNCH SPOT 카드 → 상세도 번들 카드와 같은 hero(카드가 상세 첫 사진 자리로, 사용자 요청 #870)
+  {
+    from: MAIN_TAB_PATHS.feed,
+    to: FEED_PATHS.transitionIds.spot,
+    bidirectional: true,
+    transition: feedBundleHero,
+  },
   // 사진함 썸네일 → 사진 상세도 같은 사진을 잇는 hero
   {
     from: MAIN_TAB_PATHS.photos,

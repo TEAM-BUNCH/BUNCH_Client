@@ -292,14 +292,17 @@ pnpm dev
   <tr>
     <th align="center">Frontend Lead</th>
     <th align="center">Frontend Developer</th>
+    <th align="center">Frontend Developer</th>
   </tr>
   <tr>
     <td align="center"><img src="https://github.com/KyeongJooni.png" width="160" alt="이경준 프로필" /></td>
     <td align="center"><img src="https://github.com/Hyochan02.png" width="160" alt="진효찬 프로필" /></td>
+    <td align="center"><img src="https://github.com/yewon20804.png" width="160" alt="김예원 프로필" /></td>
   </tr>
   <tr>
     <td align="center"><a href="https://github.com/KyeongJooni">이경준</a></td>
     <td align="center"><a href="https://github.com/Hyochan02">진효찬</a></td>
+    <td align="center"><a href="https://github.com/yewon20804">김예원</a></td>
   </tr>
 </table>
 

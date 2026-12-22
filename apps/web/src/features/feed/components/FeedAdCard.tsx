@@ -1,37 +1,40 @@
 'use client';
 
-import { cn, ConfirmDialog, AdPhotoCard } from '@app/design-system';
+import { cn, AdPhotoCard } from '@app/design-system';
 import { ConfirmSheet } from '@app/design-system/web';
 import Image, { type StaticImageData } from 'next/image';
 import { useEffect, useRef, useState } from 'react';
-import { usePreservedCallback } from 'react-simplikit';
 import placeHidden from '@/shared/assets/images/empty/place-hidden.svg';
 import { isNativeShell } from '@/shared/bridge/client';
 import { useScreenOverlay } from '@/shared/hooks/overlay/useScreenOverlay';
 import { useReducedMotion } from '@/shared/hooks/useReducedMotion';
-import { playHaptic } from '@/shared/lib/native/haptic';
 import type { FeedAd } from '../lib/types';
 import { FEED_MESSAGES as text } from '../constants/messages';
-import { useFeedViewer } from '../hooks/useFeedViewer';
+import { useAdPick } from '../hooks/useAdPick';
 import { useSeenFor } from '../hooks/useSeenFor';
-import { subjectParticle } from '../lib/josa';
-import { useAdKokMutation, useHideAdMutation } from '../queries/advertisement';
+import { useHideAdMutation } from '../queries/advertisement';
 
-// 연타로 둘째 탭이 콕 취소로 넘어가지 않게 첫 탭만 받는 간격(기능명세서 6.1.5)
-const PICK_TAP_GUARD_MS = 400;
-// 숨김 안내를 보여 주는 시간과, 그 뒤 카드가 접히며 사라지는 시간(요청 값, Figma에 없음)
-const HIDDEN_NOTICE_MS = 4000;
+// 숨김 안내를 보여 주는 시간(기능명세서 6.1.6 상세 4 「3초 뒤 자동으로 사라짐」)과, 그 뒤 카드가 접히며 사라지는 시간(요청 값, Figma에 없음)
+const HIDDEN_NOTICE_MS = 3000;
 const COLLAPSE_MS = 400;
+// 외부 링크 연타는 첫 탭만(기능명세 6.1.5 예외)
+const LINK_TAP_GUARD_MS = 400;
 
 /**
  * 피드 광고 카드(기능명세서 6.1.5~6.1.6, Figma `5081:51444`·`5367:102664`): 콕하기와 더보기 → 확인 시트 → 숨김 안내 → 접히며 사라짐
  * 콕은 명세 022·009, 숨김은 명세 023(숨긴 광고는 서버가 피드에서 뺌)
- * 절반 이상이 0.5초 넘게 보이면 노출(`onSeen`), 사진을 누르면 외부 링크를 열며 클릭(`onLinkOpen`, 기능명세 6.1.5 상세 동작 5, #730)
+ * 절반 이상이 0.5초 넘게 보이면 노출(`onSeen`). 콕하기·더보기 밖을 누르면 BUNCH SPOT 상세로(`onOpen`, 6.1.5 상세 동작 5, IMP-005)
+ * 상세를 꺼 둔 동안(`detailEnabled` false, #896)은 외부 링크를 열고 클릭을 셈(`onLinkOpen`)
+ * 카드 전체가 상세 첫 사진 자리로 옮겨 가는 hero는 번들 카드와 같음(AppTransitions)
  */
 export function FeedAdCard({
   ad,
   onGone,
   onSeen,
+  heroKey,
+  onOpen,
+  onPrefetch,
+  detailEnabled = true,
   onLinkOpen,
 }: {
   ad: FeedAd;
@@ -39,25 +42,27 @@ export function FeedAdCard({
   onGone: (_adId: string, _hadFocus: boolean) => void;
   /** 노출로 볼 만큼 보였을 때(카드마다 한 번, 같은 광고 거르기는 호출자) */
   onSeen?: ((_adId: string) => void) | undefined;
-  /** 사진을 눌러 외부 링크를 열 때 */
+  /** 상세 첫 사진과 잇는 hero 키(피드 자리마다 다름, spotHeroKey) */
+  heroKey: string;
+  /** 카드를 눌러 상세로 갈 때 */
+  onOpen: (_ad: FeedAd) => void;
+  /** 카드에 손가락이 닿을 때(상세 미리 받기) */
+  onPrefetch?: ((_ad: FeedAd) => void) | undefined;
+  /** false면 상세 대신 카드를 눌러 외부 링크를 엶(BUNCH_SPOT_DETAIL_ENABLED, #896) */
+  detailEnabled?: boolean | undefined;
+  /** 외부 링크를 열 때(클릭 기록) */
   onLinkOpen?: ((_adId: string) => void) | undefined;
 }) {
-  const { viewer, asBunch } = useFeedViewer();
-  const kok = useAdKokMutation();
+  const { picked: isPicked, pick } = useAdPick(ad);
   const hide = useHideAdMutation();
-  // 확인 창이 열린 사이 명의가 바뀌었는지 볼 때 그 시점의 명의
-  const viewerId = usePreservedCallback(() =>
-    viewer === undefined ? undefined : (viewer?.bunchId ?? null),
-  );
   const reducedMotion = useReducedMotion();
   const [hidden, setHidden] = useState(false);
   const [collapsing, setCollapsing] = useState(false);
   // 시트가 다 닫힌 뒤에 받는 중 문구를 채움(닫히는 동안 배경의 알림은 읽히지 않음)
   const [sheetClosed, setSheetClosed] = useState(true);
   const openOverlay = useScreenOverlay();
-  const lastPickTap = useRef(0);
-  const lastLinkTap = useRef(0);
   const cardRef = useRef<HTMLElement>(null);
+  const lastLinkTap = useRef(0);
 
   // 더보기 버튼이 사라지므로 초점을 숨김 카드로 옮김(응답을 기다리는 사이 다른 곳으로 옮겼으면 그대로)
   useEffect(() => {
@@ -81,7 +86,6 @@ export function FeedAdCard({
     return () => clearTimeout(timer);
   }, [ad.id, collapsing, onGone, reducedMotion]);
 
-  const isPicked = viewer === null ? false : ad.picked;
   // 숨긴 카드는 세지 않음
   const seenRef = useSeenFor<HTMLElement>(() => onSeen?.(ad.id), !hidden && onSeen !== undefined);
 
@@ -133,28 +137,33 @@ export function FeedAdCard({
     );
   };
 
-  // 시트를 연 명의로만 보냄(그사이 명의가 바뀌었으면 보내지 않음)
-  const openPickCancel = (pinId: number, openedAs: string) =>
-    openOverlay((rootProps, close) => (
-      <ConfirmDialog
-        {...rootProps}
-        title={text.pickCancelTitle}
-        description={text.pickCancelDescription(ad.title, subjectParticle(ad.title))}
-        cancelLabel={text.pickCancelNo}
-        confirmLabel={text.pickCancelConfirm}
-        onConfirm={() => {
-          if (viewerId() === openedAs) {
-            kok.mutate({ adId: ad.id, viewerId: openedAs, pin: false, pinId });
-          }
-          close();
-        }}
-      />
-    ));
+  // 상세가 꺼져 있으면 이전처럼 외부 링크를 엶(쉘은 앱 밖 이동을 가로채 앱 밖 브라우저로, 브라우저는 새 탭)
+  const linkUrl = ad.linkUrl;
+  const linkOpen = linkUrl
+    ? {
+        label: text.adLinkLabel(ad.title, !isNativeShell()),
+        onClick: () => {
+          const now = Date.now();
+          if (now - lastLinkTap.current < LINK_TAP_GUARD_MS) return;
+          lastLinkTap.current = now;
+          onLinkOpen?.(ad.id);
+          if (isNativeShell()) window.location.assign(linkUrl);
+          else window.open(linkUrl, '_blank', 'noopener,noreferrer');
+        },
+      }
+    : undefined;
+  const detailOpen = {
+    label: text.spotOpenLabel(ad.title),
+    onClick: () => onOpen(ad),
+    onPointerDown: () => onPrefetch?.(ad),
+  };
 
   return (
     // 높이를 0으로 접고 목록 간격(32)만큼 위로 당겨, 항목이 빠질 때 아래 내용이 튀지 않게 함
     <li
       className={cn(
+        // 상세에서 돌아오는 hero 사진(SSGOI 복사본)이 아래 카드에 가리지 않게 그동안만 위로 올림(번들 카드와 같음)
+        'has-data-ssgoi-crossfade:relative has-data-ssgoi-crossfade:z-1',
         'grid grid-rows-[1fr] transition-[grid-template-rows,opacity,margin-top] duration-400 ease-out motion-reduce:transition-none',
         collapsing && '-mt-s14 grid-rows-[0fr] opacity-0',
       )}
@@ -178,48 +187,18 @@ export function FeedAdCard({
             titleAs="h2"
             imageSrc={ad.imageSrc}
             logoSrc={ad.logoSrc}
-            tagline={ad.tagline}
-            description={ad.description}
+            // 위쪽 문구는 고정, 한 줄 소개는 장소 이름 아래(6.1.5 상세 2·3, IMP-005)
+            tagline={text.spotTagline}
+            description={ad.introduction}
             location={ad.location}
             tags={ad.tags}
             picked={isPicked}
-            onPick={() => {
-              const now = Date.now();
-              if (now - lastPickTap.current < PICK_TAP_GUARD_MS) return;
-              lastPickTap.current = now;
-              asBunch(() => {
-                if (!viewer) return;
-                const bunchId = viewer.bunchId;
-                // 콕 응답 전(콕 ID 없음)에는 취소를 받지 않음. 콕하기를 누를 때만 햅틱(Figma 햅틱 모음)
-                if (!isPicked) {
-                  playHaptic('tap');
-                  kok.mutate({ adId: ad.id, viewerId: bunchId, pin: true });
-                } else if (ad.pinId !== undefined) openPickCancel(ad.pinId, bunchId);
-              });
-            }}
+            onPick={pick}
             onMore={openHideConfirm}
             ref={seenRef}
-            link={
-              // 숨기는 중에는 열지 않음
-              ad.linkUrl && !hide.isPending
-                ? {
-                    href: ad.linkUrl,
-                    // 쉘은 앱 출처 밖 이동을 가로채 앱 밖 브라우저로 엶(새 창 처리가 없어 같은 창 이동), 브라우저는 새 탭
-                    target: isNativeShell() ? undefined : '_blank',
-                    label: text.adLinkLabel(ad.title, !isNativeShell()),
-                    onClick: (event) => {
-                      // 연타는 첫 탭만 처리(기능명세 6.1.5 예외): 둘째 탭은 열지도 세지도 않음
-                      const now = Date.now();
-                      if (now - lastLinkTap.current < PICK_TAP_GUARD_MS) {
-                        event.preventDefault();
-                        return;
-                      }
-                      lastLinkTap.current = now;
-                      onLinkOpen?.(ad.id);
-                    },
-                  }
-                : undefined
-            }
+            // 숨기는 중에는 열지 않음. 카드에 손가락이 닿을 때 상세를 미리 받기 시작
+            open={hide.isPending ? undefined : detailEnabled ? detailOpen : linkOpen}
+            heroKey={heroKey}
             aria-busy={hide.isPending || undefined}
           />
         )}

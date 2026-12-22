@@ -15,6 +15,8 @@ export const FEED_PATHS = {
   bundleEdit: (bunchId: string, bundleId: string) => `/bunches/${bunchId}/bundles/${bundleId}/edit`,
   /** 멤버 프로필(기능명세서 6.3.3) */
   member: (memberId: string) => `/members/${memberId}`,
+  /** BUNCH SPOT 상세(기능명세서 6.1.8). 광고 ID로 엶 */
+  spot: (adId: string) => `/bunch-spots/${adId}`,
   /** 동적 route의 전환 경계 id(규칙과 화면 DOM의 data-ssgoi-transition에 함께 사용). 실제 URL이 아님 */
   transitionIds: {
     bundle: '/bundles/detail',
@@ -27,5 +29,6 @@ export const FEED_PATHS = {
     bundleEditPhotoAdd: '/bundles/edit/photo-add',
     bundleEditPhotoViewer: '/bundles/edit/photo-viewer',
     member: '/members/profile',
+    spot: '/bunch-spots/detail',
   },
 } as const;
