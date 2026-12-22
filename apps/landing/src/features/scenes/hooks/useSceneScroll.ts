@@ -10,6 +10,7 @@ import { createFeatureTimeline } from '../featureCards/featureTimeline';
 import { createIntroTimeline } from '../intro/introTimeline';
 import { getScrollSegments } from '../lib/scrollPace';
 import { STAGE_QUERY, type StageLayout } from '../lib/stage';
+import { createPeopleTimeline } from '../people/peopleTimeline';
 import { createPopTimeline } from '../popCards/popTimeline';
 import { createRingTimeline } from '../ring/ringTimeline';
 import { createVideoTimeline } from '../video/videoTimeline';
@@ -55,7 +56,8 @@ export function useSceneScroll(rootRef: RefObject<HTMLElement | null>, layout: S
         .add(createVideoTimeline(root, layout), 0)
         .add(createFeatureTimeline(root, layout), 0)
         .add(createBundleTimeline(root, layout), 0)
-        .add(createDailyTimeline(root, layout), 0);
+        .add(createDailyTimeline(root, layout), 0)
+        .add(createPeopleTimeline(root, layout), 0);
       sceneRef.current = scene;
       const scroll = gsap.timeline({
         defaults: { ease: 'none', immediateRender: false },

@@ -4,6 +4,7 @@ import { useRef, type CSSProperties, type ReactNode } from 'react';
 import type { StageLayout } from './lib/stage';
 import { StillBundleScene } from './bundleSteps/BundleScene';
 import { StillCarousel } from './carousel/CarouselScene';
+import { StillCtaScene } from './cta/CtaScene';
 import { StillDailyScene } from './daily/DailyScene';
 import { FEATURE_STILL_HEIGHT } from './featureCards/featureLayout';
 import { StillFeatureScene } from './featureCards/FeatureScene';
@@ -13,6 +14,7 @@ import { IntroGrid } from './intro/IntroGrid';
 import { IntroLogo } from './intro/IntroLogo';
 import { ScrollHint } from './intro/ScrollHint';
 import { getScrollScreens } from './lib/scrollPace';
+import { StillPeopleScene } from './people/PeopleScene';
 import { PhotoScenes } from './PhotoScenes';
 import { StillPopScene } from './popCards/PopScene';
 import { StillRingScene } from './ring/RingScene';
@@ -35,6 +37,8 @@ const STILL_SCENES = [
   { StillScene: StillFeatureScene, height: FEATURE_STILL_HEIGHT },
   { StillScene: StillBundleScene, height: STEPS_HEIGHT },
   { StillScene: StillDailyScene, height: DAILY_HEIGHT },
+  { StillScene: StillPeopleScene, height: SCREEN_HEIGHT },
+  { StillScene: StillCtaScene, height: SCREEN_HEIGHT },
 ];
 
 /** 시안 화면을 가운데에 두는 기준 틀. 창이 더 넓으면 넘치는 부분까지 표시 */
