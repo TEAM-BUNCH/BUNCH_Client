@@ -79,11 +79,11 @@ function Photo({ isMoving = false }: { isMoving?: boolean }) {
         fetchPriority="low"
         className={`${PHOTO_FIT} object-cover ${isMoving ? 'will-change-transform' : ''}`}
       />
-      {/* 사진 위 검은 막. 시안 09-1은 10%, 타일이 차는 09-2는 20%(투명도 0.5→1) */}
+      {/* 시안 09-1의 검은 막 10%는 사진 파일에 구워 둠(덮는 층을 처음 그릴 때 멈춤). 타일이 차는 09-2는 10%를 더해 약 20% */}
       <span
         aria-hidden="true"
         data-people="dim"
-        className="bg-primitive-black-alpha-20 absolute inset-0 opacity-50"
+        className="bg-primitive-black-alpha-10 absolute inset-0 opacity-0"
       />
     </div>
   );

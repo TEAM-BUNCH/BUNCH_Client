@@ -52,7 +52,7 @@ export function createPeopleTimeline(root: HTMLElement, layout: StageLayout) {
     .set(find('mark'), { opacity: 0, scale: 0.4 }, PREPAINT.until)
     .set(find('tile'), { opacity: 0, scale: 1 }, PREPAINT.until)
     .set(find('photo-image'), { scale: 1.15 }, 0)
-    .set(find('dim'), { opacity: 0.5 }, 0)
+    .set(find('dim'), { opacity: 0 }, 0)
     .set(find('tile'), { opacity: 0 }, 0)
     .set(find('scene'), { opacity: 1 }, span(photoShow).at)
     .fromTo(
@@ -142,7 +142,7 @@ export function createPeopleTimeline(root: HTMLElement, layout: StageLayout) {
     )
     .fromTo(
       find('dim'),
-      { opacity: 0.5 },
+      { opacity: 0 },
       { opacity: 1, duration: tileSpan.duration, ease: easeInOut, immediateRender: false },
       tileSpan.at,
     )
