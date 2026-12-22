@@ -11,13 +11,14 @@ import { getScrollScreens } from './lib/scrollPace';
 import { PhotoScenes } from './PhotoScenes';
 import { StillPopScene } from './popCards/PopScene';
 import { StillRingScene } from './ring/RingScene';
+import { StillVideoScene } from './video/VideoScene';
 
 const SCROLL_LENGTH = {
   '--mobile-screens': getScrollScreens('mobile'),
   '--desktop-screens': getScrollScreens('desktop'),
 } as CSSProperties;
 
-const STILL_SCENES = [StillCarousel, StillPopScene, StillRingScene];
+const STILL_SCENES = [StillCarousel, StillPopScene, StillRingScene, StillVideoScene];
 
 /** 시안 화면을 가운데에 두는 기준 틀. 창이 더 넓으면 넘치는 부분까지 표시 */
 function StageFrame({ children }: { children: ReactNode }) {
