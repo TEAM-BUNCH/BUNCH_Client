@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, type CSSProperties, type ReactNode } from 'react';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { useStageLayout } from '@/hooks/useStageLayout';
 import { getScrollScreens } from '@/lib/scrollPace';
 import { IntroGrid } from '../01-intro/IntroGrid';

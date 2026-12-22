@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { getProgress } from '@/lib/progress';
-import { stagePx, type StageLayout } from '@/lib/stage';
+import { stagePx, type StageLayout } from '@/lib/stageLayout';
 import { VIDEO_SOURCE, type VideoCard } from './videoSource';
 
 /** 05 영상의 장면 시각(프로토타입 값) */

@@ -1,4 +1,4 @@
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { IntroPhoto } from '../01-intro/IntroPhoto';
 import { CarouselScene } from '../02-carousel/CarouselScene';
 import { useCardStrip } from '../02-carousel/useCardStrip';

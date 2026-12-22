@@ -1,4 +1,4 @@
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 
 /** 02 시안(1440×900)을 배치마다 놓는 위치와 배율. 모바일은 데스크톱 시안을 62%로 줄인 화면 */
 export const CAROUSEL_FRAME: Record<StageLayout, { left: number; top: number; scale: number }> = {

@@ -1,4 +1,4 @@
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 
 type Rect = { x: number; y: number; size: number };
 type GridConfig = {

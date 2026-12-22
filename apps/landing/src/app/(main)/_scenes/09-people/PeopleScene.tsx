@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import Image from 'next/image';
 import photoDesktop from '@/assets/photo15.webp';
 import photoMobile from '@/assets/photo15Mobile.webp';
-import { stagePx, type StageLayout } from '@/lib/stage';
+import { stagePx, type StageLayout } from '@/lib/stageLayout';
 import {
   MARK_SHAPES,
   MARKS,

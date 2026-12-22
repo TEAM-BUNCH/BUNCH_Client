@@ -1,4 +1,4 @@
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 
 /**
  * 09 소중한 사람들의 진행도(r). 프로토타입에서 이 장면이 한 화면 높이만큼 올라오는 동안 0→1로 가고,

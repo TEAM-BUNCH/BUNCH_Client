@@ -3,8 +3,8 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { useCallback, useRef, type RefObject } from 'react';
-import type { StageLayout } from '@/lib/stage';
-import { STAGE_QUERY } from '@/constants/stage';
+import type { StageLayout } from '@/lib/stageLayout';
+import { MEDIA_QUERY } from '@/constants/mediaQuery';
 import { getScrollSegments } from '@/lib/scrollPace';
 import { createIntroTimeline } from '../01-intro/introTimeline';
 import { createCarouselTimeline } from '../02-carousel/carouselTimeline';
@@ -47,7 +47,7 @@ export function useSceneScroll(rootRef: RefObject<HTMLElement | null>, layout: S
       const root = rootRef.current;
       if (!root || !layout) return;
 
-      const isTouch = window.matchMedia(STAGE_QUERY.touch).matches;
+      const isTouch = window.matchMedia(MEDIA_QUERY.touch).matches;
       const scene = gsap
         .timeline({ paused: true })
         .add(createIntroTimeline(root, layout), 0)

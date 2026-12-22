@@ -3,7 +3,7 @@ import gsap from 'gsap';
 import Image from 'next/image';
 import { useRef } from 'react';
 import { APP_STORE_URL } from '@/constants/headerLinks';
-import { stagePx, type StageLayout } from '@/lib/stage';
+import { stagePx, type StageLayout } from '@/lib/stageLayout';
 import { TypedTitle } from '../09-people/TypedTitle';
 import {
   BLOCK_SIZE,

@@ -1,5 +1,5 @@
 import type { ComponentType, CSSProperties } from 'react';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { BunchList } from './BunchList';
 import { BundleCards } from './BundleCards';
 import { Envelope } from './Envelope';

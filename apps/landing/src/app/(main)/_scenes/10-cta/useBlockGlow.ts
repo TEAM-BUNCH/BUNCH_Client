@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { STAGE_QUERY } from '@/constants/stage';
+import { MEDIA_QUERY } from '@/constants/mediaQuery';
 import { BLOCK_SIZE, BLOCKS } from './ctaLayout';
 
 // 기능 카드 4색(화면설계서)과 빛 덩어리마다 커서 주변을 도는 속도·위상(프로토타입 값)
@@ -23,7 +23,7 @@ const MASK =
 // 블록 바탕색(bg-primitive-gray-700)
 const BASE = 'var(--color-primitive-gray-700)';
 
-const GLOW_QUERY = `(hover: hover) and (pointer: fine) and ${STAGE_QUERY.desktop}`;
+const GLOW_QUERY = `(hover: hover) and (pointer: fine) and ${MEDIA_QUERY.desktop}`;
 
 const gradient = (color: string, radius: number, x: number, y: number, unit: number) =>
   `radial-gradient(circle ${radius * unit}px at ${x * unit}px ${y * unit}px,${STOPS.map(
@@ -44,7 +44,7 @@ export function useBlockGlow(
       const root = rootRef.current;
       const canGlow =
         window.matchMedia(GLOW_QUERY).matches &&
-        !window.matchMedia(STAGE_QUERY.reducedMotion).matches;
+        !window.matchMedia(MEDIA_QUERY.reducedMotion).matches;
       if (!root || !isDesktop || !canGlow) return;
 
       const glows = [...root.querySelectorAll<HTMLElement>('[data-cta="glow"]')];

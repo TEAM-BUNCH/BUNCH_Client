@@ -1,4 +1,4 @@
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { PEOPLE_PHASE, peopleStep } from '../09-people/peopleLayout';
 
 /** 09의 검은 타일이 다 차는 장면 시각. 여기부터 10이 스크롤 대신 시간으로 재생됨 */

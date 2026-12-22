@@ -1,5 +1,5 @@
 import gsap from 'gsap';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { PREPAINT } from '@/constants/prepaint';
 import { easeInOut, easeOut } from '@/lib/progress';
 import { PEOPLE_PHASE, peopleStep } from '../09-people/peopleLayout';

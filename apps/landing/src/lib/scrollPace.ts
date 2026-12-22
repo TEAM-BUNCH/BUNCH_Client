@@ -1,4 +1,4 @@
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 
 /**
  * 스크롤 길이를 정하는 곳. 장면 시각(step)은 프로토타입과 같은 눈금이고,

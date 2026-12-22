@@ -8,7 +8,7 @@ Root `AGENTS.md`와 `docs/agent/bootstrap.md`를 먼저 따른다. 이 문서는
   - `src/app/(main)/_scenes`: 장면을 조립하는 무대(`Stage`, `PhotoScenes`, `useSceneScroll`)는 `stage/`, 장면은 시안 번호로 폴더 하나씩(`01-intro` … `10-cta`). 장면 폴더에는 그 장면의 컴포넌트, 타임라인, 배치 계산과 그 장면만 쓰는 hook을 둔다. 다른 장면의 값을 가져다 쓰는 것은 괜찮다(예: 03이 02의 `cardStrip`). 여러 장면이 같이 쓰는 hook이 생기면 그때 `(main)/_hooks`를 만든다.
   - `src/components`: 헤더처럼 장면 밖에서 쓰는 틀과, 헤더와 장면이 같이 쓰는 컴포넌트(`Wordmark`).
   - `src/hooks`: 장면을 모르는 hook(`useHeaderState`, `useStageLayout`).
-  - `src/constants`와 `src/lib`은 값과 함수로 나눈다. 고정 값(`APP_STORE_URL`, `PREPAINT`, `STAGE_QUERY`)은 `constants`, 함수와 타입(`stagePx`, `StageLayout`, `scrollPace`, `progress`)은 `lib`.
+  - `src/constants`와 `src/lib`은 값과 함수로 나눈다. 고정 값(`APP_STORE_URL`, `PREPAINT`, `MEDIA_QUERY`)은 `constants`, 함수와 타입(`stagePx`, `StageLayout`, `scrollPace`, `progress`)은 `lib`.
   - `src/assets`: 장면 사진과 그림.
   - `src/components`, `src/hooks`, `src/constants`, `src/lib`은 `src/app`을 import하지 않는다. `src/app/(main)` 안끼리는 상대 경로, 그 밖(다른 최상위 폴더, `src/app/fonts`)을 가져올 때는 `@/`를 쓴다.
 - 시안 길이는 `unit-stage` 안에서 Tailwind 숫자로 그대로 쓴다(`w-572` = 시안 572px). `w-[572px]`처럼 px 임의 값으로 쓰면 커밋할 때 `check:tailwind --fix`가 1rem=16px 기준으로 바꿔(`w-143`) 크기가 1/4이 되므로 쓰지 않는다. 스크롤 길이는 `src/lib/scrollPace.ts`에서만 바꾼다.

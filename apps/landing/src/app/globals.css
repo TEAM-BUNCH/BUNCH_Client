@@ -5,10 +5,10 @@
 @source '../../../../packages/feedback-widget/src';
 @source not '../../../../packages/feedback-widget/src/**/*.test.tsx';
 
-/* 데스크톱 배치 조건(화면설계서: 폭 900px 미만이거나 세로로 긴 창은 모바일). STAGE_QUERY.desktop과 같은 값 */
+/* 데스크톱 배치 조건(화면설계서: 폭 900px 미만이거나 세로로 긴 창은 모바일). MEDIA_QUERY.desktop과 같은 값 */
 @custom-variant desktop (@media (min-width: 900px) and (min-aspect-ratio: 11/10));
 
-/* 06 기능 카드 안의 움직임. 데스크톱 조건은 desktop variant·STAGE_QUERY.desktop과 같은 값. 데스크톱 배치에서 마우스를 쓰면 올렸을 때, 그 밖에는 타임라인이 신호를 줄 때 재생 */
+/* 06 기능 카드 안의 움직임. 데스크톱 조건은 desktop variant·MEDIA_QUERY.desktop과 같은 값. 데스크톱 배치에서 마우스를 쓰면 올렸을 때, 그 밖에는 타임라인이 신호를 줄 때 재생 */
 @custom-variant play {
   @media (prefers-reduced-motion: no-preference) {
     @media (hover: hover) and (pointer: fine) and (min-width: 900px) and (min-aspect-ratio: 11/10) {

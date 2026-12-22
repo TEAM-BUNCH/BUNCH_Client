@@ -1,5 +1,5 @@
 import gsap from 'gsap';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { easeInOut } from '@/lib/progress';
 import { addTyping } from '../09-people/typing';
 import { BLOCK_SIZE, BLOCKS, CTA_TIME } from './ctaLayout';

@@ -1,6 +1,6 @@
 import type { RefObject } from 'react';
 import Image from 'next/image';
-import { stagePx } from '@/lib/stage';
+import { stagePx } from '@/lib/stageLayout';
 import { CARD, STILL_STRIP } from './cardStrip';
 import { CAROUSEL_PHOTOS } from './carouselPhotos';
 

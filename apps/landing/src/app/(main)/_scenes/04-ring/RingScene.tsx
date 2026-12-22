@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import Image from 'next/image';
-import { stagePx, type StageLayout } from '@/lib/stage';
+import { stagePx, type StageLayout } from '@/lib/stageLayout';
 import { PANEL_STEP, RING, RING_CANVAS_HEIGHT, RING_FRAME, RING_PANELS } from './ringLayout';
 import { useRing } from './useRing';
 
