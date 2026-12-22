@@ -32,6 +32,24 @@ export function prepareSession(worktree, handoff) {
   };
 }
 
+// 같은 작업을 새 대화로 이어 가는 링크(입력창만 채우고 자동 전송 없음)
+// 인계문 내용 대신 경로를 넘겨 Claude `q` 상한(5,000자) 회피
+export function newSessionLinks(worktree, handoff) {
+  if (!isAbsolute(worktree) || !isAbsolute(handoff)) {
+    throw new Error('worktree와 인계문은 절대 경로로 지정하세요.');
+  }
+  const cwd = realpathSync(worktree);
+  const memo = realpathSync(handoff);
+  if (!readFileSync(memo, 'utf8').trim()) throw new Error('인계문이 비어 있습니다.');
+  const prompt = `AGENTS.md와 인계 메모 \`${memo}\`를 읽고, 현재 git status·diff와 대조한 뒤 메모의 다음 행동부터 이어 가세요. commit·push는 승인 없이 하지 마세요.`;
+  const q = encodeURIComponent;
+  return {
+    prompt,
+    claude: `claude-cli://open?cwd=${q(cwd)}&q=${q(prompt)}`,
+    codex: `codex://new?path=${q(cwd)}&prompt=${q(prompt)}`,
+  };
+}
+
 // CLI별 세션 ID 형식 검증(Codex는 영숫자·하이픈, Claude는 UUID)
 const CODEX_SESSION_ID = /^[a-zA-Z0-9-]+$/;
 const CLAUDE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -88,6 +106,8 @@ function claudeTracker(report) {
         state.sessionId = event.session_id;
         report(`세션 ID: ${event.session_id}`);
         report(`재개: claude --resume ${event.session_id} (이 worktree에서 실행)`);
+        // VS Code 확장 링크는 이 worktree 폴더가 VS Code에 열려 있을 때만 동작
+        report(`VS Code: vscode://anthropic.claude-code/open?session=${event.session_id}`);
       }
       if (event.type === 'assistant' && event.error) state.failed = true;
       if (event.type === 'result') {
@@ -191,12 +211,15 @@ export async function startSession(session, launch = spawn, report = console.log
 export function parseArguments(argv) {
   const positional = [];
   let agent;
+  let links = false;
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     if (argument === '--agent' || argument.startsWith('--agent=')) {
       if (agent !== undefined) throw new Error('--agent는 한 번만 지정하세요.');
       agent = argument === '--agent' ? argv[(index += 1)] : argument.slice('--agent='.length);
       if (agent === undefined) throw new Error('--agent에 codex 또는 claude를 지정하세요.');
+    } else if (argument === '--links') {
+      links = true;
     } else if (argument.startsWith('--')) {
       throw new Error(`지원하지 않는 옵션입니다: ${argument}`);
     } else {
@@ -205,8 +228,12 @@ export function parseArguments(argv) {
   }
   if (positional.length !== 2) {
     throw new Error(
-      '사용법: pnpm agent:session [--agent codex|claude] <worktree 경로> <인계문 파일>',
+      '사용법: pnpm agent:session [--agent codex|claude | --links] <worktree 경로> <인계문 파일>',
     );
+  }
+  if (links) {
+    if (agent !== undefined) throw new Error('--links와 --agent는 함께 쓸 수 없습니다.');
+    return { links, worktree: positional[0], handoff: positional[1] };
   }
   // 옵션 생략 시 기본값은 Codex, 각 agent는 자신의 CLI를 명시
   agent ??= 'codex';
@@ -218,9 +245,14 @@ export function parseArguments(argv) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const { agent, worktree, handoff } = parseArguments(process.argv.slice(2));
-    console.log(`실행 대상: ${agent}`);
-    await startSession(prepareSession(worktree, handoff), spawn, console.log, agent);
+    const { agent, links, worktree, handoff } = parseArguments(process.argv.slice(2));
+    if (links) {
+      const { prompt, claude, codex } = newSessionLinks(worktree, handoff);
+      console.log(`Claude Code: ${claude}\nCodex: ${codex}\n지시문: ${prompt}`);
+    } else {
+      console.log(`실행 대상: ${agent}`);
+      await startSession(prepareSession(worktree, handoff), spawn, console.log, agent);
+    }
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
