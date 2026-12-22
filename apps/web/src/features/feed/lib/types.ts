@@ -58,18 +58,22 @@ export type FeedAd = {
   id: string;
   /** 장소 이름 */
   title: string;
+  /** 대표 사진(등록 사진 중 첫 장, 카드 배경) */
   imageSrc: string;
+  /** 등록 사진 전체(1~4, 어드민 등록 순서, 상세에서 넘김). 받지 못했으면 대표 사진만 */
+  photos: readonly string[];
   logoSrc?: string | undefined;
-  /** 홍보 문구 */
-  tagline: string;
-  description?: string | undefined;
+  /** 한 줄 소개(장소 이름 아래) */
+  introduction?: string | undefined;
   location?: string | undefined;
   tags?: readonly string[] | undefined;
+  /** 소개글(상세의 회색 카드, 줄바꿈 유지). 없으면 카드 숨김 */
+  about?: string | undefined;
   /** 현재 번치의 콕한 장소에 담겨 있음 */
   picked: boolean;
   /** 콕 취소에 쓰는 콕 ID(콕하지 않았거나 응답 전이면 없음) */
   pinId?: number | undefined;
-  /** 사진을 누르면 여는 외부 링크(https만, 없으면 사진은 누를 수 없음) */
+  /** 상세 「길찾기」로 앱 밖에서 여는 연결 링크(https만, 없으면 버튼 숨김) */
   linkUrl?: string | undefined;
 };
 

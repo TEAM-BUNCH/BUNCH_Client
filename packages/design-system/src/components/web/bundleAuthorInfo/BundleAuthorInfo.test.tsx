@@ -37,4 +37,15 @@ describe('BundleAuthorInfo', () => {
     expect(screen.getByText('여기서 뭉쳐봐요!')).toBeTruthy();
     expect(screen.getByRole('button', { name: '콕하기' })).toBeTruthy();
   });
+
+  it('광고: 배지 바탕은 black-alpha-10으로 회색 바탕을 대신한다(Figma BUNCH SPOT 상세)', () => {
+    render(<BundleAuthorInfo variant="ad" badge="BUNCH SPOT" tagline="여기서 뭉쳐봐요!" />);
+
+    const badge = screen.getByText('BUNCH SPOT');
+    expect(badge.classList.contains('bg-primitive-black-alpha-10')).toBe(true);
+    expect(badge.classList.contains('bg-surface-secondary')).toBe(false);
+    expect(screen.getByText('여기서 뭉쳐봐요!').classList.contains('text-text-secondary')).toBe(
+      true,
+    );
+  });
 });

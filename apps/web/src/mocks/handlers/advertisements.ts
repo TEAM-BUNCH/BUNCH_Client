@@ -16,10 +16,10 @@ const adOf = (value: Parameters<typeof toWireId>[0]) => {
 };
 
 export const advertisementHandlers = [
-  // GET /api/v1/feed/advertisements/{advertisementId}
+  // GET /api/v1/feed/advertisements/{advertisementId} — BUNCH SPOT 상세(6.1.8). 내가 숨긴 광고도 볼 수 없음(404)
   http.get('/api/feed/advertisements/:advertisementId', ({ params }) => {
     const ad = adOf(params.advertisementId);
-    if (!ad) return fail(404, 'RESOURCE_001');
+    if (!ad || mockDb.get().hiddenAdIds.includes(ad.id)) return fail(404, 'RESOURCE_001');
     return ok(adResponse(mockDb.get(), ad));
   }),
 

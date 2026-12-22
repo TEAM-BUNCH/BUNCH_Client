@@ -51,6 +51,24 @@ describe('가짜 서버 피드 광고', () => {
 
     expect(await feedAds()).toEqual([]);
     expect(mockDb.get().hiddenAdIds).toEqual([71]);
+    // 숨긴 광고는 상세도 볼 수 없음
+    expect(await call('GET', '/feed/advertisements/71')).toMatchObject({
+      status: 404,
+      code: 'RESOURCE_001',
+    });
+  });
+
+  it('상세 조회는 사진 목록(첫 장이 대표)·소개글·연결 링크를 준다', async () => {
+    const { data } = await call<{
+      photoUrl: string;
+      photoUrls: string[];
+      description: string;
+      externalLink: string;
+    }>('GET', '/feed/advertisements/71');
+    expect(data.photoUrls.length).toBeGreaterThan(1);
+    expect(data.photoUrls[0]).toBe(data.photoUrl);
+    expect(data.description).toContain('\n');
+    expect(data.externalLink.startsWith('https://')).toBe(true);
   });
 
   it('없는 광고는 404, 소속 번치가 없으면 콕할 수 없다', async () => {

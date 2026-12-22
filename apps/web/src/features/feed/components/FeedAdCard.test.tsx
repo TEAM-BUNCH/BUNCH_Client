@@ -15,7 +15,8 @@ import { FeedAdCard } from './FeedAdCard';
 
 const toast = vi.fn();
 const onGone = vi.fn();
-const onLinkOpen = vi.fn();
+const onOpen = vi.fn();
+const onPrefetch = vi.fn();
 vi.mock('@app/design-system', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   toast: (...args: unknown[]) => {
@@ -25,7 +26,6 @@ vi.mock('@app/design-system', async (importOriginal) => ({
 
 // 서버의 광고 콕 상태와 받은 요청
 let kok: { pinned: boolean; pinId: number | null };
-let externalLink: string | null;
 let requests: string[];
 const serveAd = () =>
   server.use(
@@ -41,10 +41,9 @@ const serveAd = () =>
             advertisement: {
               id: 71,
               name: '플로디스튜디오',
-              introduction: '여기서 뭉쳐봐요!',
+              introduction: '도자기 원데이 클래스',
               photoUrl: '/ad.jpg',
               tags: [],
-              externalLink,
               place: { provider: 'kakao', externalId: 'ad-71', name: '플로디스튜디오' },
               ...kok,
               canPin: true,
@@ -79,7 +78,13 @@ function Harness({ viewerId }: { viewerId: string | null }) {
   return (
     <ul>
       {entry?.kind === 'ad' ? (
-        <FeedAdCard ad={entry.ad} onGone={onGone} onLinkOpen={onLinkOpen} />
+        <FeedAdCard
+          ad={entry.ad}
+          heroKey="spot-photo-slot-1"
+          onGone={onGone}
+          onOpen={onOpen}
+          onPrefetch={onPrefetch}
+        />
       ) : null}
     </ul>
   );
@@ -100,7 +105,7 @@ const setup = async (
   return userEvent.setup();
 };
 
-// 4초·400ms 타이머를 직접 넘기는 테스트용
+// 3초·400ms 타이머를 직접 넘기는 테스트용
 const setupWithTimers = async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
@@ -117,8 +122,8 @@ const openConfirm = async (user: ReturnType<typeof userEvent.setup>) => {
 beforeEach(() => {
   toast.mockClear();
   onGone.mockClear();
-  onLinkOpen.mockClear();
-  externalLink = null;
+  onOpen.mockClear();
+  onPrefetch.mockClear();
   kok = { pinned: false, pinId: null };
   requests = [];
   serveAd();
@@ -212,7 +217,7 @@ describe('FeedAdCard', () => {
     expect(readHiddenAds().has('71')).toBe(false);
   });
 
-  it('숨김 안내를 4초 보여 준 뒤 접히기 시작하고, 끝나면 사라졌다고 알린다', async () => {
+  it('숨김 안내를 3초 보여 준 뒤 접히기 시작하고, 끝나면 사라졌다고 알린다', async () => {
     const user = await setupWithTimers();
 
     const sheet = await openConfirm(user);
@@ -222,7 +227,11 @@ describe('FeedAdCard', () => {
     expect(wrapper.classList.contains('opacity-0')).toBe(false);
 
     act(() => {
-      vi.advanceTimersByTime(4000);
+      vi.advanceTimersByTime(2500);
+    });
+    expect(wrapper.classList.contains('opacity-0')).toBe(false);
+    act(() => {
+      vi.advanceTimersByTime(500);
     });
     expect(wrapper.classList.contains('opacity-0')).toBe(true);
     expect(onGone).not.toHaveBeenCalled();
@@ -359,37 +368,26 @@ describe('FeedAdCard', () => {
     expect(requests).toEqual([]);
   });
 
-  it('외부 링크가 있으면 사진 영역이 그 링크(브라우저는 새 탭)이고, 누르면 클릭을 알리며 빠른 둘째 탭은 열지도 세지도 않는다', async () => {
-    externalLink = 'https://flody.studio/oneday';
+  it('위쪽은 고정 문구, 한 줄 소개는 장소 이름 아래이고, 카드를 누르면 상세로 가며(닿을 때 미리 받기) 외부 링크는 없다', async () => {
     const user = await setup();
-    const link = screen.getByRole('link', { name: '플로디스튜디오 링크 열기, 새 탭에서 열림' });
-    expect(link.getAttribute('href')).toBe('https://flody.studio/oneday');
-    expect(link.getAttribute('target')).toBe('_blank');
-    // 테스트 환경에서 실제로 이동하지 않게 막되, 카드가 막았는지(둘째 탭)는 따로 기록
-    // React는 root에서 받아서, 그 뒤에 도는 document 단계에서 확인
-    const blocked: boolean[] = [];
-    const record = (event: MouseEvent) => {
-      if (event.target !== link) return;
-      blocked.push(event.defaultPrevented);
-      event.preventDefault();
-    };
-    document.addEventListener('click', record);
+    const card = screen.getByRole('article', { name: '광고 플로디스튜디오' });
+    expect(within(card).getByText('여기서 뭉쳐봐요!')).toBeTruthy();
+    expect(within(card).getByText('도자기 원데이 클래스')).toBeTruthy();
+    expect(card.getAttribute('data-hero-enter-key')).toBe('spot-photo-slot-1');
+    expect(screen.queryByRole('link')).toBeNull();
 
-    await user.click(link);
-    await user.click(link);
-    document.removeEventListener('click', record);
+    await user.click(screen.getByRole('button', { name: '플로디스튜디오 자세히 보기' }));
 
-    expect(blocked).toEqual([false, true]);
-    expect(onLinkOpen).toHaveBeenCalledTimes(1);
-    expect(onLinkOpen).toHaveBeenCalledWith('71');
+    expect(onPrefetch).toHaveBeenCalledWith(expect.objectContaining({ id: '71' }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: '71' }));
   });
 
-  it.each(['javascript:alert(1)', 'http://flody.studio', 'not a url'])(
-    '외부 링크가 https가 아니면(%s) 사진은 링크가 아니다',
-    async (value) => {
-      externalLink = value;
-      await setup();
-      expect(screen.queryByRole('link')).toBeNull();
-    },
-  );
+  it('콕하기·더보기를 눌러도 상세로 가지 않는다', async () => {
+    const user = await setup();
+    await user.click(screen.getByRole('button', { name: '콕하기' }));
+    await openConfirm(user);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(onPrefetch).not.toHaveBeenCalled();
+  });
 });

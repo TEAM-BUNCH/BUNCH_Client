@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AdPhotoCard } from './AdPhotoCard';
@@ -38,32 +38,38 @@ describe('AdPhotoCard', () => {
     expect(onMore).toHaveBeenCalledTimes(1);
   });
 
-  it('link를 주면 사진 영역이 그 링크(이름·새 탭·누름 알림), 없으면 링크가 없다', async () => {
-    const onClick = vi.fn((event?: unknown) => event);
+  it('open을 주면 카드 전체가 그 이름의 버튼이고 누르면 알린다, 없으면 버튼은 콕하기·더보기뿐이다', async () => {
+    const onClick = vi.fn();
     const { rerender } = render(
       <AdPhotoCard
         {...base}
         picked={false}
         onPick={vi.fn()}
         onMore={vi.fn()}
-        link={{
-          href: 'https://flody.studio',
-          target: '_blank',
-          label: '플로디스튜디오 링크 열기',
-          onClick,
-        }}
+        open={{ label: '플로디스튜디오 자세히 보기', onClick }}
       />,
     );
-    const link = screen.getByRole('link', { name: '플로디스튜디오 링크 열기' });
-    expect(link.getAttribute('href')).toBe('https://flody.studio');
-    expect(link.getAttribute('target')).toBe('_blank');
-    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
-    link.addEventListener('click', (event) => event.preventDefault());
-    await userEvent.click(link);
+    await userEvent.click(screen.getByRole('button', { name: '플로디스튜디오 자세히 보기' }));
     expect(onClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('link')).toBeNull();
 
     rerender(<AdPhotoCard {...base} picked={false} onPick={vi.fn()} onMore={vi.fn()} />);
-    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+  });
+
+  it('heroKey를 주면 카드에 hero 표식을 달고 사진을 decoding 없이, 받은 뒤 lazy를 뗀다', () => {
+    const { container } = render(
+      <AdPhotoCard {...base} picked={false} onPick={vi.fn()} onMore={vi.fn()} heroKey="spot-71" />,
+    );
+    const card = screen.getByRole('article');
+    expect(card.getAttribute('data-hero-enter-key')).toBe('spot-71');
+    // 바로 아래 자식이 img면 SSGOI hero가 사진만 날려 글자·딤이 사라짐(카드 전체를 잇게 한 겹 감쌈)
+    expect([...card.children].some((child) => child.tagName === 'IMG')).toBe(false);
+    const img = container.querySelector('img');
+    expect(img?.hasAttribute('decoding')).toBe(false);
+    expect(img?.getAttribute('loading')).toBe('lazy');
+    fireEvent.load(img as HTMLImageElement);
+    expect(img?.hasAttribute('loading')).toBe(false);
   });
 
   it('담긴 장소는 「콕 했어요」', () => {
