@@ -190,6 +190,35 @@ describe('BunchSpotDetail', () => {
     expect(back.mock.calls.length + replace.mock.calls.length).toBe(1);
   });
 
+  it('전에 받은 상세가 남아 있어도 다시 받을 때 볼 수 없게 됐으면 피드로 돌아간다', async () => {
+    serve(() => fail(404, 'RESOURCE_001'));
+    const client = createTestQueryClient();
+    client.setQueryData(sharedKeys.me(), { memberId: 'me', bunch: { id: 'b', name: '여행가조' } });
+    // 진입 때 다시 받도록 1초보다 오래전에 받은 값(refetchOnEntry)
+    client.setQueryData(feedKeys.spot('71', 'b'), response(), { updatedAt: Date.now() - 5000 });
+    render(<BunchSpotDetail adId="71" />, { wrapper: createQueryWrapper(client) });
+
+    await waitFor(() =>
+      expect(toastAfterNavigation).toHaveBeenCalledWith('삭제되었거나 볼 수 없는 내용이에요'),
+    );
+    expect(back.mock.calls.length + replace.mock.calls.length).toBe(1);
+  });
+
+  it('전에 받은 상세가 있으면 일시적인 다시 받기 실패에는 보던 내용을 그대로 둔다', async () => {
+    serve(() => fail(500, 'COMMON_500'));
+    const client = createTestQueryClient();
+    client.setQueryData(sharedKeys.me(), { memberId: 'me', bunch: { id: 'b', name: '여행가조' } });
+    client.setQueryData(feedKeys.spot('71', 'b'), response(), { updatedAt: Date.now() - 5000 });
+    render(<BunchSpotDetail adId="71" />, { wrapper: createQueryWrapper(client) });
+
+    await waitFor(() =>
+      expect(client.getQueryState(feedKeys.spot('71', 'b'))?.status).toBe('error'),
+    );
+    expect(screen.getByRole('heading', { level: 1, name: '플로디스튜디오' })).toBeTruthy();
+    expect(toastAfterNavigation).not.toHaveBeenCalled();
+    expect(back.mock.calls.length + replace.mock.calls.length).toBe(0);
+  });
+
   it('불러오지 못하면 오류 안내를 들고 피드로 돌아간다', async () => {
     serve(() => fail(500, 'COMMON_500'));
     renderDetail();
