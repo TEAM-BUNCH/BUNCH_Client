@@ -14,7 +14,9 @@ import { FEED_MESSAGES as text } from '../constants/messages';
 import { useBundleSheets } from '../hooks/useBundleSheets';
 import { useClientNow } from '../hooks/useClientNow';
 import { useFeedListFocus } from '../hooks/useFeedListFocus';
+import { useOpenSpotDetail } from '../hooks/useOpenSpotDetail';
 import { readHiddenAds } from '../lib/hiddenAds';
+import { spotHeroKey } from '../lib/spotPreview';
 import { type FeedEntry, type FeedPage, splitFeedSections, toFeedEntries } from '../model/feed';
 import { useAdRecords } from '../queries/advertisement';
 import { FeedAdCard } from './FeedAdCard';
@@ -119,6 +121,7 @@ export function FeedScreen({
     .slice(0, EAGER_PHOTO_CARDS);
   // 번치 스팟 노출·사진 클릭 기록(노출은 이 화면에 머무는 동안 광고마다 한 번)
   const adRecords = useAdRecords();
+  const spotDetail = useOpenSpotDetail();
   const handleAdGone = (adId: string, hadFocus: boolean) => {
     if (hadFocus) focusNextOfFocused();
     setHiddenAds((current) => new Set(current).add(adId));
@@ -159,9 +162,15 @@ export function FeedScreen({
         <FeedAdCard
           key={entry.key}
           ad={entry.ad}
+          heroKey={spotHeroKey(entry.key)}
           onGone={handleAdGone}
           onSeen={adRecords.seen}
-          onLinkOpen={adRecords.clicked}
+          // 상세로 실제 이동했을 때만 클릭 기록(연타·볼 수 없는 스팟은 이동하지 않아 제외)
+          // 클릭을 카드 누름과 「길찾기」 중 언제 셀지는 기획 확인 전, 지금은 카드 누름(docs/specs/feed.md 확인 항목)
+          onOpen={(ad) => {
+            if (spotDetail.open(ad, spotHeroKey(entry.key))) adRecords.clicked(ad.id);
+          }}
+          onPrefetch={spotDetail.prefetch}
         />
       );
     return null;

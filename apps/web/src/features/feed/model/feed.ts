@@ -17,11 +17,14 @@ const placeSchema = z.object({
   address: z.string().nullish(),
 });
 
-const advertisementSchema = z.object({
+// photoUrls·description은 BUNCH SPOT 상세(6.1.8)에 필요한 값으로, 실서버 필드 이름은 확인 전(가짜 서버 기준)
+export const advertisementSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
   introduction: z.string(),
   photoUrl: z.string(),
+  photoUrls: z.array(z.string()).nullish(),
+  description: z.string().nullish(),
   tags: z.array(z.string()),
   externalLink: z.string().nullish(),
   place: placeSchema,
@@ -170,19 +173,26 @@ const externalLinkOf = (value: string | null | undefined) => {
   }
 };
 
-// 광고 이름은 카드 제목, 소개는 홍보 문구, 위치는 주소(주소 없는 지역은 장소 이름)
-export const toFeedAd = (ad: z.infer<typeof advertisementSchema>): FeedAd => ({
-  id: toDomainId(ad.id),
-  title: ad.name,
-  imageSrc: imageOrUndefined(ad.photoUrl) ?? '',
-  logoSrc: '/images/feed/bunch-spot-logo.svg',
-  tagline: ad.introduction,
-  location: ad.place.address ?? ad.place.name,
-  tags: ad.tags,
-  picked: ad.pinned,
-  pinId: ad.pinId ?? undefined,
-  linkUrl: externalLinkOf(ad.externalLink),
-});
+// 광고 이름은 카드 제목, 소개는 장소 이름 아래 한 줄 소개, 위치는 주소(주소 없는 지역은 장소 이름)
+// 사진 목록이 없거나 안전하지 않은 주소는 빼고, 하나도 없으면 대표 사진만
+export const toFeedAd = (ad: z.infer<typeof advertisementSchema>): FeedAd => {
+  const imageSrc = imageOrUndefined(ad.photoUrl) ?? '';
+  const photos = (ad.photoUrls ?? []).flatMap((url) => imageOrUndefined(url) ?? []);
+  return {
+    id: toDomainId(ad.id),
+    title: ad.name,
+    imageSrc,
+    photos: photos.length > 0 ? photos : imageSrc ? [imageSrc] : [],
+    logoSrc: '/images/feed/bunch-spot-logo.svg',
+    introduction: ad.introduction || undefined,
+    location: ad.place.address ?? ad.place.name,
+    tags: ad.tags,
+    about: ad.description?.trim() ? ad.description : undefined,
+    picked: ad.pinned,
+    pinId: ad.pinId ?? undefined,
+    linkUrl: externalLinkOf(ad.externalLink),
+  };
+};
 
 /**
  * 받은 쪽들을 화면 순서대로 펼침(모르는 type·사진 없는 광고는 건너뜀)

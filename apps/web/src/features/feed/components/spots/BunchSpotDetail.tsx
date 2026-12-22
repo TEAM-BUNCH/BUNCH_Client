@@ -1,0 +1,62 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { isUnavailableTarget } from '@/shared/api/client/errorStatus';
+import { isNativeShell } from '@/shared/bridge/client';
+import { useBackOr } from '@/shared/hooks/useBackOr';
+import { toastAfterNavigation } from '@/shared/lib/navigation/toastAfterNavigation';
+import { FEED_MESSAGES as text } from '../../constants/messages';
+import { FEED_PATHS } from '../../constants/paths';
+import { useAdPick } from '../../hooks/useAdPick';
+import { useFeedViewer } from '../../hooks/useFeedViewer';
+import { getSpotPreview, spotHeroKey } from '../../lib/spotPreview';
+import { toFeedAd } from '../../model/feed';
+import { spotDetailQueryOptions } from '../../queries/spotDetail';
+import { BunchSpotDetailScreen } from './BunchSpotDetailScreen';
+import { BunchSpotDetailSkeleton } from './BunchSpotDetailSkeleton';
+
+/**
+ * BUNCH SPOT 상세(기능명세서 6.1.8): 광고 조회(명세 024)를 받아 화면에 넘기고 이동·토스트를 맡음
+ * 피드 카드로 열면 받는 동안 카드 데이터로 윗부분을 먼저 그림(hero가 첫 사진으로 이어짐). 진입 때마다 콕 여부를 새로 받음(spotDetailQueryOptions `refetchOnEntry`)
+ * 볼 수 없게 된 스팟(404·403·400)은 「삭제되었거나 볼 수 없는 내용이에요」, 그 밖의 실패는 오류 안내를 들고 피드로
+ */
+export function BunchSpotDetail({ adId }: { adId: string }) {
+  const backOr = useBackOr();
+  const { viewer, viewerFailed } = useFeedViewer();
+  const viewerId = viewer === undefined ? undefined : (viewer?.bunchId ?? null);
+  const detail = useQuery(spotDetailQueryOptions(adId, viewerId));
+  // 진입 때 카드 데이터를 고정(같은 광고를 다시 열어 바뀌어도 이 화면은 그대로)
+  const [preview] = useState(() => getSpotPreview(adId));
+  const ad = detail.data ? toFeedAd(detail.data) : preview?.ad;
+  const { picked, pick } = useAdPick(
+    ad ?? { id: adId, title: '', picked: false, pinId: undefined },
+  );
+
+  // 받은 내용이 없을 때의 실패만 떠남(이미 받은 상세는 다시 받기가 실패해도 그대로 둠)
+  const unavailable = !detail.data && isUnavailableTarget(detail.error);
+  const failed =
+    !detail.data && !unavailable && (detail.isError || (viewer === undefined && viewerFailed));
+  const left = useRef(false);
+  useEffect(() => {
+    if (left.current || !(unavailable || failed)) return;
+    left.current = true;
+    backOr(FEED_PATHS.home);
+    toastAfterNavigation(unavailable ? text.bundleUnavailable : text.actionFailed);
+  }, [unavailable, failed, backOr]);
+
+  const back = () => backOr(FEED_PATHS.home);
+  // 주소로 바로 열어 카드 데이터가 없으면 받는 동안 스켈레톤
+  if (!ad) return <BunchSpotDetailSkeleton onBack={back} />;
+  return (
+    <BunchSpotDetailScreen
+      ad={ad}
+      heroKey={preview?.heroKey ?? spotHeroKey(adId)}
+      loading={!detail.data}
+      picked={picked}
+      onPick={pick}
+      onBack={back}
+      directionsNewTab={!isNativeShell()}
+    />
+  );
+}
