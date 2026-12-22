@@ -24,8 +24,9 @@ vi.mock('@app/design-system', async (importOriginal) => ({
   },
 }));
 
-// 서버의 광고 콕 상태와 받은 요청
+// 서버의 광고 콕·좋아요 상태와 받은 요청
 let kok: { pinned: boolean; pinId: number | null };
+let like: { likedByCurrentBunch: boolean; likeCount: number };
 let requests: string[];
 const serveAd = () =>
   server.use(
@@ -46,6 +47,7 @@ const serveAd = () =>
               tags: [],
               place: { provider: 'kakao', externalId: 'ad-71', name: '플로디스튜디오' },
               ...kok,
+              ...like,
               canPin: true,
             },
           },
@@ -69,6 +71,16 @@ const serveAd = () =>
       requests.push('hide');
       return ok(null);
     }),
+    ...(['put', 'delete'] as const).map((method) =>
+      http[method]('/api/feed/advertisements/:id/like', () => {
+        const liked = method === 'put';
+        requests.push(liked ? 'like' : 'unlike');
+        if (like.likedByCurrentBunch !== liked) {
+          like = { likedByCurrentBunch: liked, likeCount: like.likeCount + (liked ? 1 : -1) };
+        }
+        return ok({ advertisementId: 71, currentBunchId: 98, ...like });
+      }),
+    ),
   );
 
 // 피드 화면처럼 피드 캐시의 광고를 카드에 넘김
@@ -125,6 +137,7 @@ beforeEach(() => {
   onOpen.mockClear();
   onPrefetch.mockClear();
   kok = { pinned: false, pinId: null };
+  like = { likedByCurrentBunch: false, likeCount: 4 };
   requests = [];
   serveAd();
   clearHiddenAds();
@@ -389,5 +402,90 @@ describe('FeedAdCard', () => {
     await openConfirm(user);
     expect(onOpen).not.toHaveBeenCalled();
     expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
+  describe('좋아요', () => {
+    // 응답의 지금 번치(98)와 같은 명의라 응답 값으로 확정됨
+    const bunch = { id: '98', name: '여행가조' };
+
+    it('하트를 누르면 바로 빨간 하트 +1로 바꿔 한 번 보내고, 빠른 둘째 탭은 무시한다', async () => {
+      const user = await setup(bunch);
+      const heart = screen.getByRole('button', { name: /^플로디스튜디오 좋아요/ });
+      expect(heart).toHaveAttribute('aria-pressed', 'false');
+      expect(heart.textContent).toContain('4');
+
+      await user.dblClick(heart);
+
+      expect(heart).toHaveAttribute('aria-pressed', 'true');
+      expect(heart.textContent).toContain('5');
+      await waitFor(() => expect(requests).toEqual(['like']));
+      expect(toast).not.toHaveBeenCalled();
+    });
+
+    it('좋아요한 하트를 간격을 두고 다시 누르면 빈 하트 -1로 취소한다', async () => {
+      like = { likedByCurrentBunch: true, likeCount: 4 };
+      const user = await setup(bunch);
+      const heart = screen.getByRole('button', { name: /^플로디스튜디오 좋아요/ });
+
+      await user.click(heart);
+
+      expect(heart).toHaveAttribute('aria-pressed', 'false');
+      expect(heart.textContent).toContain('3');
+      await waitFor(() => expect(requests).toEqual(['unlike']));
+    });
+
+    it('실패하면 되돌리고 알린다', async () => {
+      server.use(http.put('/api/feed/advertisements/:id/like', () => fail(500, 'COMMON_999')));
+      const user = await setup(bunch);
+      const heart = screen.getByRole('button', { name: /^플로디스튜디오 좋아요/ });
+
+      await user.click(heart);
+
+      await waitFor(() =>
+        expect(toast).toHaveBeenCalledWith('좋아요를 반영하지 못했어요. 다시 시도해 주세요'),
+      );
+      expect(heart).toHaveAttribute('aria-pressed', 'false');
+      expect(heart.textContent).toContain('4');
+    });
+
+    it('같은 번치의 다른 멤버가 그사이 눌렀으면 응답대로 좋아요된 상태로 맞춘다', async () => {
+      server.use(
+        http.put('/api/feed/advertisements/:id/like', () =>
+          // 다른 멤버가 먼저 눌러 서버는 이미 좋아요(수는 그대로 5)
+          ok({ advertisementId: 71, currentBunchId: 98, likedByCurrentBunch: true, likeCount: 5 }),
+        ),
+      );
+      like = { likedByCurrentBunch: false, likeCount: 4 };
+      const user = await setup(bunch);
+      const heart = screen.getByRole('button', { name: /^플로디스튜디오 좋아요/ });
+
+      await user.click(heart);
+
+      await waitFor(() => expect(heart.textContent).toContain('5'));
+      expect(heart).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('소속 번치가 없으면 빈 하트로 보이고, 눌러도 보내지 않으며 안내한다', async () => {
+      like = { likedByCurrentBunch: true, likeCount: 4 };
+      const user = await setup(null);
+      const heart = screen.getByRole('button', { name: /^플로디스튜디오 좋아요/ });
+      expect(heart).toHaveAttribute('aria-pressed', 'false');
+
+      await user.click(heart);
+
+      expect(toast).toHaveBeenCalledWith('번치에 참여하면 할 수 있어요.');
+      expect(requests).toEqual([]);
+    });
+
+    it('하트를 눌러도 상세로 가지 않고, 숨긴 카드에는 하트가 없다', async () => {
+      const user = await setup(bunch);
+      await user.click(screen.getByRole('button', { name: /^플로디스튜디오 좋아요/ }));
+      expect(onOpen).not.toHaveBeenCalled();
+      expect(onPrefetch).not.toHaveBeenCalled();
+
+      await user.click(within(await openConfirm(user)).getByRole('button', { name: '숨기기' }));
+      await screen.findByText('장소를 숨김 처리 했어요');
+      expect(screen.queryByRole('button', { name: /좋아요/ })).toBeNull();
+    });
   });
 });

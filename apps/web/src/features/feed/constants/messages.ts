@@ -113,6 +113,8 @@ export const FEED_MESSAGES = {
   spotBadge: 'BUNCH SPOT',
   // 카드 버튼 이름(화면 읽기용, 명세에 문구 없음)
   spotOpenLabel: (title: string) => `${title} 자세히 보기`,
+  // 피드에 스팟이 여럿이어도 어느 장소의 하트인지 알 수 있게(명세에 문구 없음)
+  spotLikeLabel: (title: string) => `${title} 좋아요`,
   spotPhotos: '장소 사진',
   spotAboutLabel: '장소 소개',
   spotLoading: '장소 정보를 불러오는 중이에요',

@@ -1,7 +1,7 @@
 'use client';
 
 import { cn, AdPhotoCard } from '@app/design-system';
-import { ConfirmSheet } from '@app/design-system/web';
+import { ConfirmSheet, LikeButton } from '@app/design-system/web';
 import Image, { type StaticImageData } from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import placeHidden from '@/shared/assets/images/empty/place-hidden.svg';
@@ -9,6 +9,7 @@ import { useScreenOverlay } from '@/shared/hooks/overlay/useScreenOverlay';
 import { useReducedMotion } from '@/shared/hooks/useReducedMotion';
 import type { FeedAd } from '../lib/types';
 import { FEED_MESSAGES as text } from '../constants/messages';
+import { useAdLike } from '../hooks/useAdLike';
 import { useAdPick } from '../hooks/useAdPick';
 import { useSeenFor } from '../hooks/useSeenFor';
 import { useHideAdMutation } from '../queries/advertisement';
@@ -19,6 +20,7 @@ const COLLAPSE_MS = 400;
 
 /**
  * 피드 광고 카드(기능명세서 6.1.5~6.1.6, Figma `5081:51444`·`5367:102664`): 콕하기와 더보기 → 확인 시트 → 숨김 안내 → 접히며 사라짐
+ * 카드 아래 줄 왼쪽에 하트 + 좋아요 수(6.1.5 상세 6, Figma `13282:57521`). 숨긴 카드에는 없음
  * 콕은 명세 022·009, 숨김은 명세 023(숨긴 광고는 서버가 피드에서 뺌)
  * 절반 이상이 0.5초 넘게 보이면 노출(`onSeen`). 콕하기·더보기 밖을 누르면 BUNCH SPOT 상세로(`onOpen`, 6.1.5 상세 동작 5, IMP-005)
  * 카드 전체가 상세 첫 사진 자리로 옮겨 가는 hero는 번들 카드와 같음(AppTransitions)
@@ -44,6 +46,7 @@ export function FeedAdCard({
   onPrefetch?: ((_ad: FeedAd) => void) | undefined;
 }) {
   const { picked: isPicked, pick } = useAdPick(ad);
+  const like = useAdLike(ad);
   const hide = useHideAdMutation();
   const reducedMotion = useReducedMotion();
   const [hidden, setHidden] = useState(false);
@@ -177,6 +180,19 @@ export function FeedAdCard({
             heroKey={heroKey}
             aria-busy={hide.isPending || undefined}
           />
+        )}
+        {hidden ? null : (
+          // Figma `13282:57518`: 카드 아래 10, 번들 카드 아래 줄과 같은 높이 24(말풍선·참여 멤버 없음)
+          <div className="pt-s5 flex">
+            <LikeButton
+              liked={like.liked}
+              count={ad.likeCount}
+              label={text.spotLikeLabel(ad.title)}
+              // 숨기는 중에는 곧 사라질 카드라 받지 않음(카드 열기와 같은 조건)
+              disabled={hide.isPending}
+              onClick={like.toggle}
+            />
+          </div>
         )}
       </div>
     </li>
