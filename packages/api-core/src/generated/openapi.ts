@@ -1700,6 +1700,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/bunches/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['search'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/bunches/name-availability': {
     parameters: {
       query?: never;
@@ -3929,6 +3945,30 @@ export interface components {
       publishedCount: number;
       /** Format: int32 */
       stage: number;
+    };
+    ApiResponseBunchSocialPageBunchSearchItem: {
+      success: boolean;
+      data?: components['schemas']['BunchSocialPageBunchSearchItem'];
+      error?: components['schemas']['ApiError'];
+    };
+    BunchSearchItem: {
+      bunch: components['schemas']['BunchSocialCard'];
+      introduction: string;
+      /** @enum {string} */
+      followState: 'NONE' | 'REQUESTED' | 'FOLLOWING';
+      /** Format: int64 */
+      followId?: number;
+      current: boolean;
+    };
+    BunchSocialPageBunchSearchItem: {
+      items: components['schemas']['BunchSearchItem'][];
+      /** Format: int32 */
+      page: number;
+      /** Format: int32 */
+      size: number;
+      /** Format: int64 */
+      totalElements: number;
+      hasNext: boolean;
     };
     ApiResponseObject: {
       success: boolean;
@@ -7459,6 +7499,30 @@ export interface operations {
         };
         content: {
           '*/*': components['schemas']['ApiResponseBundleSummary'];
+        };
+      };
+    };
+  };
+  search: {
+    parameters: {
+      query: {
+        query: string;
+        page?: number;
+        size?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ApiResponseBunchSocialPageBunchSearchItem'];
         };
       };
     };
