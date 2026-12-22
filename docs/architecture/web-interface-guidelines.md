@@ -59,7 +59,7 @@
 ## 이미지
 
 - `<img>`에는 `width`·`height`(또는 `next/image`의 동급 속성)를 명시해 CLS를 막는다.
-- 화면 아래쪽 이미지는 `loading="lazy"`, 최초 화면의 핵심 이미지는 우선 로딩(`next/image`의 `priority` 등)을 적용한다. 자세한 기준은 `docs/workflows/performance.md`의 이미지 절을 따른다.
+- 화면 아래쪽 이미지는 `loading="lazy"`, 최초 화면의 핵심 이미지는 우선 로딩(`next/image`의 `preload` 등)을 적용한다. 자세한 기준은 `docs/workflows/performance.md`의 이미지 절을 따른다.
 
 ## 성능
 

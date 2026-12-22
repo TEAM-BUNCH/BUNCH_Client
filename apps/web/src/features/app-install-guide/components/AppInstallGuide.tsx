@@ -29,7 +29,7 @@ export function AppInstallGuide() {
               alt="BUNCH"
               width={76}
               height={19}
-              priority
+              preload
               className={`${rise} ${riseSmallOnWide} h-4.75 w-19 [--rise-delay:0.2s] lg:h-9.5 lg:w-37.5`}
             />
             <h1
@@ -67,7 +67,7 @@ export function AppInstallGuide() {
               alt=""
               width={1400}
               height={1549}
-              priority
+              preload
               sizes="(min-width: 64rem) 694px, 321px"
               className="absolute top-[2.46%] left-[-0.3%] h-[99.24%] w-[99.93%] max-w-none"
             />

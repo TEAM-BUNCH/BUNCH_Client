@@ -69,7 +69,7 @@ WebView는 화면을 그리기 전에 네트워크로 HTML·JS를 받아야 해�
 이미지를 쓰는 화면에는 아래 기준을 적용한다.
 
 - `<img>` 태그 대신 `next/image`를 쓴다. raw `<img>`와 video poster는 Next.js가 최적화·lazy loading을 자동 적용하지 않는다.
-- LCP 요소가 될 이미지(최초 화면의 hero, 대표 이미지)에는 `priority`를 주고 lazy loading을 끈다. 그 외 이미지는 `next/image`의 기본 lazy loading에 맡긴다.
+- LCP 요소가 될 이미지(최초 화면의 hero, 대표 이미지)에는 `preload`를 주고 lazy loading을 끈다. 그 외 이미지는 `next/image`의 기본 lazy loading에 맡긴다.
 - `sizes`를 실제 렌더 크기에 맞게 지정한다. 비워두면 반응형 breakpoint마다 과도하게 큰 이미지를 받는다.
 - 폰트는 `next/font`로 self-hosting해 외부 요청과 layout shift를 줄인다.
 

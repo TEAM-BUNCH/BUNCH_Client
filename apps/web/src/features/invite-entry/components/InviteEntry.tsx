@@ -188,7 +188,7 @@ export function InviteEntry({ token, continueHref }: InviteEntryProps) {
           src={BACKGROUND}
           alt=""
           fill
-          priority
+          preload
           // 이미 적정 압축된 한 장짜리 배경이라 기본 최적화(품질 75로 다시 압축)를 건너뛰고 원본 품질로 냄
           unoptimized
           sizes="(max-width: 430px) 100vw, 430px"
@@ -215,7 +215,7 @@ export function InviteEntry({ token, continueHref }: InviteEntryProps) {
           className={`${styles.logo} gap-s8 px-padding-p8 relative flex flex-col items-center pt-31.5`}
         >
           <h1>
-            <Image src={WORDMARK} alt="Bunch" width={226} height={57} priority />
+            <Image src={WORDMARK} alt="Bunch" width={226} height={57} preload />
           </h1>
           <p className="typography-body-3-regular text-text-inversed text-center">
             함께한 순간이 모이는 곳
