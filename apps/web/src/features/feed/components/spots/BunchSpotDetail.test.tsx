@@ -9,6 +9,7 @@ import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testin
 import type { FeedAd } from '../../lib/types';
 import { clearSpotPreviews, rememberSpotPreview } from '../../lib/spotPreview';
 import { feedKeys } from '../../queries/keys';
+import { spotDetailQueryOptions } from '../../queries/spotDetail';
 import { BunchSpotDetail } from './BunchSpotDetail';
 
 const toastAfterNavigation = vi.hoisted(() => vi.fn());
@@ -202,6 +203,29 @@ describe('BunchSpotDetail', () => {
       expect(toastAfterNavigation).toHaveBeenCalledWith('삭제되었거나 볼 수 없는 내용이에요'),
     );
     expect(back.mock.calls.length + replace.mock.calls.length).toBe(1);
+  });
+
+  it('지난 다시 받기가 볼 수 없음으로 실패한 채 다시 들어와도 새 응답이 정상이면 그대로 본다', async () => {
+    const client = createTestQueryClient();
+    client.setQueryData(sharedKeys.me(), { memberId: 'me', bunch: { id: 'b', name: '여행가조' } });
+    client.setQueryData(feedKeys.spot('71', 'b'), response(), { updatedAt: Date.now() - 5000 });
+    // 지난번 다시 받기가 404로 실패(받은 상세와 error가 함께 남음)
+    serve(() => fail(404, 'RESOURCE_001'));
+    await client
+      .fetchQuery({ ...spotDetailQueryOptions('71', 'b'), staleTime: 0 })
+      .catch(() => undefined);
+    expect(client.getQueryState(feedKeys.spot('71', 'b'))?.status).toBe('error');
+
+    // 그사이 다시 볼 수 있게 됨(뒤로·앞으로로 카드 확인 없이 다시 들어옴)
+    serve(() => ok(response()));
+    render(<BunchSpotDetail adId="71" />, { wrapper: createQueryWrapper(client) });
+
+    await waitFor(() =>
+      expect(client.getQueryState(feedKeys.spot('71', 'b'))?.status).toBe('success'),
+    );
+    expect(screen.getByRole('heading', { level: 1, name: '플로디스튜디오' })).toBeTruthy();
+    expect(toastAfterNavigation).not.toHaveBeenCalled();
+    expect(back.mock.calls.length + replace.mock.calls.length).toBe(0);
   });
 
   it('전에 받은 상세가 있으면 일시적인 다시 받기 실패에는 보던 내용을 그대로 둔다', async () => {

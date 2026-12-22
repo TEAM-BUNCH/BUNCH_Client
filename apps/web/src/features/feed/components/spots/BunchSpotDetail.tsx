@@ -37,7 +37,10 @@ export function BunchSpotDetail({ adId }: { adId: string }) {
 
   // 볼 수 없게 됐으면(404·403·400) 전에 받은 상세가 남아 있어도 떠남: 노출이 끝난 스팟에 콕하기·길찾기가 눌리지 않게(6.1.8 예외, PR #887 리뷰)
   // 그 밖의 실패는 받은 내용이 없을 때만 떠남(이미 받은 상세는 일시적인 다시 받기 실패에도 그대로 둠)
-  const unavailable = isUnavailableTarget(detail.error);
+  // 다시 받는 중(오프라인으로 멈춘 paused 포함)과 명의를 모를 때는 판단을 미룸: 받은 상세가 있으면 지난 실패의 error가 새 응답까지 남아,
+  // 뒤로·앞으로로 다시 들어오면 새 응답 전에 떠나게 됨(PR #887 리뷰)
+  const unavailable =
+    viewerId !== undefined && detail.fetchStatus === 'idle' && isUnavailableTarget(detail.error);
   const failed =
     !detail.data && !unavailable && (detail.isError || (viewer === undefined && viewerFailed));
   const left = useRef(false);
