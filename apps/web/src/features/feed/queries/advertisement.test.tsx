@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { http } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -6,6 +7,7 @@ import { server } from '@/mocks/server';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import { useAdKokMutation, useAdRecords } from './advertisement';
 import { feedKeys } from './keys';
+import { spotDetailQueryOptions } from './spotDetail';
 
 let requests: string[];
 beforeEach(() => {
@@ -86,5 +88,75 @@ describe('useAdKokMutation', () => {
       feedKeys.list('b'),
     );
     expect(feed?.pages[0]?.items[0]?.advertisement).toMatchObject({ pinned: false, pinId: null });
+  });
+
+  // 상세 화면처럼 상세 query를 구독한 채 콕함
+  const setupDetail = (updatedAt: number) => {
+    const client = createTestQueryClient();
+    client.setQueryData(feedKeys.spot('71', 'b'), ad({ pinned: false, pinId: null }), {
+      updatedAt,
+    });
+    const { result } = renderHook(
+      () => ({ detail: useQuery(spotDetailQueryOptions('71', 'b')), kok: useAdKokMutation() }),
+      { wrapper: createQueryWrapper(client) },
+    );
+    return { client, result };
+  };
+
+  it('진입 때 다시 받는 중에 콕하면 멈춘 받기를 콕이 끝난 뒤 다시 받는다', async () => {
+    let gets = 0;
+    server.use(
+      http.get('/api/feed/advertisements/:id', () => {
+        gets += 1;
+        // 첫 받기는 콕에 멈춰질 때까지 끝나지 않음
+        if (gets === 1) return new Promise<never>(() => undefined);
+        return ok({ ...ad({ pinned: true, pinId: 500 }), name: '플로디스튜디오 성수' });
+      }),
+      http.put('/api/feed/advertisements/:id/pin', () => ok({ id: 500 })),
+    );
+    // 1초보다 오래전에 받은 값이라 들어오면 다시 받음(refetchOnEntry)
+    const { client, result } = setupDetail(Date.now() - 5000);
+    await waitFor(() => expect(result.current.detail.fetchStatus).toBe('fetching'));
+
+    act(() => {
+      result.current.kok.mutate({ adId: '71', viewerId: 'b', pin: true });
+    });
+
+    await waitFor(() => expect(gets).toBe(2));
+    await waitFor(() =>
+      expect(client.getQueryData(feedKeys.spot('71', 'b'))).toMatchObject({
+        name: '플로디스튜디오 성수',
+        pinned: true,
+        pinId: 500,
+      }),
+    );
+  });
+
+  it('받는 중이 아니었으면 콕한 뒤 상세를 더 받지 않는다', async () => {
+    let gets = 0;
+    server.use(
+      http.get('/api/feed/advertisements/:id', () => {
+        gets += 1;
+        return ok(ad({ pinned: true, pinId: 500 }));
+      }),
+      http.put('/api/feed/advertisements/:id/pin', () => ok({ id: 500 })),
+    );
+    // 방금 받은 값이라 들어와도 다시 받지 않음
+    const { client, result } = setupDetail(Date.now());
+
+    act(() => {
+      result.current.kok.mutate({ adId: '71', viewerId: 'b', pin: true });
+    });
+
+    await waitFor(() => expect(result.current.kok.isSuccess).toBe(true));
+    expect(client.getQueryData(feedKeys.spot('71', 'b'))).toMatchObject({
+      pinned: true,
+      pinId: 500,
+    });
+    // onSettled는 성공 표시 전에 끝나 이 시점에 무효화 여부가 정해져 있음
+    const state = client.getQueryState(feedKeys.spot('71', 'b'));
+    expect(state?.isInvalidated).toBe(false);
+    expect(state?.fetchStatus).toBe('idle');
+    expect(gets).toBe(0);
   });
 });

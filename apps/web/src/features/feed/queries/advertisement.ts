@@ -82,7 +82,10 @@ export const useAdKokMutation = () => {
       const { adId } = vars;
       // 피드 받기는 취소하지 않음(다음 쪽 받기를 끊지 않게, 다시 받으면 서버 값으로 맞춰짐)
       // 상세는 한 건이라 진입 때 다시 받는 중이면 멈춤(늦게 온 옛 값이 바꾼 값을 덮지 않게)
-      void queryClient.cancelQueries({ queryKey: feedKeys.spot(adId, vars.viewerId), exact: true });
+      // 멈춘 받기는 콕이 끝난 뒤 다시 받음(사진·소개글 등 나머지가 옛 캐시로 남지 않게, PR #887 리뷰). 받는 중이 아니었으면 더 받지 않음
+      const spotKey = feedKeys.spot(adId, vars.viewerId);
+      const spotWasFetching = queryClient.isFetching({ queryKey: spotKey, exact: true }) > 0;
+      void queryClient.cancelQueries({ queryKey: spotKey, exact: true });
       // 되돌릴 값은 캐시마다 따로: 상세는 진입 때 새로 받아 피드보다 새 값일 수 있음(피드 값으로 덮으면 콕 ID를 잃음, PR #887 리뷰)
       const previousFeed = readAd(
         queryClient.getQueryData<InfiniteData<FeedPage>>(feedKeys.list(vars.viewerId)),
@@ -91,7 +94,7 @@ export const useAdKokMutation = () => {
       const previousSpot = readSpot(vars);
       // 취소는 콕 ID도 비움(옛 ID로 다시 취소하지 못하게)
       write(vars, adId, vars.pin ? { pinned: true } : { pinned: false, pinId: null });
-      return { previousFeed, previousSpot, adId };
+      return { previousFeed, previousSpot, adId, spotWasFetching };
     },
     onError: (error, vars, context) => {
       const gone = isAlreadyUnpinned(error, vars);
@@ -112,7 +115,15 @@ export const useAdKokMutation = () => {
         pinId === null ? { pinned: false, pinId: null } : { pinned: true, pinId },
       );
     },
-    onSettled: (_data, _error, vars) => refreshKoksWhenIdle(queryClient, vars.viewerId),
+    onSettled: (_data, _error, vars, context) => {
+      if (context?.spotWasFetching) {
+        void queryClient.invalidateQueries({
+          queryKey: feedKeys.spot(vars.adId, vars.viewerId),
+          exact: true,
+        });
+      }
+      return refreshKoksWhenIdle(queryClient, vars.viewerId);
+    },
   });
 };
 
