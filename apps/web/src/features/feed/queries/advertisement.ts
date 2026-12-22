@@ -165,7 +165,7 @@ const likeOfAd = (ad: AdResponse | undefined) => ad && likeStateOf(ad);
 /**
  * BUNCH SPOT 좋아요(지금 번치 명의, 6.1.5 상세 6·로직 6, 6.1.8 상세 동작 7). 누르면 피드 캐시(같은 광고의 모든 자리)와 상세 캐시를 함께 바로 바꾸고 서버에 보냄
  * 마지막 요청이 실패하면 캐시마다 기준값으로 되돌리고 공통 토스트(`meta.errorMessage`), 앞선 결과는 뒤에 누른 값을 덮지 않음(번들 좋아요 useBundleLikeMutation과 같은 규칙)
- * 응답 값으로 확정해 같은 번치의 다른 멤버가 그사이 누른 값에도 맞춤. 피드는 다시 받지 않고, 상세는 진입 때 받던 중이었을 때만 마지막 요청이 끝난 뒤 다시 받음
+ * 응답 값으로 확정해 같은 번치의 다른 멤버가 그사이 누른 값에도 맞춤. 누를 때 받는 중이던 피드·상세는 멈추고, 피드는 다시 받지 않으며 상세는 받던 중이었을 때만 마지막 요청이 끝난 뒤 다시 받음
  */
 export const useAdLikeMutation = () => {
   const queryClient = useQueryClient();
@@ -210,10 +210,13 @@ export const useAdLikeMutation = () => {
     mutationFn: ({ adId, liked }: AdLikeVariables) => setAdLike(adId, liked),
     meta: { errorMessage: FEED_MESSAGES.likeFailed },
     onMutate: (vars) => {
-      // 피드 받기는 취소하지 않고, 진입 때 다시 받는 상세만 멈춤(콕하기 useAdKokMutation과 같은 이유)
+      // 누르기 전에 시작한 피드·상세 받기를 멈춤(늦게 온 옛 값이 바꾼 값을 덮지 않게, 번들 좋아요 useBundleLikeMutation과 같음)
+      // 멈춘 받기는 그 자리에서 이전 캐시로 돌아가 바로 아래 낙관적 값이 덮이지 않음. 다음 쪽 받기도 멈추며, 다시 스크롤 끝에 닿으면 받음
+      // 상세를 받는 중이었으면 마지막 요청이 끝난 뒤 다시 받음(사진·소개글 등 나머지가 옛 캐시로 남지 않게)
       if (queryClient.isFetching({ queryKey: spotKey(vars), exact: true }) > 0) {
         refetchSpotAfterLikes.add(adLikeKey(vars));
       }
+      void queryClient.cancelQueries({ queryKey: feedKey(vars), exact: true });
       void queryClient.cancelQueries({ queryKey: spotKey(vars), exact: true });
       // 연달아 누른 첫 요청이면 누르기 전 값을 되돌릴 기준으로 남김
       if (!confirmedAdLikes.has(adLikeKey(vars))) confirmedAdLikes.set(adLikeKey(vars), read(vars));

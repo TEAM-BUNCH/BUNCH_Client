@@ -7,6 +7,7 @@ import { server } from '@/mocks/server';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import { useAdKokMutation, useAdLikeMutation, useAdRecords } from './advertisement';
+import { feedQueryOptions } from './feed';
 import { feedKeys } from './keys';
 import { spotDetailQueryOptions } from './spotDetail';
 
@@ -331,6 +332,58 @@ describe('useAdLikeMutation', () => {
     await waitFor(() =>
       expect(client.getQueryState(feedKeys.spot('71', '98'))?.isInvalidated).toBe(true),
     );
+  });
+
+  it('누르기 전에 시작한 피드 받기가 늦게 와도 확정된 좋아요를 덮지 않는다', async () => {
+    let feedGets = 0;
+    let finishFeed = () => {};
+    server.use(
+      // 누르기 전의 서버 값(빈 하트 3)을 늦게 돌려줌
+      http.get('/api/feed', () => {
+        feedGets += 1;
+        return new Promise<Response>((resolve) => {
+          finishFeed = () =>
+            resolve(
+              ok({
+                anchorTime: '2026-11-15T00:00:00Z',
+                canInteract: true,
+                size: 20,
+                bundleCount: 0,
+                items: [
+                  {
+                    type: 'ADVERTISEMENT',
+                    advertisement: ad({ likedByCurrentBunch: false, likeCount: 3 }),
+                  },
+                ],
+                nextCursor: null,
+                hasNext: false,
+                endReached: true,
+              }),
+            );
+        });
+      }),
+      http.put('/api/feed/advertisements/:id/like', () =>
+        ok({ advertisementId: 71, currentBunchId: 98, likedByCurrentBunch: true, likeCount: 4 }),
+      ),
+    );
+    const { client, result } = setup(
+      ad({ likedByCurrentBunch: false, likeCount: 3 }),
+      ad({ likedByCurrentBunch: false, likeCount: 3 }),
+    );
+    // 피드를 다시 받는 중(당겨서 새로고침 등)
+    void client
+      .fetchInfiniteQuery({ ...feedQueryOptions('98'), staleTime: 0 })
+      .catch(() => undefined);
+    await waitFor(() => expect(feedGets).toBe(1));
+
+    act(() => result.current.mutate({ adId: '71', liked: true, viewerId: '98' }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    finishFeed();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    expect(feedAd(client)).toMatchObject({ likedByCurrentBunch: true, likeCount: 4 });
+    // 멈춘 피드를 다시 받지는 않음(응답 값으로 확정)
+    expect(feedGets).toBe(1);
   });
 
   it('서버의 지금 번치가 화면 명의와 다르면 명의·피드·상세를 다시 받게 한다', async () => {
