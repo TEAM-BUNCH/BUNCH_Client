@@ -5,6 +5,7 @@ import { ConfirmSheet } from '@app/design-system/web';
 import Image, { type StaticImageData } from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import placeHidden from '@/shared/assets/images/empty/place-hidden.svg';
+import { isNativeShell } from '@/shared/bridge/client';
 import { useScreenOverlay } from '@/shared/hooks/overlay/useScreenOverlay';
 import { useReducedMotion } from '@/shared/hooks/useReducedMotion';
 import type { FeedAd } from '../lib/types';
@@ -16,11 +17,14 @@ import { useHideAdMutation } from '../queries/advertisement';
 // 숨김 안내를 보여 주는 시간(기능명세서 6.1.6 상세 4 「3초 뒤 자동으로 사라짐」)과, 그 뒤 카드가 접히며 사라지는 시간(요청 값, Figma에 없음)
 const HIDDEN_NOTICE_MS = 3000;
 const COLLAPSE_MS = 400;
+// 외부 링크 연타는 첫 탭만(기능명세 6.1.5 예외)
+const LINK_TAP_GUARD_MS = 400;
 
 /**
  * 피드 광고 카드(기능명세서 6.1.5~6.1.6, Figma `5081:51444`·`5367:102664`): 콕하기와 더보기 → 확인 시트 → 숨김 안내 → 접히며 사라짐
  * 콕은 명세 022·009, 숨김은 명세 023(숨긴 광고는 서버가 피드에서 뺌)
  * 절반 이상이 0.5초 넘게 보이면 노출(`onSeen`). 콕하기·더보기 밖을 누르면 BUNCH SPOT 상세로(`onOpen`, 6.1.5 상세 동작 5, IMP-005)
+ * 상세를 꺼 둔 동안(`detailEnabled` false, #896)은 외부 링크를 열고 클릭을 셈(`onLinkOpen`)
  * 카드 전체가 상세 첫 사진 자리로 옮겨 가는 hero는 번들 카드와 같음(AppTransitions)
  */
 export function FeedAdCard({
@@ -30,6 +34,8 @@ export function FeedAdCard({
   heroKey,
   onOpen,
   onPrefetch,
+  detailEnabled = true,
+  onLinkOpen,
 }: {
   ad: FeedAd;
   /** 다 사라졌을 때. 초점이 카드에 있었는지를 함께 알림 */
@@ -42,6 +48,10 @@ export function FeedAdCard({
   onOpen: (_ad: FeedAd) => void;
   /** 카드에 손가락이 닿을 때(상세 미리 받기) */
   onPrefetch?: ((_ad: FeedAd) => void) | undefined;
+  /** false면 상세 대신 카드를 눌러 외부 링크를 엶(BUNCH_SPOT_DETAIL_ENABLED, #896) */
+  detailEnabled?: boolean | undefined;
+  /** 외부 링크를 열 때(클릭 기록) */
+  onLinkOpen?: ((_adId: string) => void) | undefined;
 }) {
   const { picked: isPicked, pick } = useAdPick(ad);
   const hide = useHideAdMutation();
@@ -52,6 +62,7 @@ export function FeedAdCard({
   const [sheetClosed, setSheetClosed] = useState(true);
   const openOverlay = useScreenOverlay();
   const cardRef = useRef<HTMLElement>(null);
+  const lastLinkTap = useRef(0);
 
   // 더보기 버튼이 사라지므로 초점을 숨김 카드로 옮김(응답을 기다리는 사이 다른 곳으로 옮겼으면 그대로)
   useEffect(() => {
@@ -126,6 +137,27 @@ export function FeedAdCard({
     );
   };
 
+  // 상세가 꺼져 있으면 이전처럼 외부 링크를 엶(쉘은 앱 밖 이동을 가로채 앱 밖 브라우저로, 브라우저는 새 탭)
+  const linkUrl = ad.linkUrl;
+  const linkOpen = linkUrl
+    ? {
+        label: text.adLinkLabel(ad.title, !isNativeShell()),
+        onClick: () => {
+          const now = Date.now();
+          if (now - lastLinkTap.current < LINK_TAP_GUARD_MS) return;
+          lastLinkTap.current = now;
+          onLinkOpen?.(ad.id);
+          if (isNativeShell()) window.location.assign(linkUrl);
+          else window.open(linkUrl, '_blank', 'noopener,noreferrer');
+        },
+      }
+    : undefined;
+  const detailOpen = {
+    label: text.spotOpenLabel(ad.title),
+    onClick: () => onOpen(ad),
+    onPointerDown: () => onPrefetch?.(ad),
+  };
+
   return (
     // 높이를 0으로 접고 목록 간격(32)만큼 위로 당겨, 항목이 빠질 때 아래 내용이 튀지 않게 함
     <li
@@ -165,15 +197,7 @@ export function FeedAdCard({
             onMore={openHideConfirm}
             ref={seenRef}
             // 숨기는 중에는 열지 않음. 카드에 손가락이 닿을 때 상세를 미리 받기 시작
-            open={
-              hide.isPending
-                ? undefined
-                : {
-                    label: text.spotOpenLabel(ad.title),
-                    onClick: () => onOpen(ad),
-                    onPointerDown: () => onPrefetch?.(ad),
-                  }
-            }
+            open={hide.isPending ? undefined : detailEnabled ? detailOpen : linkOpen}
             heroKey={heroKey}
             aria-busy={hide.isPending || undefined}
           />

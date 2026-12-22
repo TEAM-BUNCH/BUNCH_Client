@@ -17,6 +17,12 @@ const toast = vi.fn();
 const onGone = vi.fn();
 const onOpen = vi.fn();
 const onPrefetch = vi.fn();
+const onLinkOpen = vi.fn();
+const shell = { inShell: false };
+vi.mock('@/shared/bridge/client', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isNativeShell: () => shell.inShell,
+}));
 vi.mock('@app/design-system', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   toast: (...args: unknown[]) => {
@@ -26,6 +32,7 @@ vi.mock('@app/design-system', async (importOriginal) => ({
 
 // 서버의 광고 콕 상태와 받은 요청
 let kok: { pinned: boolean; pinId: number | null };
+let link: string | null;
 let requests: string[];
 const serveAd = () =>
   server.use(
@@ -44,6 +51,7 @@ const serveAd = () =>
               introduction: '도자기 원데이 클래스',
               photoUrl: '/ad.jpg',
               tags: [],
+              externalLink: link,
               place: { provider: 'kakao', externalId: 'ad-71', name: '플로디스튜디오' },
               ...kok,
               canPin: true,
@@ -72,7 +80,13 @@ const serveAd = () =>
   );
 
 // 피드 화면처럼 피드 캐시의 광고를 카드에 넘김
-function Harness({ viewerId }: { viewerId: string | null }) {
+function Harness({
+  viewerId,
+  detailEnabled,
+}: {
+  viewerId: string | null;
+  detailEnabled?: boolean | undefined;
+}) {
   const { data } = useInfiniteQuery(feedQueryOptions(viewerId));
   const entry = data && toFeedEntries(data.pages)[0];
   return (
@@ -84,16 +98,20 @@ function Harness({ viewerId }: { viewerId: string | null }) {
           onGone={onGone}
           onOpen={onOpen}
           onPrefetch={onPrefetch}
+          detailEnabled={detailEnabled}
+          onLinkOpen={onLinkOpen}
         />
       ) : null}
     </ul>
   );
 }
 
-const render$ = (bunch: { id: string; name: string } | null) => {
+const render$ = (bunch: { id: string; name: string } | null, detailEnabled?: boolean) => {
   const client = createTestQueryClient();
   client.setQueryData(sharedKeys.me(), { memberId: 'me', bunch });
-  render(<Harness viewerId={bunch?.id ?? null} />, { wrapper: createQueryWrapper(client) });
+  render(<Harness viewerId={bunch?.id ?? null} detailEnabled={detailEnabled} />, {
+    wrapper: createQueryWrapper(client),
+  });
   return client;
 };
 
@@ -124,7 +142,10 @@ beforeEach(() => {
   onGone.mockClear();
   onOpen.mockClear();
   onPrefetch.mockClear();
+  onLinkOpen.mockClear();
+  shell.inShell = false;
   kok = { pinned: false, pinId: null };
+  link = 'https://example.com/ad-71';
   requests = [];
   serveAd();
   clearHiddenAds();
@@ -389,5 +410,55 @@ describe('FeedAdCard', () => {
     await openConfirm(user);
     expect(onOpen).not.toHaveBeenCalled();
     expect(onPrefetch).not.toHaveBeenCalled();
+  });
+
+  it('상세가 꺼져 있으면 카드를 눌러 외부 링크를 새 탭으로 열고 한 번만 세며, 콕하기는 그대로다', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    render$({ id: 'b', name: '여행가조' }, false);
+    const user = userEvent.setup();
+    const link = await screen.findByRole('button', {
+      name: '플로디스튜디오 링크 열기, 새 탭에서 열림',
+    });
+    expect(screen.getByRole('button', { name: '콕하기' })).toBeTruthy();
+
+    await user.dblClick(link);
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledWith('https://example.com/ad-71', '_blank', 'noopener,noreferrer');
+    expect(onLinkOpen).toHaveBeenCalledTimes(1);
+    expect(onLinkOpen).toHaveBeenCalledWith('71');
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(onPrefetch).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+
+  it('상세가 꺼져 있고 쉘이면 같은 창 이동으로 외부 링크를 연다(쉘이 앱 밖으로 넘김)', async () => {
+    shell.inShell = true;
+    render$({ id: 'b', name: '여행가조' }, false);
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', { name: '플로디스튜디오 링크 열기' });
+    // 피드를 받은 뒤에만 바꿈(요청 주소가 location을 씀)
+    const assign = vi.fn();
+    const location = vi
+      .spyOn(window, 'location', 'get')
+      .mockReturnValue({ ...window.location, assign });
+    try {
+      await user.click(button);
+    } finally {
+      location.mockRestore();
+    }
+
+    expect(assign).toHaveBeenCalledWith('https://example.com/ad-71');
+    expect(onLinkOpen).toHaveBeenCalledWith('71');
+  });
+
+  it('상세가 꺼져 있고 링크가 없으면 카드를 누를 수 없고 세지 않는다', async () => {
+    link = null;
+    serveAd();
+    render$({ id: 'b', name: '여행가조' }, false);
+    await screen.findByRole('button', { name: /더보기/ });
+
+    expect(screen.queryByRole('button', { name: /링크 열기|자세히 보기/ })).toBeNull();
+    expect(onLinkOpen).not.toHaveBeenCalled();
   });
 });
