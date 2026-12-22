@@ -23,7 +23,7 @@ const PHOTO_CLIP = {
 // 모바일은 세로 사진을 따로 씀(시안 M09-1)
 const PHOTO = {
   desktop: { src: photoDesktop, width: 1024, height: 1024 },
-  mobile: { src: photoMobile, width: 1024, height: 1505 },
+  mobile: { src: photoMobile, width: 697, height: 1024 },
 };
 
 const TITLE_CLASS =
