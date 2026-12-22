@@ -17,7 +17,7 @@ const placeSchema = z.object({
   address: z.string().nullish(),
 });
 
-// photoUrls·description은 BUNCH SPOT 상세(6.1.8)에 필요한 값으로, 실서버 필드 이름은 확인 전(가짜 서버 기준)
+// 계약 미연결: Swagger AdvertisementResponse에 BUNCH SPOT 상세(6.1.8)의 photoUrls·description이 없음(실서버 필드 이름 확인 전, 가짜 서버 기준)
 export const advertisementSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
