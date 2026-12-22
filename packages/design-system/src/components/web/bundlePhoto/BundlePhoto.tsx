@@ -5,6 +5,8 @@ import { cn } from '../../../utils';
 import { ProfileImage } from '../../core/profileImage';
 import { BundleInfo, type BundleInfoProps } from '../bundleInfo';
 import { PageCounter } from '../pageCounter';
+import { PhotoCarousel } from '../photoCarousel';
+import { PhotoSlide } from '../photoSlide';
 import { PickAvatars } from './PickAvatars.internal';
 
 export type BundlePhotoItem = {
@@ -32,9 +34,9 @@ export type BundlePhotoProps = Omit<ComponentProps<'div'>, 'children'> & {
   author?:
     | { name: string; imageSrc?: string | undefined; time: string; onClick: () => void }
     | undefined;
-  /** 사진을 눌렀을 때(피드 카드 → 번들 상세). 넘긴 사진 순번(0부터)을 받음 */
+  /** 사진을 눌렀을 때(피드 카드 → 번들 상세). 넘긴 사진 순번(0부터)을 받음. thumbnail 전용 */
   onPhotoClick?: ((_index: number) => void) | undefined;
-  /** 사진 버튼의 접근성 이름. 기본값 「번들 사진 N/전체 열기」 */
+  /** 사진 버튼의 접근성 이름. 기본값 「번들 사진 N/전체 열기」. thumbnail 전용 */
   photoLabel?: ((_index: number, _total: number) => string) | undefined;
   /**
    * 화면 전환에서 다른 화면의 같은 키 요소와 이어 그릴 공유 요소 키(앱의 SSGOI hero)
@@ -56,6 +58,7 @@ const TOP_SCRIM = 'linear-gradient(to bottom, rgba(0,0,0,0.3) 25.55%, rgba(0,0,0
 /**
  * 번들 사진(Figma `Bundle Photo Card`·`Bundle Photo`): 4:5 사진을 좌우로 넘기고 오른쪽 아래에 「현재/전체」
  * thumbnail은 둥근 카드이고 첫 사진(`Type=Info`)에 번치·제목·위치·날짜를 얹으며 그때는 순번을 숨김. 사진이 1장이어도 숨김
+ * detail은 `PhotoCarousel`에 사진마다 pick 얼굴을 얹음
  */
 export const BundlePhoto = ({
   photos,
@@ -70,13 +73,24 @@ export const BundlePhoto = ({
   ...props
 }: BundlePhotoProps) => {
   const [current, setCurrent] = useState(0);
-  // 불러오지 못한 주소의 사진은 숨겨 iOS 깨진 이미지 표시(파란 물음표) 대신 칸 바탕을 보임. 새 주소를 받으면 다시 보임
-  const [failedSrcs, setFailedSrcs] = useState<readonly string[]>([]);
-  // hero 출발 사진을 받은 뒤에는 lazy 해제: lazy 원본의 복사본은 한두 프레임 빈 칸으로 그려져 흰 깜빡임(#763, 바로 받는 위 3장은 정상)
-  const [heroLoaded, setHeroLoaded] = useState(false);
-  const thumbnail = variant === 'thumbnail';
   const total = photos.length;
-  const cover = thumbnail && (info || author);
+  const cover = info || author;
+
+  if (variant === 'detail') {
+    return (
+      <PhotoCarousel
+        photos={photos}
+        label="번들 사진"
+        heroKey={heroKey}
+        priority={priority}
+        renderOverlay={(photo) =>
+          photo.pickers?.length ? <PickAvatars pickers={photo.pickers} /> : null
+        }
+        className={className}
+        {...props}
+      />
+    );
+  }
 
   const handleScroll = (element: HTMLDivElement) => {
     const index = Math.round(element.scrollLeft / element.clientWidth);
@@ -87,57 +101,29 @@ export const BundlePhoto = ({
   return (
     <div
       // thumbnail 루트도 사진과 같은 둥근 모서리로 잘라 둠: 화면 전환(hero)은 overflow를 자르는 요소의 radius만 읽어 전환 중에도 둥글게
-      className={cn('relative w-full', thumbnail && 'rounded-r10 overflow-hidden', className)}
-      data-hero-enter-key={thumbnail ? heroKey : undefined}
+      className={cn('rounded-r10 relative w-full overflow-hidden', className)}
+      data-hero-enter-key={heroKey}
       {...props}
     >
       <div
-        onScroll={thumbnail ? (event) => handleScroll(event.currentTarget) : undefined}
+        onScroll={(event) => handleScroll(event.currentTarget)}
         // 사진 버튼이 없으면 목록 자체에 초점을 줘 방향키로 넘김
         tabIndex={onPhotoClick ? undefined : 0}
         aria-label={onPhotoClick ? undefined : '번들 사진'}
         role={onPhotoClick ? undefined : 'group'}
-        className={cn(
-          'focus-visible:outline-border-brand flex snap-x snap-mandatory scrollbar-none overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:-outline-offset-2',
-          // 상세는 카드 폭 = 화면 - 좌우 16, 카드 사이 8이라 옆 사진이 살짝 보임(Figma `5367:109055`)
-          thumbnail ? 'rounded-r10' : 'gap-s4 px-padding-p8 scroll-px-padding-p8',
-        )}
+        className="focus-visible:outline-border-brand rounded-r10 flex snap-x snap-mandatory scrollbar-none overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:-outline-offset-2"
       >
         {photos.map((photo, index) => (
-          <div
+          <PhotoSlide
             // 순서로 둠: 주소로 두면 미리보기(카드 표지) → 상세 원본으로 바뀔 때 칸이 새로 생겨 디코딩 전 한 프레임 빔(#678 실기기 녹화)
-            // 사진 순서는 정해져 있고 불러오기 실패 표시는 주소 기준(failedSrcs)
             key={index}
-            data-hero-exit-key={!thumbnail && index === 0 ? heroKey : undefined}
-            // 화면 전환이 사진 대신 이 대체 이미지를 기다리게 알림(앱의 hero 가드)
-            data-hero-placeholder={photo.placeholderSrc}
-            // 사진을 받기 전 칸은 스켈레톤 색(hero가 사진을 기다리다 상한을 넘겨도 흰 칸으로 남지 않게), 대신 보일 이미지가 있으면 그 위에
-            className={cn(
-              'bg-surface-secondary relative aspect-4/5 w-full shrink-0 snap-center snap-always overflow-hidden bg-cover bg-center',
-              !thumbnail && 'rounded-r10',
-              // 태블릿 피드 카드는 가로로 긴 비율(앱스토어 아이패드 화면 기준 약 5:3)
-              thumbnail && 'tablet:aspect-5/3',
-            )}
-            style={
-              photo.placeholderSrc
-                ? { backgroundImage: `url(${JSON.stringify(photo.placeholderSrc)})` }
-                : undefined
-            }
+            photo={photo}
+            first={index === 0}
+            heroKey={heroKey}
+            priority={priority}
+            // 태블릿 피드 카드는 가로로 긴 비율(앱스토어 아이패드 화면 기준 약 5:3)
+            className="tablet:aspect-5/3"
           >
-            <img
-              src={photo.src}
-              alt={photo.alt ?? ''}
-              // hero로 이어지는 첫 사진은 decoding 없음(SSGOI 데모와 같게, async면 복사본·돌아온 카드가 decode 전까지 빔, #573)
-              decoding={heroKey && index === 0 ? undefined : 'async'}
-              loading={index === 0 && (priority !== false || heroLoaded) ? undefined : 'lazy'}
-              fetchPriority={index === 0 && priority ? 'high' : undefined}
-              onLoad={index === 0 && heroKey ? () => setHeroLoaded(true) : undefined}
-              data-failed={failedSrcs.includes(photo.src) || undefined}
-              onError={() =>
-                setFailedSrcs((list) => (list.includes(photo.src) ? list : [...list, photo.src]))
-              }
-              className="absolute inset-0 size-full object-cover data-failed:opacity-0"
-            />
             {cover && index === 0 && author ? (
               // 화면 순서대로 사진 버튼보다 먼저 초점이 오게 앞에 둠. 그라데이션 위로 z-10
               <div className="pt-padding-p8 px-padding-p8 pointer-events-none absolute inset-x-0 top-0 z-10 flex">
@@ -196,18 +182,10 @@ export const BundlePhoto = ({
                 ) : null}
               </>
             ) : null}
-            {!thumbnail && photo.pickers?.length ? <PickAvatars pickers={photo.pickers} /> : null}
-            {!thumbnail && total > 1 ? (
-              <PageCounter
-                current={index + 1}
-                total={total}
-                className="right-padding-p8 bottom-padding-p8 pointer-events-none absolute"
-              />
-            ) : null}
-          </div>
+          </PhotoSlide>
         ))}
       </div>
-      {thumbnail && total > 1 && current !== 0 ? (
+      {total > 1 && current !== 0 ? (
         <PageCounter
           current={current + 1}
           total={total}
