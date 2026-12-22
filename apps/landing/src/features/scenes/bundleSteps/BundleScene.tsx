@@ -8,7 +8,7 @@ const DOT_GLOW = `0 0 ${stagePx(10)} ${stagePx(3)} rgb(255 255 255 / 70%), 0 0 $
 // 문구가 제목과 폰에 닿기 전에 흐려지는 자리
 const LIST_FADE: Record<StageLayout, [number, number, number, number]> = {
   desktop: [384.5, 435.5, 686.5, 836.5],
-  mobile: [163, 177, 250, 268],
+  mobile: [218, 232, 305, 323],
 };
 
 const getListMask = (layout: StageLayout) => {
@@ -60,12 +60,12 @@ function StepLine({ hasProgress = true }: { hasProgress?: boolean }) {
       {hasProgress && (
         <div
           data-bundle="progress"
-          className="desktop:top-355.5 desktop:left-791.5 desktop:h-94 absolute top-134 left-30 h-60 w-1 origin-bottom bg-linear-to-b from-transparent via-white/85 via-35% to-white will-change-transform"
+          className="desktop:top-355.5 desktop:left-791.5 desktop:h-94 absolute top-189 left-30 h-60 w-1 origin-bottom bg-linear-to-b from-transparent via-white/85 via-35% to-white will-change-transform"
         />
       )}
       <div
         data-bundle="dot"
-        className="bg-surface-primary desktop:top-442.5 desktop:left-785 absolute top-187 left-23.5 z-10 size-14 rounded-full"
+        className="bg-surface-primary desktop:top-442.5 desktop:left-785 absolute top-242 left-23.5 z-10 size-14 rounded-full"
         style={{ boxShadow: DOT_GLOW }}
       />
     </div>
@@ -86,7 +86,7 @@ function Phone({ phone, phoneLabel, layout }: PhoneProps) {
   return (
     <div
       data-bundle="phone"
-      className="desktop:top-115.5 desktop:left-198 desktop:w-440 desktop:rounded-r13 rounded-r10 absolute top-286 left-73 w-260 origin-top overflow-hidden will-change-transform"
+      className="desktop:top-115.5 desktop:left-198 desktop:w-440 desktop:rounded-r13 rounded-r10 absolute top-338 left-73 w-260 origin-top overflow-hidden will-change-transform"
     >
       <Image
         src={phone[layout]}
@@ -123,14 +123,14 @@ function StepCopy({ layout, stillIndex }: StepCopyProps) {
     <div data-bundle="copy" className="absolute inset-0 break-keep whitespace-pre-line">
       <h2
         aria-hidden={(isStill && stillIndex > 0) || undefined}
-        className="typography-title-3-medium desktop:typography-heading-1-medium desktop:top-278.5 desktop:left-843 absolute top-89 left-73"
+        className="typography-title-3-medium desktop:typography-heading-1-medium desktop:top-278.5 desktop:left-843 absolute top-144 left-73"
       >
         {'함께 보낸 하루를,\n하나의 번들로'}
       </h2>
       <div className="absolute inset-0" style={{ maskImage: mask, WebkitMaskImage: mask }}>
         <ol
           data-bundle="list"
-          className="desktop:top-436.5 desktop:left-843 desktop:w-279 absolute top-183 left-73 w-286"
+          className="desktop:top-436.5 desktop:left-843 desktop:w-279 absolute top-238 left-73 w-286"
           style={isStill ? { transform: `translateY(${-25 * stillIndex}%)` } : undefined}
         >
           {BUNDLE_STEPS.map(({ title, text }, index) => (

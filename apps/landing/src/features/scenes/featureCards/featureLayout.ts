@@ -16,7 +16,8 @@ type FeatureCard = {
   name: FeatureName;
   color: string;
   title: string[];
-  text: string[];
+  /** 배치마다 줄바꿈이 다르면 배치별로 나눔 */
+  text: string[] | Record<StageLayout, string[]>;
   place: Record<StageLayout, Place>;
 };
 
@@ -38,7 +39,10 @@ export const FEATURE_CARDS: FeatureCard[] = [
     name: 'invite',
     color: 'bg-primitive-bunch-400',
     title: ['초대 링크 하나로', '간편하게 시작해요'],
-    text: ['공개부터 비공개까지.', '우리의 기록을 누구와 나눌지', '직접 정할 수 있어요.'],
+    text: {
+      desktop: ['번치를 만들고 초대 링크를 공유해', '함께하고 싶은 사람들을 초대해 보세요.'],
+      mobile: ['번치를 만들고 초대 링크를 공유해', '함께하고 싶은 사람들을', '초대해 보세요.'],
+    },
     place: {
       desktop: { left: 813, top: 54 + DESKTOP_TOP, width: 507, height: 368 },
       mobile: { left: 16, top: 416, width: 343, height: 243.16 },

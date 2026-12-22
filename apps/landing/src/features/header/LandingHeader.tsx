@@ -30,9 +30,15 @@ export function LandingHeader() {
         <a
           href={APP_STORE_URL}
           aria-label="App Store에서 받기"
-          className="bg-surface-primary text-primitive-gray-800 typography-label-3-medium desktop:typography-label-1-medium desktop:h-50 desktop:gap-6 desktop:pr-18 desktop:pl-16 relative flex h-38 items-center gap-4 rounded-full px-12 whitespace-nowrap before:absolute before:inset-x-0 before:-inset-y-4"
+          className="bg-surface-primary text-primitive-gray-800 typography-label-3-medium desktop:typography-label-2-medium desktop:h-38 desktop:gap-6 desktop:pr-16 desktop:pl-12 relative flex h-34 items-center gap-4 rounded-full px-12 whitespace-nowrap before:absolute before:inset-x-0 before:-inset-y-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          <Image src="/icons/apple.svg" alt="" width={20} height={20} className="size-20" />
+          <Image
+            src="/icons/apple.svg"
+            alt=""
+            width={18}
+            height={18}
+            className="desktop:size-18 size-16"
+          />
           <span>
             App Store<span className="desktop:inline hidden">에서 받기</span>
           </span>

@@ -53,7 +53,7 @@ function FeatureCards({ layout, rise }: { layout: StageLayout; rise: number }) {
                   <Lines lines={title} />
                 </h2>
                 <p className="typography-caption-3-regular desktop:typography-body-2-regular desktop:mt-10 mt-8">
-                  <Lines lines={text} />
+                  <Lines lines={Array.isArray(text) ? text : text[layout]} />
                 </p>
               </div>
               <div aria-hidden="true">

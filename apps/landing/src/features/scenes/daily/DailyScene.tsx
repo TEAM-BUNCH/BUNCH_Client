@@ -87,7 +87,7 @@ function Heading({ isRepeat = false }: { isRepeat?: boolean }) {
   return (
     <h2
       aria-hidden={isRepeat || undefined}
-      className="typography-title-3-medium desktop:typography-heading-1-medium desktop:top-121.5 desktop:left-122 absolute top-72 left-16 whitespace-pre-line"
+      className="typography-title-3-medium desktop:typography-heading-1-medium desktop:top-121.5 desktop:left-122 absolute top-144 left-16 whitespace-pre-line"
     >
       {'다른 번치들의 일상에서\n우리의 다음 약속을'}
     </h2>
@@ -101,7 +101,7 @@ function Bar({ place, fill, turned }: BarProps) {
     <div
       aria-hidden="true"
       data-daily="track"
-      className={`bg-primitive-gray-700 desktop:top-295.5 absolute top-166 h-1 origin-left ${place}`}
+      className={`bg-primitive-gray-700 desktop:top-295.5 absolute top-238 h-1 origin-left ${place}`}
       style={turned ? { transform: turned } : undefined}
     >
       <div
@@ -124,7 +124,7 @@ function Copy({ index, still }: CopyProps) {
     <div
       data-daily="copy"
       aria-hidden={isOff || undefined}
-      className={`absolute top-191 left-16 whitespace-pre-line ${CARD_PLACE[index]?.copy ?? ''}`}
+      className={`absolute top-263 left-16 whitespace-pre-line ${CARD_PLACE[index]?.copy ?? ''}`}
     >
       <div data-daily="head" className={isOff ? 'opacity-40' : undefined}>
         <p className="typography-label-2-medium desktop:typography-label-1-medium text-primitive-gray-500">
@@ -152,7 +152,7 @@ function Phone({ index, layout, isStill = false }: PhoneProps) {
   return (
     <div
       data-daily="phone"
-      className={`rounded-r10 desktop:rounded-r11 desktop:w-205.5 absolute top-371 left-179 w-180 overflow-hidden will-change-transform ${isStill ? '' : 'opacity-0'} ${CARD_PLACE[index]?.phone ?? ''}`}
+      className={`rounded-r10 desktop:rounded-r11 desktop:w-205.5 absolute top-443 left-179 w-180 overflow-hidden will-change-transform ${isStill ? '' : 'opacity-0'} ${CARD_PLACE[index]?.phone ?? ''}`}
     >
       <Image
         src={card.phone[layout]}
