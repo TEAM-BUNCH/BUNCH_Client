@@ -423,6 +423,11 @@ export const createSeed = (): MockDbState => ({
   ],
   koks: KOK_SEEDS,
   hiddenAdIds: [],
+  // 플로디스튜디오(71)에 공개 번치(3)·책방산책(4)이 누른 좋아요(지금 번치는 누르지 않음)
+  adLikes: [
+    { bunchId: MOCK_EXTERNAL_BUNCH_IDS.public, advertisementId: 71 },
+    { bunchId: MOCK_EXTERNAL_BUNCH_IDS.private, advertisementId: 71 },
+  ],
   lastKokId: KOK_SEEDS.length,
   // 「가평 첫 캠핑」 댓글: 캠핑러버 관리자의 원댓글과 내 답글, 삭제된 원댓글, 차단한 번치(야간러너스)의 원댓글(목록·수에서 빠짐), 내 원댓글
   socialComments: [

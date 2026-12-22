@@ -88,4 +88,61 @@ describe('가짜 서버 피드 광고', () => {
       code: 'BUNCH_010',
     });
   });
+
+  describe('좋아요', () => {
+    type Like = { likedByCurrentBunch: boolean; likeCount: number };
+
+    it('지금 번치 명의로 한 번만 반영하고(반복해도 같음), 취소하면 빠지며 피드·상세가 같은 값이다', async () => {
+      const start = (await call<Like>('GET', '/feed/advertisements/71')).data;
+      expect(start).toMatchObject({ likedByCurrentBunch: false, likeCount: 2 });
+
+      const liked = await call<Like & { advertisementId: number; currentBunchId: number }>(
+        'PUT',
+        '/feed/advertisements/71/like',
+      );
+      expect(liked.data).toMatchObject({
+        advertisementId: 71,
+        currentBunchId: MOCK_BUNCH_ID,
+        likedByCurrentBunch: true,
+        likeCount: 3,
+      });
+      expect((await call<Like>('PUT', '/feed/advertisements/71/like')).data.likeCount).toBe(3);
+      expect((await call<Like>('GET', '/feed/advertisements/71')).data).toMatchObject({
+        likedByCurrentBunch: true,
+        likeCount: 3,
+      });
+      expect((await feedAds())[0]).toMatchObject({ likedByCurrentBunch: true, likeCount: 3 });
+
+      expect((await call<Like>('DELETE', '/feed/advertisements/71/like')).data).toMatchObject({
+        likedByCurrentBunch: false,
+        likeCount: 2,
+      });
+      expect((await call<Like>('DELETE', '/feed/advertisements/71/like')).data.likeCount).toBe(2);
+    });
+
+    it('없거나 숨긴 광고는 404, 소속 번치가 없으면 409', async () => {
+      expect(await call('PUT', '/feed/advertisements/1/like')).toMatchObject({
+        status: 404,
+        code: 'RESOURCE_001',
+      });
+      await call('PUT', '/feed/advertisements/71/hide');
+      expect(await call('PUT', '/feed/advertisements/71/like')).toMatchObject({ status: 404 });
+      mockDb.update((state) => ({
+        ...state,
+        hiddenAdIds: [],
+        memberships: state.memberships.filter(
+          (item) => item.bunchId !== MOCK_BUNCH_ID && item.bunchId !== MOCK_SECOND_BUNCH_ID,
+        ),
+      }));
+      // 소속 번치가 없어도 수는 보임
+      expect((await call<Like>('GET', '/feed/advertisements/71')).data).toMatchObject({
+        likedByCurrentBunch: false,
+        likeCount: 2,
+      });
+      expect(await call('DELETE', '/feed/advertisements/71/like')).toMatchObject({
+        status: 409,
+        code: 'BUNCH_010',
+      });
+    });
+  });
 });
