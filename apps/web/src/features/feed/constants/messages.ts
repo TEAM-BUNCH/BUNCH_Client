@@ -108,9 +108,20 @@ export const FEED_MESSAGES = {
   adHide: '숨기기',
   adHideTitle: '이 장소를 숨길까요?',
   adHiding: '장소를 숨기는 중이에요',
-  // 사진 영역 링크 이름(화면 읽기용, 명세에 문구 없음)
+  // BUNCH SPOT 카드·상세 위쪽 문구(6.1.5 상세 2, IMP-005 고정 문구)
+  spotTagline: '여기서 뭉쳐봐요!',
+  spotBadge: 'BUNCH SPOT',
+  // 상세가 꺼져 있을 때 카드 버튼 이름(화면 읽기용, 명세에 문구 없음, #896)
   adLinkLabel: (title: string, newTab: boolean) =>
     newTab ? `${title} 링크 열기, 새 탭에서 열림` : `${title} 링크 열기`,
+  // 카드 버튼 이름(화면 읽기용, 명세에 문구 없음)
+  spotOpenLabel: (title: string) => `${title} 자세히 보기`,
+  spotPhotos: '장소 사진',
+  spotAboutLabel: '장소 소개',
+  spotLoading: '장소 정보를 불러오는 중이에요',
+  // 상세 하단 「길찾기」(6.1.8). 브라우저는 새 탭이라 화면 읽기용으로 알림
+  spotDirections: '길찾기',
+  spotDirectionsNewTab: '새 탭에서 열림',
   adHiddenCardLabel: (title: string) => `광고 ${title}, 장소를 숨김 처리 했어요`,
   adHideDescription:
     'BUNCH 팀이 번치가 모이기 좋은 곳을 직접 골라 소개해요.\n현재 업체로부터 비용을 받고 있지 않아요.',
