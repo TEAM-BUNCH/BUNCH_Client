@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import Image from 'next/image';
-import photo from '@/assets/photo15.webp';
+import photoDesktop from '@/assets/photo15.webp';
+import photoMobile from '@/assets/photo15Mobile.webp';
 import { stagePx, type StageLayout } from '@/lib/stage';
 import {
   MARK_SHAPES,
@@ -19,9 +20,11 @@ const PHOTO_CLIP = {
   clipPath: `inset(calc((1 - var(--photo-grow)) * (50% - ${stagePx(3)})) round calc(0.14 * min(100vw, 100lvh) * var(--photo-corner)))`,
 } as CSSProperties;
 
-// 모바일은 PC 장면(1440×883)을 그대로 줄여 가운데만 보이므로 사진도 PC 비율 상자로 채움(시안 M09)
-const PHOTO_FIT =
-  'absolute top-1/2 left-1/2 h-lvh w-[calc(100lvh*1440/883)] max-w-none -translate-1/2 desktop:static desktop:size-full desktop:translate-none';
+// 모바일은 세로 사진을 따로 씀(시안 M09-1)
+const PHOTO = {
+  desktop: { src: photoDesktop, width: 1024, height: 1024 },
+  mobile: { src: photoMobile, width: 1024, height: 1505 },
+};
 
 const TITLE_CLASS =
   'typography-title-2-medium desktop:typography-display-1-medium absolute inset-x-0 text-center';
@@ -30,7 +33,7 @@ const TITLE_CLASS =
 export function PeopleScene({ layout }: { layout: StageLayout }) {
   return (
     <div data-people="scene" className="pointer-events-none absolute inset-0 opacity-0">
-      <Photo isMoving />
+      <Photo layout={layout} isMoving />
       <Frame>
         <Marks isMoving />
         <Tiles />
@@ -49,7 +52,7 @@ export function PeopleScene({ layout }: { layout: StageLayout }) {
 export function StillPeopleScene({ layout }: { layout: StageLayout }) {
   return (
     <>
-      <Photo />
+      <Photo layout={layout} />
       <Frame>
         <Marks />
       </Frame>
@@ -62,7 +65,7 @@ export function StillPeopleScene({ layout }: { layout: StageLayout }) {
   );
 }
 
-function Photo({ isMoving = false }: { isMoving?: boolean }) {
+function Photo({ layout, isMoving = false }: { layout: StageLayout; isMoving?: boolean }) {
   return (
     <div
       data-people="photo"
@@ -71,13 +74,11 @@ function Photo({ isMoving = false }: { isMoving?: boolean }) {
     >
       <Image
         data-people="photo-image"
-        src={photo}
+        {...PHOTO[layout]}
         alt="파란 하늘 아래 손을 맞잡은 두 사람"
-        width={1024}
-        height={1024}
         unoptimized
         fetchPriority="low"
-        className={`${PHOTO_FIT} object-cover ${isMoving ? 'will-change-transform' : ''}`}
+        className={`size-full object-cover ${isMoving ? 'will-change-transform' : ''}`}
       />
       {/* 시안 09-1의 검은 막 10%는 사진 파일에 구워 둠(덮는 층을 처음 그릴 때 멈춤). 타일이 차는 09-2는 10%를 더해 약 20% */}
       <span
