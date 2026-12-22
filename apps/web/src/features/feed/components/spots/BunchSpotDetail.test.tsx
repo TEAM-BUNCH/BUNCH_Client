@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -100,6 +100,24 @@ describe('BunchSpotDetail', () => {
 
     expect(screen.queryByRole('heading', { name: '플로디스튜디오', hidden: true })).toBeNull();
     expect(await screen.findByRole('heading', { name: '플로디스튜디오' })).toBeTruthy();
+  });
+
+  it('받는 동안 명의가 바뀌면 이전 명의의 카드 데이터를 거두고 스켈레톤을 보여 준다', async () => {
+    serve(() => new Promise(() => undefined));
+    rememberSpotPreview({ ...card, picked: true, pinId: 9 }, 'spot-photo-slot-1', 'b');
+    const client = renderDetail();
+    expect(screen.getByRole('heading', { name: '플로디스튜디오', hidden: true })).toBeTruthy();
+
+    act(() => {
+      client.setQueryData(sharedKeys.me(), {
+        memberId: 'me',
+        bunch: { id: 'c', name: '등산모임' },
+      });
+    });
+
+    await waitFor(() =>
+      expect(screen.queryByRole('heading', { name: '플로디스튜디오', hidden: true })).toBeNull(),
+    );
   });
 
   it('프로필 줄·장소 정보·사진·소개글과 「길찾기」(브라우저는 새 탭)를 보여 준다', async () => {

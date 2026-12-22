@@ -27,7 +27,9 @@ export function BunchSpotDetail({ adId }: { adId: string }) {
   const viewerId = viewer === undefined ? undefined : (viewer?.bunchId ?? null);
   const detail = useQuery(spotDetailQueryOptions(adId, viewerId));
   // 진입 때 카드 데이터를 고정(같은 광고를 다시 열어 바뀌어도 이 화면은 그대로). 다른 명의로 연 카드 데이터는 쓰지 않음
-  const [preview] = useState(() => getSpotPreview(adId, viewerId));
+  const [entry] = useState(() => getSpotPreview(adId, viewerId));
+  // 머무는 동안 명의가 바뀌어도(다른 탭에서 번치 전환) 이전 명의의 콕 여부를 그리지 않게 쓸 때마다 다시 비교(PR #887 리뷰)
+  const preview = entry?.viewerId === viewerId ? entry : undefined;
   const ad = detail.data ? toFeedAd(detail.data) : preview?.ad;
   const { picked, pick } = useAdPick(
     ad ?? { id: adId, title: '', picked: false, pinId: undefined },
