@@ -1,12 +1,18 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, realpathSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
-import { AGENTS, parseArguments, prepareSession, startSession } from './start-work-session.mjs';
+import {
+  AGENTS,
+  newSessionLinks,
+  parseArguments,
+  prepareSession,
+  startSession,
+} from './start-work-session.mjs';
 
 test('상대 경로 인자는 거부한다', () => {
   assert.throws(() => prepareSession('.worktrees/task', '/tmp/handoff.md'), /절대 경로/);
@@ -252,7 +258,7 @@ test('JSON이 아닌 CLI 출력은 내용을 노출하지 않고 실패로 처�
   );
 });
 
-test('Claude 세션은 stdin 인계문, 세션 ID, 재개 명령을 출력하고 딥링크는 만들지 않는다', async () => {
+test('Claude 세션은 stdin 인계문, 세션 ID, 재개 명령, VS Code 세션 링크를 출력한다', async () => {
   const mock = fakeClaude([
     claudeHook,
     claudeInit,
@@ -265,9 +271,9 @@ test('Claude 세션은 stdin 인계문, 세션 ID, 재개 명령을 출력하고
   assert.deepEqual(messages, [
     `세션 ID: ${claudeId}`,
     `재개: claude --resume ${claudeId} (이 worktree에서 실행)`,
+    `VS Code: vscode://anthropic.claude-code/open?session=${claudeId}`,
     '검증 완료',
   ]);
-  assert.ok(messages.every((message) => !/:\/\//.test(message)));
 });
 
 test('Claude 권한 거부는 건수만 알리고 성공한 세션을 실패로 바꾸지 않는다', async () => {
@@ -373,8 +379,42 @@ test('실행 대상을 --agent로 명확히 선택하고 생략하면 기존처�
     ['--unknown', '/w', '/m'],
     ['/w'],
     ['/w', '/m', '/extra'],
+    ['--links', '--agent', 'claude', '/w', '/m'],
   ]) {
     assert.throws(() => parseArguments(bad), Error, bad.join(' '));
+  }
+});
+
+test('--links는 CLI를 실행하지 않는 링크 모드로 읽는다', () => {
+  assert.deepEqual(parseArguments(['--links', '/w', '/m']), {
+    links: true,
+    worktree: '/w',
+    handoff: '/m',
+  });
+});
+
+test('새 대화 링크는 인계 메모 경로를 넣고 내용과 길이에 상관없이 인코딩한다', () => {
+  const root = mkdtempSync(join(tmpdir(), 'bunch-links-'));
+  try {
+    const tree = join(root, '작업 폴더');
+    mkdirSync(tree);
+    const memo = join(tree, 'handoff & 메모.md');
+    writeFileSync(memo, '목표: 이어 가기\n'.repeat(1000));
+    const { claude, codex } = newSessionLinks(tree, memo);
+    const claudeUrl = new URL(claude);
+    assert.equal(claudeUrl.protocol, 'claude-cli:');
+    assert.equal(claudeUrl.searchParams.get('cwd'), realpathSync(tree));
+    assert.match(claudeUrl.searchParams.get('q'), /인계 메모 .*handoff & 메모\.md/);
+    assert.ok(claudeUrl.searchParams.get('q').length <= 5000);
+    const codexUrl = new URL(codex);
+    assert.equal(codexUrl.protocol, 'codex:');
+    assert.equal(codexUrl.searchParams.get('path'), realpathSync(tree));
+    assert.equal(codexUrl.searchParams.get('prompt'), claudeUrl.searchParams.get('q'));
+    assert.throws(() => newSessionLinks('.', memo), /절대 경로/);
+    writeFileSync(memo, ' ');
+    assert.throws(() => newSessionLinks(tree, memo), /비어/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
