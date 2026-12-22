@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { advanceDrift, CARD, getStripFrame, STILL_STRIP, STRIP_STEP } from './cardStrip';
+import {
+  advanceDrift,
+  CARD,
+  getStripFrame,
+  shouldPrepare,
+  STILL_STRIP,
+  STRIP_STEP,
+} from './cardStrip';
 
 const SLOT_X = 725.5;
 const getGap = ({ left }: { left: number }) => left + CARD.width / 2 - SLOT_X;
@@ -91,4 +98,18 @@ describe('저절로 흐르는 거리', () => {
     expect(getStripFrame(STRIP_STEP.flow, drift).activeIndex).toBe(0);
     expect(drift).toBeCloseTo(0);
   });
+});
+
+it.each([
+  { name: '첫 화면이 아직 나타나는 중이면 기다린다', step: 0, seconds: 3, expected: false },
+  { name: '첫 화면에 머물면 미리 준비한다', step: 0, seconds: 3.6, expected: true },
+  { name: '스크롤하는 중이면 미룬다', step: 0.5, seconds: 10, expected: false },
+  {
+    name: '일찍 스크롤해도 화면이 멈춘 구간에서는 준비한다',
+    step: 1.2,
+    seconds: 1,
+    expected: true,
+  },
+])('$name', ({ step, seconds, expected }) => {
+  expect(shouldPrepare(step, seconds)).toBe(expected);
 });

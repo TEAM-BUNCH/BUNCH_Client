@@ -15,15 +15,19 @@ export const BOX = { left: 720, top: 73, width: 559, height: 736, radius: 160 };
 /** 왼쪽 위 모서리를 축으로 34도 기울인 폰 */
 export const PHONE = { left: 599, top: 429, width: 637.3, height: 809, angle: -34 };
 
-/** 폰 화면 속 사진. `x`, `y`는 폰 이미지 안에서의 중심이고, 기울기는 원근이 작아 평행사변형으로 근사 */
+/**
+ * 폰 화면 속 사진. `x`, `y`는 폰 이미지 안에서의 중심.
+ * 크기·원근·기울기는 폰 이미지에 원래 있던 사진의 네 모서리에 맞춘 값이고, 원래 사진이 비치지 않게 1px씩 넓힘
+ */
 export const PHONE_PHOTO = {
-  x: 287.25,
-  y: 458.5,
-  width: 337,
-  height: 430,
-  radius: 23,
-  skew: 'matrix(0.9959, 0.0902, -0.3445, 0.9388, 0, 0)',
-};
+  x: 286.7,
+  y: 456,
+  width: 375.9,
+  height: 470.8,
+  radius: 25.6,
+  perspective: 9833,
+  rotate: [35.03, -20.98, 18.32],
+} as const;
 
 const ANGLE = (PHONE.angle * Math.PI) / 180;
 
