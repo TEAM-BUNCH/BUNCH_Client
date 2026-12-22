@@ -165,7 +165,7 @@ const likeOfAd = (ad: AdResponse | undefined) => ad && likeStateOf(ad);
 /**
  * BUNCH SPOT 좋아요(지금 번치 명의, 6.1.5 상세 6·로직 6, 6.1.8 상세 동작 7). 누르면 피드 캐시(같은 광고의 모든 자리)와 상세 캐시를 함께 바로 바꾸고 서버에 보냄
  * 마지막 요청이 실패하면 캐시마다 기준값으로 되돌리고 공통 토스트(`meta.errorMessage`), 앞선 결과는 뒤에 누른 값을 덮지 않음(번들 좋아요 useBundleLikeMutation과 같은 규칙)
- * 응답 값으로 확정해 같은 번치의 다른 멤버가 그사이 누른 값에도 맞춤. 누를 때 받는 중이던 피드·상세는 멈추고, 피드는 다시 받지 않으며 상세는 받던 중이었을 때만 마지막 요청이 끝난 뒤 다시 받음
+ * 응답 값으로 확정해 같은 번치의 다른 멤버가 그사이 누른 값에도 맞춤. 누를 때 받는 중이던 피드·상세는 멈추고, 피드는 다시 받지 않음. 상세는 누를 때 받던 중이었거나 마지막 요청이 끝날 때 받는 중이면(요청 중에 새로 시작한 받기는 멈추고) 마지막 요청 뒤 다시 받음
  */
 export const useAdLikeMutation = () => {
   const queryClient = useQueryClient();
@@ -252,8 +252,17 @@ export const useAdLikeMutation = () => {
       write(vars, like);
     },
     onSettled: (_data, _error, vars) => {
-      if (pendingFor(vars) > 1 || !refetchSpotAfterLikes.delete(adLikeKey(vars))) return;
-      void queryClient.invalidateQueries({ queryKey: spotKey(vars), exact: true });
+      if (pendingFor(vars) > 1) return;
+      const stopped = refetchSpotAfterLikes.delete(adLikeKey(vars));
+      // 요청 중에 새로 시작한 상세 받기(누른 뒤 상세에 들어감, 카드에 닿아 미리 받기 등)는 좋아요 반영 전 값일 수 있어 멈추고 다시 받음
+      const fetchingNow = queryClient.isFetching({ queryKey: spotKey(vars), exact: true }) > 0;
+      if (!stopped && !fetchingNow) return;
+      // 상세 화면이 없는 미리 받기도 멈추고 다시 받음('all'). 들어갈 때는 받은 지 1초 안이면 다시 받지 않아 옛 값이 남을 수 있어서
+      void queryClient.invalidateQueries({
+        queryKey: spotKey(vars),
+        exact: true,
+        refetchType: 'all',
+      });
     },
   });
 };

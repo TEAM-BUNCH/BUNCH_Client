@@ -334,6 +334,110 @@ describe('useAdLikeMutation', () => {
     );
   });
 
+  it('요청 중에 새로 시작한 상세 받기가 끝나지 않았으면 마지막 요청 뒤 멈추고 다시 받는다', async () => {
+    let spotGets = 0;
+    let finishLike = () => {};
+    server.use(
+      http.get('/api/feed/advertisements/:id', () => {
+        spotGets += 1;
+        // 첫 받기는 좋아요 반영 전 값을 읽은 채 늦어짐
+        if (spotGets === 1) return new Promise<never>(() => undefined);
+        return ok(ad({ likedByCurrentBunch: true, likeCount: 6 }));
+      }),
+      http.put(
+        '/api/feed/advertisements/:id/like',
+        () =>
+          new Promise<Response>((resolve) => {
+            finishLike = () =>
+              resolve(
+                ok({
+                  advertisementId: 71,
+                  currentBunchId: 98,
+                  likedByCurrentBunch: true,
+                  likeCount: 4,
+                }),
+              );
+          }),
+      ),
+    );
+    const client = createTestQueryClient();
+    // 방금 받은 상세라 화면에 들어와도 다시 받지 않음
+    client.setQueryData(
+      feedKeys.spot('71', '98'),
+      ad({ likedByCurrentBunch: false, likeCount: 3 }),
+    );
+    const { result } = renderHook(
+      () => ({ detail: useQuery(spotDetailQueryOptions('71', '98')), like: useAdLikeMutation() }),
+      { wrapper: createQueryWrapper(client) },
+    );
+
+    act(() => result.current.like.mutate({ adId: '71', liked: true, viewerId: '98' }));
+    // 좋아요를 보내는 중에 상세를 새로 받기 시작함
+    void client
+      .fetchQuery({ ...spotDetailQueryOptions('71', '98'), staleTime: 0 })
+      .catch(() => undefined);
+    await waitFor(() => expect(spotGets).toBe(1));
+
+    finishLike();
+
+    await waitFor(() => expect(spotGets).toBe(2));
+    await waitFor(() =>
+      expect(client.getQueryData(feedKeys.spot('71', '98'))).toMatchObject({
+        likedByCurrentBunch: true,
+        likeCount: 6,
+      }),
+    );
+  });
+
+  it('상세 화면 없이 미리 받는 중이어도 마지막 요청 뒤 멈추고 다시 받는다', async () => {
+    let spotGets = 0;
+    let finishLike = () => {};
+    server.use(
+      http.get('/api/feed/advertisements/:id', () => {
+        spotGets += 1;
+        // 카드에 닿아 시작한 미리 받기가 좋아요 반영 전 값을 읽은 채 늦어짐
+        if (spotGets === 1) return new Promise<never>(() => undefined);
+        return ok(ad({ likedByCurrentBunch: true, likeCount: 6 }));
+      }),
+      http.put(
+        '/api/feed/advertisements/:id/like',
+        () =>
+          new Promise<Response>((resolve) => {
+            finishLike = () =>
+              resolve(
+                ok({
+                  advertisementId: 71,
+                  currentBunchId: 98,
+                  likedByCurrentBunch: true,
+                  likeCount: 4,
+                }),
+              );
+          }),
+      ),
+    );
+    // 상세를 보는 화면이 없음(useQuery 없음)
+    const { client, result } = setup(
+      ad({ likedByCurrentBunch: false, likeCount: 3 }),
+      ad({ likedByCurrentBunch: false, likeCount: 3 }),
+    );
+
+    act(() => result.current.mutate({ adId: '71', liked: true, viewerId: '98' }));
+    void client
+      .fetchQuery({ ...spotDetailQueryOptions('71', '98'), staleTime: 0 })
+      .catch(() => undefined);
+    await waitFor(() => expect(spotGets).toBe(1));
+
+    finishLike();
+
+    await waitFor(() => expect(spotGets).toBe(2));
+    await waitFor(() =>
+      expect(client.getQueryData(feedKeys.spot('71', '98'))).toMatchObject({
+        likedByCurrentBunch: true,
+        likeCount: 6,
+      }),
+    );
+  });
+
   it('누르기 전에 시작한 피드 받기가 늦게 와도 확정된 좋아요를 덮지 않는다', async () => {
     let feedGets = 0;
     let finishFeed = () => {};
