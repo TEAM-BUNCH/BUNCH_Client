@@ -95,9 +95,11 @@ const serveAd = () =>
 function Harness({
   viewerId,
   detailEnabled,
+  likeEnabled,
 }: {
   viewerId: string | null;
   detailEnabled?: boolean | undefined;
+  likeEnabled?: boolean | undefined;
 }) {
   const { data } = useInfiniteQuery(feedQueryOptions(viewerId));
   const entry = data && toFeedEntries(data.pages)[0];
@@ -111,6 +113,7 @@ function Harness({
           onOpen={onOpen}
           onPrefetch={onPrefetch}
           detailEnabled={detailEnabled}
+          likeEnabled={likeEnabled}
           onLinkOpen={onLinkOpen}
         />
       ) : null}
@@ -496,6 +499,17 @@ describe('FeedAdCard', () => {
 
       expect(toast).toHaveBeenCalledWith('번치에 참여하면 할 수 있어요.');
       expect(requests).toEqual([]);
+    });
+
+    it('좋아요를 꺼 두면(실서버, API 없음) 하트를 그리지 않는다', async () => {
+      const client = createTestQueryClient();
+      client.setQueryData(sharedKeys.me(), { memberId: 'me', bunch });
+      render(<Harness viewerId={bunch.id} likeEnabled={false} />, {
+        wrapper: createQueryWrapper(client),
+      });
+      await screen.findByRole('button', { name: /더보기/ });
+
+      expect(screen.queryByRole('button', { name: /좋아요/ })).toBeNull();
     });
 
     it('하트를 눌러도 상세로 가지 않고, 숨긴 카드에는 하트가 없다', async () => {

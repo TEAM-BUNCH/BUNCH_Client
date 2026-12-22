@@ -22,7 +22,14 @@ import { BunchSpotDetailSkeleton } from './BunchSpotDetailSkeleton';
  * 피드 카드로 열면 받는 동안 카드 데이터로 윗부분을 먼저 그림(hero가 첫 사진으로 이어짐). 진입 때마다 콕 여부를 새로 받음(spotDetailQueryOptions `refetchOnEntry`)
  * 볼 수 없게 된 스팟(404·403·400)은 「삭제되었거나 볼 수 없는 내용이에요」, 그 밖의 실패는 오류 안내를 들고 피드로
  */
-export function BunchSpotDetail({ adId }: { adId: string }) {
+export function BunchSpotDetail({
+  adId,
+  likeEnabled = true,
+}: {
+  adId: string;
+  /** false면 하트를 숨김(BUNCH_SPOT_LIKE_ENABLED, #871) */
+  likeEnabled?: boolean | undefined;
+}) {
   const backOr = useBackOr();
   const { viewer, viewerFailed } = useFeedViewer();
   const viewerId = viewer === undefined ? undefined : (viewer?.bunchId ?? null);
@@ -65,6 +72,7 @@ export function BunchSpotDetail({ adId }: { adId: string }) {
       onPick={pick}
       liked={like.liked}
       onLike={like.toggle}
+      likeEnabled={likeEnabled}
       onBack={back}
       directionsNewTab={!isNativeShell()}
     />

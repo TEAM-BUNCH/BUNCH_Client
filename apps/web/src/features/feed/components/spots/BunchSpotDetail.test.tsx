@@ -148,6 +148,18 @@ describe('BunchSpotDetail', () => {
     expect(screen.queryByRole('button', { name: /더보기/ })).toBeNull();
   });
 
+  it('좋아요를 꺼 두면(실서버, API 없음) 받은 뒤에도 하트를 그리지 않는다', async () => {
+    serve(() => ok(response()));
+    const client = createTestQueryClient();
+    client.setQueryData(sharedKeys.me(), { memberId: 'me', bunch: { id: 'b', name: '여행가조' } });
+    render(<BunchSpotDetail adId="71" likeEnabled={false} />, {
+      wrapper: createQueryWrapper(client),
+    });
+
+    await screen.findByRole('link', { name: /^길찾기/ });
+    expect(screen.queryByRole('button', { name: /좋아요/ })).toBeNull();
+  });
+
   it('연결 링크가 없으면 「길찾기」를, 소개글이 없으면 소개글 카드를 숨긴다', async () => {
     serve(() => ok(response({ externalLink: null, description: null })));
     renderDetail();

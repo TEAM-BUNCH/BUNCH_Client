@@ -27,6 +27,8 @@ type BunchSpotDetailScreenProps = {
   /** 좋아요 상태와 누름(카드와 같은 로직, useAdLike). 수는 `ad.likeCount` */
   liked: boolean;
   onLike: () => void;
+  /** false면 하트 줄을 그리지 않음(BUNCH_SPOT_LIKE_ENABLED, #871) */
+  likeEnabled?: boolean | undefined;
   onBack: () => void;
   /** 「길찾기」를 새 탭으로 여는지(브라우저). 앱 쉘은 같은 창 이동을 쉘이 앱 밖으로 엶 */
   directionsNewTab: boolean;
@@ -45,6 +47,7 @@ export function BunchSpotDetailScreen({
   onPick,
   liked,
   onLike,
+  likeEnabled = true,
   onBack,
   directionsNewTab,
 }: BunchSpotDetailScreenProps) {
@@ -143,13 +146,17 @@ export function BunchSpotDetailScreen({
       </div>
       {!loading && ad.about ? (
         // Figma `13128:48818`: 위 24(아래 여백은 하트 줄의 위 24)
-        <section aria-label={text.spotAboutLabel} className="pt-6">
+        // 하트 줄이 없으면 아래 16을 소개글이 가짐
+        <section
+          aria-label={text.spotAboutLabel}
+          className={likeEnabled ? 'pt-6' : 'pb-padding-p8 pt-6'}
+        >
           <p className="bg-surface-secondary rounded-r5 mx-padding-p8 p-padding-p8 typography-body-3-regular text-text-tertiary wrap-break-word whitespace-pre-line">
             {ad.about}
           </p>
         </section>
       ) : null}
-      {loading ? null : (
+      {loading || !likeEnabled ? null : (
         // Figma `13127:50439`: 위 24·아래 16·좌우 16
         <div className="pt-s12 pb-padding-p8 px-padding-p8 flex">
           <LikeButton

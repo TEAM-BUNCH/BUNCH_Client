@@ -37,6 +37,7 @@ export function FeedAdCard({
   onOpen,
   onPrefetch,
   detailEnabled = true,
+  likeEnabled = true,
   onLinkOpen,
 }: {
   ad: FeedAd;
@@ -52,6 +53,8 @@ export function FeedAdCard({
   onPrefetch?: ((_ad: FeedAd) => void) | undefined;
   /** false면 상세 대신 카드를 눌러 외부 링크를 엶(BUNCH_SPOT_DETAIL_ENABLED, #896) */
   detailEnabled?: boolean | undefined;
+  /** false면 하트를 숨김(BUNCH_SPOT_LIKE_ENABLED, #871) */
+  likeEnabled?: boolean | undefined;
   /** 외부 링크를 열 때(클릭 기록) */
   onLinkOpen?: ((_adId: string) => void) | undefined;
 }) {
@@ -205,7 +208,7 @@ export function FeedAdCard({
             aria-busy={hide.isPending || undefined}
           />
         )}
-        {hidden ? null : (
+        {hidden || !likeEnabled ? null : (
           // Figma `13282:57518`: 카드 아래 10, 번들 카드 아래 줄과 같은 높이 24(말풍선·참여 멤버 없음)
           <div className="pt-s5 flex">
             <LikeButton
