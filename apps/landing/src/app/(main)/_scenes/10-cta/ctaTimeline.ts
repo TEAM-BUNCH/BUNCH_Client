@@ -24,6 +24,12 @@ export function createCtaTimeline(root: Element, layout: StageLayout) {
   const timeline = gsap
     .timeline({ paused: true, defaults: { ease: easeInOut } })
     .set(find('block'), { opacity: 0, immediateRender: true }, 0)
+    // 버튼과 연락처는 나타나기 시작할 때부터 누를 수 있음(키보드 포커스는 막지 않음)
+    .set(
+      [...find('button'), ...find('contact')],
+      { pointerEvents: 'none', immediateRender: true },
+      0,
+    )
     .fromTo(find('sub'), { opacity: 0 }, { opacity: 1, duration: time.sub[1] }, time.sub[0]);
 
   if (layout === 'desktop') {
@@ -42,12 +48,14 @@ export function createCtaTimeline(root: Element, layout: StageLayout) {
     );
   }
 
-  timeline.fromTo(
-    find('button'),
-    { opacity: 0, scale: 0.94 },
-    { opacity: 1, scale: 1, duration: time.button[1] },
-    time.button[0],
-  );
+  timeline
+    .set(find('button'), { pointerEvents: 'auto' }, time.button[0])
+    .fromTo(
+      find('button'),
+      { opacity: 0, scale: 0.94 },
+      { opacity: 1, scale: 1, duration: time.button[1] },
+      time.button[0],
+    );
 
   const { from, gap, length, drop, bounce } = time.blocks;
   find('block').forEach((block, index) => {
@@ -65,10 +73,12 @@ export function createCtaTimeline(root: Element, layout: StageLayout) {
       );
   });
 
-  return timeline.fromTo(
-    find('contact'),
-    { opacity: 0 },
-    { opacity: 1, duration: time.contact[1] },
-    time.contact[0],
-  );
+  return timeline
+    .set(find('contact'), { pointerEvents: 'auto' }, time.contact[0])
+    .fromTo(
+      find('contact'),
+      { opacity: 0 },
+      { opacity: 1, duration: time.contact[1] },
+      time.contact[0],
+    );
 }

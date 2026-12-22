@@ -68,7 +68,8 @@ export function CtaScene({ layout, getStep }: CtaSceneProps) {
 
   // 키보드로 버튼·링크에 닿으면 재생을 건너뛰어 포커스 표시가 바로 보이게 하고, 장면 전이면 여기까지 스크롤
   const showOnFocus = () => {
-    timelineRef.current?.progress(1);
+    // 되감는 중이면 멈춰서 끝 상태를 유지
+    timelineRef.current?.pause().progress(1);
     if (getStep() >= CTA_STEP) return;
     isFocusedRef.current = true;
     window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
@@ -80,7 +81,10 @@ export function CtaScene({ layout, getStep }: CtaSceneProps) {
       data-cta="scene"
       onFocus={showOnFocus}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) isFocusedRef.current = false;
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        isFocusedRef.current = false;
+        // 포커스로 멈춘 끝 상태를, 아직 장면 앞이면 다시 되감음
+        if (!isOnRef.current) timelineRef.current?.timeScale(REWIND_SPEED).reverse();
       }}
       className="pointer-events-none absolute inset-0 opacity-0"
     >

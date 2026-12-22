@@ -24,6 +24,9 @@ describe.each(['desktop', 'mobile'] as const)('CTA(%s)', (layout) => {
         blocks: read('block', 'opacity'),
         drops: read('block', 'yPercent'),
         contact: read('contact', 'opacity')[0],
+        pointer: ['button', 'contact'].map((name) =>
+          gsap.getProperty(container.querySelector(`[data-cta="${name}"]`), 'pointerEvents'),
+        ),
       };
     };
   };
@@ -36,6 +39,7 @@ describe.each(['desktop', 'mobile'] as const)('CTA(%s)', (layout) => {
     expect(start.button).toBe(0);
     expect(start.blocks.every((opacity) => opacity === 0)).toBe(true);
     expect(start.contact).toBe(0);
+    expect(start.pointer).toEqual(['none', 'none']);
 
     const end = getState(10);
     expect(end.sub).toBe(1);
@@ -45,6 +49,9 @@ describe.each(['desktop', 'mobile'] as const)('CTA(%s)', (layout) => {
     expect(end.blocks.every((opacity) => opacity === 1)).toBe(true);
     expect(end.drops.every((drop) => drop === 0)).toBe(true);
     expect(end.contact).toBe(1);
+    expect(end.pointer).toEqual(['auto', 'auto']);
+    // 되감으면 다시 누를 수 없음
+    expect(getState(0).pointer).toEqual(['none', 'none']);
   });
 
   it('블록은 정해진 차례로 위에서 떨어진다', () => {
@@ -93,6 +100,24 @@ it('타일이 다 차면 10이 보이고, 스크롤을 올려도 되감기가 �
   expect(isShown()).toBe(false);
   expect(gsap.getProperty(scene, 'pointerEvents')).toBe('none');
   expect(gsap.getProperty(button, 'opacity')).toBe(0);
+});
+
+it('되감는 중에 키보드로 버튼에 닿으면 되감기를 멈추고 끝 상태를 유지한다', () => {
+  let step = CTA_STEP;
+  render(<CtaScene layout="desktop" getStep={() => step} />);
+  const button = screen.getByRole('link', { name: /App Store에서 받기/ });
+  gsap.ticker.tick();
+  step = (REWIND_FROM + CTA_STEP) / 2;
+  gsap.ticker.tick();
+
+  fireEvent.focus(button);
+  gsap.updateRoot(gsap.ticker.time + 2);
+  expect(gsap.getProperty(button, 'opacity')).toBe(1);
+
+  // 포커스가 나가면 다시 되감음
+  fireEvent.blur(button);
+  gsap.updateRoot(gsap.ticker.time + 4);
+  expect(gsap.getProperty(button, 'opacity')).toBeLessThan(1);
 });
 
 it('키보드로 버튼에 닿으면 재생을 건너뛰어 바로 보이고, 장면 전이면 장면까지 스크롤한다', () => {
