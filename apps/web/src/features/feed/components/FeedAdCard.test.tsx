@@ -473,10 +473,23 @@ describe('FeedAdCard', () => {
     });
 
     it('같은 번치의 다른 멤버가 그사이 눌렀으면 응답대로 좋아요된 상태로 맞춘다', async () => {
+      let finish = () => {};
       server.use(
-        http.put('/api/feed/advertisements/:id/like', () =>
-          // 다른 멤버가 먼저 눌러 서버는 이미 좋아요(수는 그대로 5)
-          ok({ advertisementId: 71, currentBunchId: 98, likedByCurrentBunch: true, likeCount: 5 }),
+        http.put(
+          '/api/feed/advertisements/:id/like',
+          () =>
+            new Promise<Response>((resolve) => {
+              // 다른 멤버가 먼저 눌렀고 그사이 다른 번치들도 눌러 서버의 수는 7
+              finish = () =>
+                resolve(
+                  ok({
+                    advertisementId: 71,
+                    currentBunchId: 98,
+                    likedByCurrentBunch: true,
+                    likeCount: 7,
+                  }),
+                );
+            }),
         ),
       );
       like = { likedByCurrentBunch: false, likeCount: 4 };
@@ -484,8 +497,14 @@ describe('FeedAdCard', () => {
       const heart = screen.getByRole('button', { name: /^플로디스튜디오 좋아요/ });
 
       await user.click(heart);
+      // 응답 전에는 누른 값(+1)
+      expect(heart).toHaveAttribute('aria-pressed', 'true');
+      expect(heart.textContent).toContain('5');
 
-      await waitFor(() => expect(heart.textContent).toContain('5'));
+      finish();
+
+      // 응답의 수로 확정
+      await waitFor(() => expect(heart.textContent).toContain('7'));
       expect(heart).toHaveAttribute('aria-pressed', 'true');
     });
 

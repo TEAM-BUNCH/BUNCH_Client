@@ -188,17 +188,24 @@ describe('BunchSpotDetail', () => {
     );
   });
 
-  it('하트를 누르면 보내고 상세와 피드 캐시를 함께 좋아요 +1로 바꾼다', async () => {
+  it('하트를 누르면 상세와 피드 캐시를 함께 좋아요 +1로 바꾸고, 응답의 수로 확정한다', async () => {
     const requests: string[] = [];
+    let finish = () => {};
     serve(() => ok(response()));
     server.use(
       http.put('/api/feed/advertisements/:id/like', () => {
         requests.push('like');
-        return ok({
-          advertisementId: 71,
-          currentBunchId: 98,
-          likedByCurrentBunch: true,
-          likeCount: 4,
+        // 그사이 다른 번치들도 눌러 서버의 수는 9
+        return new Promise<Response>((resolve) => {
+          finish = () =>
+            resolve(
+              ok({
+                advertisementId: 71,
+                currentBunchId: 98,
+                likedByCurrentBunch: true,
+                likeCount: 9,
+              }),
+            );
         });
       }),
     );
@@ -216,14 +223,25 @@ describe('BunchSpotDetail', () => {
     expect(heart).toHaveAttribute('aria-pressed', 'true');
     expect(heart.textContent).toContain('4');
     await waitFor(() => expect(requests).toEqual(['like']));
+    const feedAd = () =>
+      client.getQueryData<{ pages: { items: { advertisement: object }[] }[] }>(feedKeys.list('98'))
+        ?.pages[0]?.items[0]?.advertisement;
+    // 응답 전에는 두 캐시 모두 누른 값(+1)
     expect(client.getQueryData(feedKeys.spot('71', '98'))).toMatchObject({
       likedByCurrentBunch: true,
       likeCount: 4,
     });
-    expect(
-      client.getQueryData<{ pages: { items: { advertisement: object }[] }[] }>(feedKeys.list('98'))
-        ?.pages[0]?.items[0]?.advertisement,
-    ).toMatchObject({ likedByCurrentBunch: true, likeCount: 4 });
+    expect(feedAd()).toMatchObject({ likedByCurrentBunch: true, likeCount: 4 });
+
+    finish();
+
+    // 응답의 수로 화면과 두 캐시를 확정
+    await waitFor(() => expect(heart.textContent).toContain('9'));
+    expect(client.getQueryData(feedKeys.spot('71', '98'))).toMatchObject({
+      likedByCurrentBunch: true,
+      likeCount: 9,
+    });
+    expect(feedAd()).toMatchObject({ likedByCurrentBunch: true, likeCount: 9 });
   });
 
   it('소속 번치가 없어도 보고, 콕하기·하트는 보내지 않고 안내하며 「길찾기」는 된다', async () => {
