@@ -7,6 +7,7 @@ import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import type { FeedAd } from '../lib/types';
 import { clearSpotPreviews, getSpotPreview, spotHeroKey } from '../lib/spotPreview';
+import { feedKeys } from '../queries/keys';
 import { useOpenSpotDetail } from './useOpenSpotDetail';
 
 const push = vi.fn();
@@ -31,7 +32,8 @@ const ad: FeedAd = {
 const setup = () => {
   const client = createTestQueryClient();
   client.setQueryData(sharedKeys.me(), { memberId: 'me', bunch: { id: 'b', name: '여행가조' } });
-  return renderHook(() => useOpenSpotDetail(), { wrapper: createQueryWrapper(client) }).result;
+  const { result } = renderHook(() => useOpenSpotDetail(), { wrapper: createQueryWrapper(client) });
+  return { result, client };
 };
 
 beforeEach(() => {
@@ -49,7 +51,7 @@ afterEach(() => {
 describe('useOpenSpotDetail', () => {
   it('누르면 누른 자리의 hero 키와 카드 데이터를 남기고 상세로 이동하며, 0.4초 안의 둘째 탭은 무시한다', () => {
     server.use(http.get('/api/feed/advertisements/:id', () => ok(null)));
-    const result = setup();
+    const { result } = setup();
     const slotKey = spotHeroKey('ad-71-0-12');
 
     let first = false;
@@ -76,14 +78,14 @@ describe('useOpenSpotDetail', () => {
 
   it('미리 받은 결과가 이미 「볼 수 없음」이면 이동하지 않고 안내하며, 다시 누르면 새로 확인한다', async () => {
     server.use(http.get('/api/feed/advertisements/:id', () => fail(404, 'RESOURCE_001')));
-    const result = setup();
+    const { result, client } = setup();
 
     act(() => result.current.prefetch(ad));
     await vi.waitFor(() => expect(prefetch).toHaveBeenCalled());
-    // 미리 받기 실패가 query 상태에 남을 때까지
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(50);
-    });
+    // 미리 받기 실패가 상세 query 상태에 남을 때까지(이 상태로 이동을 막음)
+    await vi.waitFor(() =>
+      expect(client.getQueryState(feedKeys.spot('71', 'b'))?.status).toBe('error'),
+    );
 
     let opened = true;
     act(() => {
