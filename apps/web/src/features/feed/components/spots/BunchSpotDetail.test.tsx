@@ -159,10 +159,13 @@ describe('BunchSpotDetail', () => {
     await user.click(await screen.findByRole('button', { name: '콕하기' }));
 
     expect(await screen.findByRole('button', { name: '콕 했어요' })).toBeTruthy();
-    expect(client.getQueryData(feedKeys.spot('71', 'b'))).toMatchObject({
-      pinned: true,
-      pinId: 500,
-    });
+    // 버튼은 누르는 순간(낙관적) 바뀌고 pinId는 응답 뒤에 들어와 응답 처리까지 기다림
+    await waitFor(() =>
+      expect(client.getQueryData(feedKeys.spot('71', 'b'))).toMatchObject({
+        pinned: true,
+        pinId: 500,
+      }),
+    );
   });
 
   it('소속 번치가 없어도 보고, 콕하기는 보내지 않고 안내하며 「길찾기」는 된다', async () => {
