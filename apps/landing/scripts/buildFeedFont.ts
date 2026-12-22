@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import subsetFont from 'subset-font';
-import { FEED_COPY } from '../src/features/scenes/carousel/feedCopy.ts';
+import { FEED_COPY } from '../src/app/(main)/_scenes/02-carousel/feedCopy.ts';
 
 // 예약 글꼴 이름이 있어 수정본은 이름을 바꿔야 함(결정 013). 표 크기가 바뀌지 않게 글자 수가 같은 이름 사용
 const RESERVED_NAME = 'Pretendard';
