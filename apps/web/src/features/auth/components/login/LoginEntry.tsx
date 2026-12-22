@@ -144,7 +144,7 @@ export function LoginEntry({
               alt="Bunch"
               width={171}
               height={43}
-              priority
+              preload
               className="tablet:w-56 tablet:h-auto"
             />
           </h1>
