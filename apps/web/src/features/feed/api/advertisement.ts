@@ -57,5 +57,5 @@ const recordAd = async (adId: string, kind: 'impressions' | 'clicks') => {
 /** 번치 스팟 노출 1회 기록(API 명세 「번치 스팟 노출 기록」, 서버는 호출마다 1회로 셈) */
 export const recordAdImpression = (adId: string) => recordAd(adId, 'impressions');
 
-/** 번치 스팟 사진 클릭 1회 기록(API 명세 「번치 스팟 사진 클릭 기록」, 카드를 눌러 상세로 갈 때. 셀 시점은 기획 확인 중) */
+/** 번치 스팟 사진 클릭 1회 기록(API 명세 「번치 스팟 사진 클릭 기록」, 카드를 눌러 상세로 갈 때, 상세를 꺼 둔 동안은 외부 링크를 열 때. 셀 시점은 기획 확인 중) */
 export const recordAdClick = (adId: string) => recordAd(adId, 'clicks');

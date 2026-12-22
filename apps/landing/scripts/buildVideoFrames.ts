@@ -8,7 +8,7 @@ import {
   VIDEO_SOURCE,
   type VideoCard,
   type VideoSource,
-} from '../src/features/scenes/video/videoSource.ts';
+} from '../src/app/(main)/_scenes/05-video/videoSource.ts';
 
 // 05 영상을 배경 한 장과 카드 프레임으로 변환:
 // pnpm --filter @app/landing video:build <desktop|mobile> <원본.mp4의 절대 경로>
@@ -19,7 +19,7 @@ const BACKGROUND_FRAME = 10;
 
 const FFMPEG = process.env.FFMPEG_PATH ?? 'ffmpeg';
 const WEBP = { effort: 6, smartSubsample: true };
-const ASSETS = new URL('../src/features/scenes/assets/', import.meta.url);
+const ASSETS = new URL('../src/assets/', import.meta.url);
 // 동작 줄이기에서 보이는 마지막 장면
 const STILL = {
   desktop: { file: 'videoStill.webp', width: 1920 },

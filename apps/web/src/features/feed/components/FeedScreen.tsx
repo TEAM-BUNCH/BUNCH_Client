@@ -11,6 +11,7 @@ import { scrollPageToTop } from '@/shared/lib/navigation/scrollPageToTop';
 import type { useOpenBundleDetail } from '../hooks/useOpenBundleDetail';
 import type { FeedBundle, FeedViewer } from '../lib/types';
 import { FEED_MESSAGES as text } from '../constants/messages';
+import { BUNCH_SPOT_DETAIL_ENABLED } from '../constants/spot';
 import { useBundleSheets } from '../hooks/useBundleSheets';
 import { useClientNow } from '../hooks/useClientNow';
 import { useFeedListFocus } from '../hooks/useFeedListFocus';
@@ -171,6 +172,8 @@ export function FeedScreen({
             if (spotDetail.open(ad, spotHeroKey(entry.key))) adRecords.clicked(ad.id);
           }}
           onPrefetch={spotDetail.prefetch}
+          detailEnabled={BUNCH_SPOT_DETAIL_ENABLED}
+          onLinkOpen={adRecords.clicked}
         />
       );
     return null;

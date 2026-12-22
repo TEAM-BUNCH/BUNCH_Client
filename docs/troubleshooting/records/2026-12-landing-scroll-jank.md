@@ -2,7 +2,7 @@
 
 - 분류: 성능
 - 날짜: 머지 전(2026-12-19~21 측정)
-- 관련: 이슈 #842·#852·#855, 결정 기록 042, `apps/landing/src/features/scenes/`의 `carousel/cardRenderer.ts`·`carousel/useCardStrip.ts`·`intro/introTimeline.ts`·`intro/IntroGrid.tsx`·`lib/prepaint.ts`·`carousel/cardStrip.ts`·`ring/useRing.ts`·`video/videoFrames.ts`·`video/videoLayout.ts`·`video/videoTimeline.ts`
+- 관련: 이슈 #842·#852·#855, 결정 기록 042, `apps/landing/src/app/(main)/_scenes/`의 `02-carousel/cardRenderer.ts`·`02-carousel/useCardStrip.ts`·`01-intro/introTimeline.ts`·`01-intro/IntroGrid.tsx`·`02-carousel/cardStrip.ts`·`04-ring/useRing.ts`·`05-video/videoFrames.ts`·`05-video/videoLayout.ts`·`05-video/videoTimeline.ts`, `apps/landing/src/constants/prepaint.ts`
 
 ## 증상
 

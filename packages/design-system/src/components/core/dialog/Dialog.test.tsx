@@ -145,7 +145,7 @@ describe('Dialog', () => {
   });
 
   it.each(['solid', 'text'] as const)(
-    'draws %s buttons at size M like the Figma Dialog',
+    'draws %s buttons at size L like the Figma Dialog',
     async (appearance) => {
       render(
         <ConfirmDialog
@@ -161,7 +161,7 @@ describe('Dialog', () => {
 
       for (const name of ['취소', '확인']) {
         const classes = (await screen.findByRole('button', { name })).className.split(' ');
-        expect(classes).toContain('h-s16');
+        expect(classes).toContain('h-s18');
       }
     },
   );
@@ -276,12 +276,15 @@ describe('ActionDialog', () => {
     );
   });
 
-  it('draws every action and cancel at size M', async () => {
+  it('draws actions at size L and the text cancel at size M', async () => {
     renderActions();
 
-    await screen.findByRole('alertdialog', { name: '경진님을 어떻게 할까요?' });
-    for (const button of screen.getAllByRole('button')) {
-      expect(button.className.split(' ')).toContain('h-s16');
+    const cancel = await screen.findByRole('button', { name: '취소' });
+    expect(cancel.className.split(' ')).toContain('h-s16');
+    const actions = screen.getAllByRole('button').filter((b) => b !== cancel);
+    expect(actions.length).toBeGreaterThan(0);
+    for (const button of actions) {
+      expect(button.className.split(' ')).toContain('h-s18');
     }
   });
 
@@ -290,6 +293,7 @@ describe('ActionDialog', () => {
 
     const cancel = await screen.findByRole('button', { name: '취소' });
     expect(cancel.className).toContain('bg-surface-tertiary');
+    expect(cancel.className.split(' ')).toContain('h-s18');
     // 세로로 쌓여도 높이가 줄지 않고(flex-1 없음), 글자는 Figma text-tertiary
     expect(cancel.className).toContain('text-text-tertiary');
     expect(cancel.className).not.toContain('text-text-primary');
