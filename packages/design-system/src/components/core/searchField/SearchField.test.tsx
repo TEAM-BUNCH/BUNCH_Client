@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { SearchField } from './SearchField';
@@ -68,6 +68,19 @@ describe('SearchField 지우기 버튼', () => {
     expect(screen.getByRole('button', { name: '검색어 지우기' })).toBeTruthy();
     await user.type(screen.getByRole('searchbox'), '{Backspace}');
     expect(screen.queryByRole('button', { name: '검색어 지우기' })).toBeNull();
+  });
+
+  it('비제어: 기본값을 X로 지운 뒤 form을 reset하면 되돌아온 값에 맞춰 버튼을 다시 보인다', async () => {
+    const user = userEvent.setup();
+    render(<SearchField defaultValue="산책" onClear={vi.fn()} />);
+    const input = screen.getByRole<HTMLInputElement>('searchbox');
+
+    await user.click(screen.getByRole('button', { name: '검색어 지우기' }));
+    expect(screen.queryByRole('button', { name: '검색어 지우기' })).toBeNull();
+
+    act(() => input.form?.reset());
+    expect(input.value).toBe('산책');
+    expect(screen.getByRole('button', { name: '검색어 지우기' })).toBeTruthy();
   });
 
   it('제어: value 기준으로 버튼을 보이고 값 비우기는 호출자가 한다', async () => {

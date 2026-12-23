@@ -66,10 +66,16 @@ export function SearchField({
     inputRef.current?.focus();
   };
 
+  // reset 이벤트는 값을 되돌리기 전에 와서 입력창 값 대신 되돌아갈 기본값 기준으로 동기화
+  const handleReset = () => {
+    if (!isControlled) setUncontrolledFilled(isFilled(defaultValue));
+  };
+
   return (
     <form
       role="search"
       onSubmit={handleSubmit}
+      onReset={handleReset}
       className={cn(
         'gap-s2 bg-surface-secondary py-s4 px-s6 flex w-full items-center rounded-full has-[input:disabled]:cursor-not-allowed',
         // 포커스 테두리는 키보드·고대비에서만. 터치·마우스(web `InputModality`의 data-input=pointer)면 Figma처럼 캐럿만 표시
