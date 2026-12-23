@@ -24,7 +24,8 @@ describe('SearchField', () => {
     expect(onSearch).toHaveBeenLastCalledWith('부산');
   });
 
-  it('포커스 테두리는 키보드·고대비에서만, 터치·마우스면 숨기고 포커스 시 안내 문구를 숨긴다', () => {
+  // 실제 표시 결과는 e2e/storybook/a11y.spec.ts 「SearchField 포커스 테두리」에서 확인
+  it('포커스 테두리·안내 문구 숨김 클래스를 form과 입력창에 붙인다', () => {
     render(<SearchField />);
 
     const form = screen.getByRole('search');

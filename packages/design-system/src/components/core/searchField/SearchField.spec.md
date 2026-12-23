@@ -60,9 +60,10 @@
 
 ## 검증
 
-- [x] 사용자 관찰 동작 test(`SearchField.test.tsx`): landmark·이름·안내 문구, 버튼 없음, 장식 아이콘, Enter 제출, 비활성, 포커스 테두리(키보드·고대비만) 클래스, 지우기 버튼(`onClear` 없음·비제어·defaultValue·지운 뒤 form reset·제어·비활성·읽기 전용·onChange 전달)
+- [x] 사용자 관찰 동작 test(`SearchField.test.tsx`): landmark·이름·안내 문구, 버튼 없음, 장식 아이콘, Enter 제출, 비활성, 지우기 버튼(`onClear` 없음·비제어·defaultValue·지운 뒤 form reset·제어·비활성·읽기 전용·onChange 전달). 포커스 테두리·안내 문구 숨김은 클래스만 확인(실제 표시는 아래 브라우저 test)
 - [x] Storybook 렌더 측정(#906, 폭 343px): 높이 41, 패딩 8/12, 지우기 원 16px 검정 10%·X #121212, 원 오른쪽 12·입력창과 간격 4, 터치 영역 32×32가 입력창과 겹치지 않음. 지우기 후 값 비움·입력창 포커스·안내 문구 숨김(Focused) 확인
-- [x] Storybook 포커스 테두리: 입력창 포커스 시 표시 없음·키보드면 1px solid, `html[data-input="pointer"]`면 none, 규칙은 `not (forced-colors: active)` 안에만 생성
+- [x] 포커스 테두리 브라우저 test(`e2e/storybook/a11y.spec.ts` 「SearchField 포커스 테두리」): 키보드 포커스 1px solid, `html[data-input="pointer"]`면 none, 강제 색상 모드면 포인터 상태여도 2px
+- [x] Storybook 포커스 테두리: 포인터 숨김 규칙은 `not (forced-colors: active)` 안에만 생성
 - [x] 장소 검색 시트 Story: 입력해도 지우기 버튼 없음, 높이 41 유지
 - [x] Storybook 렌더 측정(폭 319px): 높이 41, padding 8/8/8/12, gap 4, 아이콘 16px·`#bcbec2`, 안내 문구 600/-0.5px
 - [ ] 실기기·iOS WebKit·스크린 리더 확인은 하지 않았다
