@@ -81,15 +81,15 @@ export const toSummary = ({ failed, rows, total = rows.length, url }) =>
             ),
         ]
       : []),
-    ...(total > MAX_ROWS ? ['', `외 ${total - MAX_ROWS}건`] : []),
+    ...(total > MAX_ROWS ? ['', `외 ${total - MAX_ROWS}건 이상`] : []),
     '',
     `[SonarQube Cloud에서 보기](${url})`,
     '',
   ].join('\n');
 
-const request = async (path, params) => {
+const request = async (path, params, timeout = 15_000) => {
   const response = await fetch(`${HOST}/api/${path}?${new URLSearchParams(params)}`, {
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(timeout),
   });
   if (!response.ok) throw new Error(`${path} 응답 ${response.status}`);
   return response.json();
@@ -99,18 +99,25 @@ const request = async (path, params) => {
 const waitForAnalysis = async (project, pullRequest, sha) => {
   const deadline = Date.now() + WAIT_MS;
   let reason = '이번 커밋의 분석 결과가 제시간에 올라오지 않음';
+  const left = (limit) => Math.max(0, Math.min(limit, deadline - Date.now()));
   while (Date.now() < deadline) {
     try {
-      const { pullRequests } = await request('project_pull_requests/list', { project });
+      const { pullRequests } = await request(
+        'project_pull_requests/list',
+        { project },
+        left(15_000),
+      );
       if (pullRequests.find(({ key }) => key === pullRequest)?.commit?.sha === sha) return;
     } catch (error) {
-      reason = error.message;
+      // 상한에서 잘린 마지막 요청의 오류는 원인이 아니라 남기지 않음
+      if (Date.now() < deadline) reason = error.message;
     }
-    await sleep(POLL_MS);
+    await sleep(left(POLL_MS));
   }
   throw new Error(reason);
 };
 
+// 표시 상한보다 한 파일 더 읽어 남은 중복이 있는지 확인. 전체 건수는 세지 않아 Summary에 '이상'으로 표시
 const readDuplicates = async (project, pullRequest) => {
   const { components } = await request('measures/component_tree', {
     component: project,
@@ -121,7 +128,7 @@ const readDuplicates = async (project, pullRequest) => {
     metricPeriodSort: '1',
     s: 'metricPeriod',
     asc: 'false',
-    ps: String(MAX_ROWS),
+    ps: String(MAX_ROWS + 1),
   });
   const duplicated = components.filter(({ measures }) =>
     measures.some(({ periods, period }) => Number((periods?.[0] ?? period)?.value) > 0),
@@ -207,6 +214,10 @@ const check = () => {
   assert.match(
     toSummary({ failed: [], rows, url: 'u' }),
     /\| a\.ts:1 \| a&#124;b &#60;img&#62; \|/,
+  );
+  assert.match(
+    toSummary({ failed: [], rows: Array(MAX_ROWS + 1).fill(rows[0]), url: 'u' }),
+    /외 1건 이상/,
   );
 };
 
