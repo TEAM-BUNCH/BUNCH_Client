@@ -62,7 +62,7 @@ export const toAnnotation = ({ path, line, endLine, message }) => {
   return `::warning file=${escapeProperty(path)}${position},title=SonarQube::${escapeData(message)}`;
 };
 
-export const toSummary = ({ failed, rows, total = rows.length, url }) =>
+export const toSummary = ({ failed, rows, total = rows.length, missed = [], url }) =>
   [
     '## SonarQube Cloud',
     '',
@@ -82,6 +82,7 @@ export const toSummary = ({ failed, rows, total = rows.length, url }) =>
         ]
       : []),
     ...(total > MAX_ROWS ? ['', `외 ${total - MAX_ROWS}건 이상`] : []),
+    ...(missed.length ? ['', `읽지 못한 결과: ${missed.map(escapeCell).join(', ')}`] : []),
     '',
     `[SonarQube Cloud에서 보기](${url})`,
     '',
@@ -146,19 +147,39 @@ const report = async () => {
   const url = `${HOST}/dashboard?${new URLSearchParams({ id: project, pullRequest })}`;
   await waitForAnalysis(project, pullRequest, sha);
 
+  // 위치 조회가 실패해도 Gate 조건은 표시하고, 문제가 없는 것으로 보이지 않게 읽지 못한 항목을 남김
+  const missed = [];
+  const optional = (name, result, fallback) =>
+    result.catch((error) => {
+      missed.push(`${name}(${error.message})`);
+      return fallback;
+    });
   const [{ projectStatus }, issueResult, hotspotResult] = await Promise.all([
     request('qualitygates/project_status', { projectKey: project, pullRequest }),
-    request('issues/search', { componentKeys: project, pullRequest, resolved: 'false', ps: '100' }),
-    request('hotspots/search', {
-      projectKey: project,
-      pullRequest,
-      status: 'TO_REVIEW',
-      ps: '100',
-    }),
+    optional(
+      '이슈',
+      request('issues/search', {
+        componentKeys: project,
+        pullRequest,
+        resolved: 'false',
+        ps: '100',
+      }),
+      { issues: [], paging: { total: 0 } },
+    ),
+    optional(
+      '보안 hotspot',
+      request('hotspots/search', {
+        projectKey: project,
+        pullRequest,
+        status: 'TO_REVIEW',
+        ps: '100',
+      }),
+      { hotspots: [], paging: { total: 0 } },
+    ),
   ]);
   const failed = projectStatus.conditions.filter(({ status }) => status === 'ERROR');
   const duplicates = failed.some(({ metricKey }) => metricKey === 'new_duplicated_lines_density')
-    ? await readDuplicates(project, pullRequest)
+    ? await optional('중복 위치', readDuplicates(project, pullRequest), [])
     : [];
   // Gate를 떨어뜨린 원인이 표시 상한에 밀리지 않게 중복·hotspot을 앞에 둠
   const rows = [
@@ -174,7 +195,7 @@ const report = async () => {
   const total = duplicates.length + hotspotResult.paging.total + issueResult.paging.total;
 
   for (const row of rows.slice(0, MAX_ROWS)) console.log(toAnnotation(row));
-  const summary = toSummary({ failed: failed.map(describeCondition), rows, total, url });
+  const summary = toSummary({ failed: failed.map(describeCondition), rows, total, missed, url });
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   else console.log(summary);
 };
@@ -218,6 +239,10 @@ const check = () => {
   assert.match(
     toSummary({ failed: [], rows: Array(MAX_ROWS + 1).fill(rows[0]), url: 'u' }),
     /외 1건 이상/,
+  );
+  assert.match(
+    toSummary({ failed: [], rows: [], missed: ['이슈(응답 500)'], url: 'u' }),
+    /읽지 못한 결과: 이슈\(응답 500\)/,
   );
 };
 
