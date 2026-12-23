@@ -23,6 +23,89 @@ describe('SearchField', () => {
     await user.type(screen.getByRole('searchbox'), '부산{Enter}');
     expect(onSearch).toHaveBeenLastCalledWith('부산');
   });
+
+  it('포커스 테두리는 키보드·고대비에서만, 터치·마우스면 숨기고 포커스 시 안내 문구를 숨긴다', () => {
+    render(<SearchField />);
+
+    const form = screen.getByRole('search');
+    expect(form.className).toContain('focus-within:outline-1');
+    expect(form.className).toContain(
+      'not-forced-colors:in-data-[input=pointer]:focus-within:outline-none',
+    );
+    expect(screen.getByRole('searchbox').className).toContain('focus:placeholder:text-transparent');
+  });
+});
+
+describe('SearchField 지우기 버튼', () => {
+  it('onClear가 없으면 입력값이 있어도 지우기 버튼이 없다(장소 검색 시트)', async () => {
+    const user = userEvent.setup();
+    render(<SearchField />);
+
+    await user.type(screen.getByRole('searchbox'), '부산');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('비제어: 입력하면 버튼이 생기고 누르면 입력창을 비운 뒤 onClear를 호출하고 포커스를 되돌린다', async () => {
+    const user = userEvent.setup();
+    const onClear = vi.fn();
+    render(<SearchField onClear={onClear} />);
+    const input = screen.getByRole<HTMLInputElement>('searchbox');
+
+    expect(screen.queryByRole('button', { name: '검색어 지우기' })).toBeNull();
+    await user.type(input, '산책');
+    await user.click(screen.getByRole('button', { name: '검색어 지우기' }));
+
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(input);
+    expect(screen.queryByRole('button', { name: '검색어 지우기' })).toBeNull();
+  });
+
+  it('비제어: defaultValue가 있으면 처음부터 버튼을 보이고 다 지우면 숨긴다', async () => {
+    const user = userEvent.setup();
+    render(<SearchField defaultValue="산" onClear={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: '검색어 지우기' })).toBeTruthy();
+    await user.type(screen.getByRole('searchbox'), '{Backspace}');
+    expect(screen.queryByRole('button', { name: '검색어 지우기' })).toBeNull();
+  });
+
+  it('제어: value 기준으로 버튼을 보이고 값 비우기는 호출자가 한다', async () => {
+    const user = userEvent.setup();
+    const onClear = vi.fn();
+    const { rerender } = render(
+      <SearchField
+        value="산책"
+        onChange={() => {}}
+        onClear={onClear}
+        clearLabel="번치 검색어 지우기"
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: '번치 검색어 지우기' }));
+    expect(onClear).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole<HTMLInputElement>('searchbox').value).toBe('산책');
+
+    rerender(<SearchField value="" onChange={() => {}} onClear={onClear} />);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('비활성·읽기 전용이면 값이 있어도 버튼이 없다', () => {
+    const { rerender } = render(<SearchField value="산책" readOnly onClear={vi.fn()} />);
+    expect(screen.queryByRole('button')).toBeNull();
+
+    rerender(<SearchField value="산책" onChange={() => {}} disabled onClear={vi.fn()} />);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('입력 중 onChange는 그대로 호출한다', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<SearchField onChange={onChange} onClear={vi.fn()} />);
+
+    await user.type(screen.getByRole('searchbox'), '부');
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('SearchField disabled', () => {
