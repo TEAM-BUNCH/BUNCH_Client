@@ -38,9 +38,9 @@ const SIZES: [IconSize, number][] = [
 ];
 
 describe('Icons', () => {
-  it('Line 37종과 Fill 12종을 아이콘 하나씩 제공한다', () => {
-    expect(Object.keys(dynamicIcons)).toHaveLength(49);
-    expect(Object.keys(dynamicIcons).filter((name) => name.startsWith('Line'))).toHaveLength(37);
+  it('Line 38종과 Fill 12종을 아이콘 하나씩 제공한다', () => {
+    expect(Object.keys(dynamicIcons)).toHaveLength(50);
+    expect(Object.keys(dynamicIcons).filter((name) => name.startsWith('Line'))).toHaveLength(38);
     expect(Object.keys(dynamicIcons).filter((name) => name.startsWith('Fill'))).toHaveLength(12);
   });
 
@@ -60,7 +60,7 @@ describe('Icons', () => {
   });
 
   it('fixed exports preserve the exact geometry and accessibility of every size', () => {
-    expect(Object.keys(icons)).toHaveLength(209);
+    expect(Object.keys(icons)).toHaveLength(213);
     for (const [name, Icon] of Object.entries(dynamicIcons)) {
       for (const [size, label] of [
         ['sm', 'Small'],
