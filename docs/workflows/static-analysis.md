@@ -6,6 +6,9 @@
 - Quality Gate: Sonar way(새 코드 기준)라 기존 코드의 문제로는 실패하지 않는다. 새 코드 커버리지 80% 조건은 커버리지를 보내지 않으면 0%로 실패해서 `sonar.coverage.exclusions=**`로 커버리지 계산에서 모든 파일을 뺀다. 커버리지를 보내기 시작하면 이 줄을 지운다. 중복률·유지보수성 조건은 남아 있다.
 - 분석 범위: `develop` 대상 PR과 `develop` push에서 돈다. `main` 대상 릴리스 PR은 Free 플랜에서 분석되지 않고, develop에서 이미 본 변경이라 돌리지 않는다.
 - 알림만 하는 이유: 머지 차단은 CodeQL이 맡고, SonarQube는 같은 영역을 다른 규칙으로 한 번 더 알린다(2026-12-03 결정). Gate 결과를 기다리지 않아 job은 스캔이 끝나면 통과하고, Gate 결과는 SonarQube Cloud GitHub App의 PR check·댓글로 본다. 그 check도 필수로 두지 않는다.
+- 실패 원인 보기: PR에서는 `Static Analysis Report` job이 실패한 조건과 문제 파일·줄을 Actions Summary에 적는다(`scripts/report-sonar.mjs`, #904). PR의 코드 줄에도 경고로 표시한다. 기준을 통과해도 남은 문제가 있으면 함께 보여 준다. 경고와 표는 10건까지 보이고 나머지는 건수만 적는다.
+  - 공개 프로젝트라 SonarQube Cloud API를 토큰 없이 읽는다. 저장소 스크립트를 실행하므로 분석 토큰을 받는 scan job과 나눈다. 저장소를 비공개로 돌리면 읽지 못한다.
+  - 이번 커밋의 분석이 올라올 때까지 최대 3분 기다린다. 결과를 읽지 못하면 안내만 남기고, 기준에 미달해도 job은 통과한다.
 - OSS 플랜으로 옮길 때: Gate·규칙을 직접 고르거나(예: 새 코드의 신뢰성·보안 등급과 보안 hotspot 검토만) 정적 분석을 막는 체크로 올리려면, 저장소에 오픈소스 라이선스를 둔 뒤 OSS 플랜(무료)을 쓴다. 기존 조직은 OSS로 바꿀 수 없어 조직을 지우고, 조직 만들기 화면 아래쪽의 OSS 링크로 다시 만든다. 분석 이력은 사라지고 조직 키는 새로 정해질 수 있다(workflow는 키를 인증 단계에서 받아 바꿀 것이 없음). OSS에서는 `sonar.coverage.exclusions=**` 대신 커버리지 조건이 없는 Gate를 쓸 수 있다.
 - 막는 체크로 올릴 때: Gate를 직접 만들 수 있는 플랜(OSS)이 먼저 필요하다. 그 뒤 스캔에 `sonar.qualitygate.wait=true`를 넣고 job을 필수 체크로 지정한다. 이때 fork PR은 건너뛰지 말고 실패시켜야 하고(건너뛰면 통과로 표시돼 우회 경로가 됨), `sonar-project.properties`의 제외 경로가 판정을 바꾸므로 CODEOWNERS에 따로 적는다.
 - 규칙 예외: Tailwind v4의 `@custom-variant` 본문은 `&`를 감싸는 선택자 없이 써서 `css:S8776`(scoping root 없음)이 버그로 잡힌다. 문법상 맞는 코드라 `sonar-project.properties`에서 CSS 파일의 이 규칙만 끈다(2026-12-22, #879).
