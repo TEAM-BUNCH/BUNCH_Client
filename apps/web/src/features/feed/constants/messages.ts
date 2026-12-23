@@ -12,6 +12,8 @@ export const FEED_MESSAGES = {
   bundleUploadedHint: '함께한 순간이 모였어요.',
   /** 로고 버튼(맨 위로) */
   scrollTop: 'BUNCH, 맨 위로',
+  /** 새 피드 헤더 왼쪽 아이콘(번치 검색 6.4.1, IMP-006). 명세에 문구가 없어 화면 이름으로 제안 */
+  bunchSearch: '번치 검색',
   notifications: '알림',
   // 읽지 않은 알림이 있을 때 헤더 알림 링크 이름(명세에 문구가 없어 제안, 번치 홈 헤더와 같음)
   notificationsUnread: COMMON_MESSAGES.notificationsUnread,
