@@ -24,6 +24,9 @@ jobs:
       contents: read
       # secretless 분석: GitHub OIDC 토큰을 SonarQube Cloud의 30분짜리 프로젝트 토큰으로 바꿈(저장소에 토큰 secret 없음)
       id-token: write
+    outputs:
+      ready: ${{ steps.settings.outputs.ready }}
+      project-key: ${{ steps.sonar.outputs.project-key }}
 
     steps:
       # Dependabot 실행과 fork PR(OIDC 토큰을 받지 못함)은 건너뜀. 취약 의존성은 Dependabot alerts가 봄
@@ -64,7 +67,7 @@ jobs:
         if: steps.settings.outputs.ready == 'true'
         uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2
 
-      # Gate 결과는 기다리지 않음: PR의 SonarQube Cloud check·댓글로 확인
+      # Gate 결과는 기다리지 않음: PR의 SonarQube Cloud check·댓글과 아래 report job으로 확인
       - name: SonarQube Cloud scan
         if: steps.settings.outputs.ready == 'true'
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
@@ -72,3 +75,30 @@ jobs:
           args: >
             -Dsonar.organization=${{ steps.sonar.outputs.organization }}
             -Dsonar.projectKey=${{ steps.sonar.outputs.project-key }}
+
+  # 실패한 조건과 문제 파일·줄을 Summary와 PR 코드 줄에 표시(알림 전용, 기준 미달이어도 통과)
+  # 저장소 스크립트를 실행하므로 분석 토큰이 있는 scan과 job을 나눔. 공개 API라 토큰 없이 읽음
+  report:
+    name: Static Analysis Report
+    needs: scan
+    if: ${{ github.event_name == 'pull_request' && needs.scan.outputs.ready == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+
+    steps:
+      - name: Checkout report script
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/report-sonar.mjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Check report rules
+        run: node scripts/report-sonar.mjs --check
+
+      - name: Report SonarQube Cloud result
+        env:
+          SONAR_PROJECT_KEY: ${{ needs.scan.outputs.project-key }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/report-sonar.mjs
