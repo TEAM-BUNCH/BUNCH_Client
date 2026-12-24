@@ -165,7 +165,15 @@ describe('푸터 메일 버튼', () => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null);
     render(<StillCtaScene layout="desktop" />);
     const mail = screen.getByRole('link', { name: /이메일/ });
-    const isDefaultKept = fireEvent.click(mail);
+    // 기본 동작이 남았는지만 기록하고 실제 이동은 막음(테스트 창이 mailto로 넘어가지 않게)
+    let isDefaultKept = false;
+    const record = (event: Event) => {
+      isDefaultKept = !event.defaultPrevented;
+      event.preventDefault();
+    };
+    window.addEventListener('click', record);
+    fireEvent.click(mail);
+    window.removeEventListener('click', record);
     return { open, isDefaultKept };
   };
 
@@ -180,4 +188,15 @@ describe('푸터 메일 버튼', () => {
     expect(isDefaultKept).toBe(true);
     expect(open).not.toHaveBeenCalled();
   });
+});
+
+it('푸터는 시안 주석대로 3차 곡선으로 나타난다', () => {
+  const { container } = render(<StillCtaScene layout="desktop" />);
+  const timeline = createCtaTimeline(container, 'desktop');
+  const { footer } = CTA_TIME.desktop;
+  const footerEl = container.querySelector('[data-cta="footer"]');
+
+  // 3차 in-out은 4분의 1 지점에서 4 × 0.25³ = 0.0625
+  timeline.time(footer[0] + footer[1] / 4);
+  expect(Number(gsap.getProperty(footerEl, 'opacity'))).toBeCloseTo(0.0625, 2);
 });
