@@ -31,6 +31,32 @@ describe('FollowListItem', () => {
     expect(screen.getByText('1일 전')).toBeTruthy();
   });
 
+  it('metaStyle 기본(timestamp)은 보조 글자가 있으면 자물쇠 원을 빼고 회색 글자다(팔로우 요청 모양 유지)', () => {
+    render(<FollowListItem name="야간러너스" isPrivate meta="1일 전" />);
+
+    const lock = screen.getByText(', 비공개 계정').parentElement;
+    expect(lock?.className).not.toContain('rounded-full');
+    expect(screen.getByText('1일 전').className).toContain('text-text-quaternary');
+  });
+
+  it('metaStyle description은 한 줄 소개가 있어도 자물쇠를 원 안에 두고 진한 글자다', () => {
+    render(
+      <FollowListItem
+        name="야간러너스"
+        isPrivate
+        meta="산책클럽 번치가 팔로우해요"
+        metaStyle="description"
+      />,
+    );
+
+    const lock = screen.getByText(', 비공개 계정').parentElement;
+    expect(lock?.className).toContain('rounded-full');
+    expect(lock?.className).toContain('bg-surface-secondary');
+    expect(screen.getByText('산책클럽 번치가 팔로우해요').className).toContain(
+      'text-text-tertiary',
+    );
+  });
+
   it('onProfileClick이 있으면 이미지·이름이 버튼이고 오른쪽 동작과 따로 눌린다', () => {
     const onProfileClick = vi.fn();
     const onFollow = vi.fn();
