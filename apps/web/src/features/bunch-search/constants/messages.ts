@@ -25,6 +25,6 @@ export const BUNCH_SEARCH_MESSAGES = {
   resultCount: (count: number, more: boolean) =>
     more ? `검색 결과 ${count}개 이상` : `검색 결과 ${count}개`,
   moreLoading: '검색 결과를 더 불러오고 있어요',
-  moreFailed: '검색 결과를 더 불러오지 못했어요. 아래로 스크롤하면 다시 시도해요',
+  moreFailed: '검색 결과를 더 불러오지 못했어요. 다시 스크롤하면 이어서 불러와요',
   deleteFailed: COMMON_MESSAGES.temporaryFailure,
 } as const;

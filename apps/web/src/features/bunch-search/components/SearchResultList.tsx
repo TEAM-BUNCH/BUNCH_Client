@@ -40,17 +40,29 @@ function SearchMore({ more }: { more: SearchMoreState }) {
     if (entry.isIntersecting && !fetchingRef.current) void fetchNextPage();
   }, {});
   if (!hasNextPage && !isFetchNextPageError) return null;
+  // 낭독은 다시 받는 동안 받는 중으로 바꿈
+  const failed = isFetchNextPageError && !isFetchingNextPage;
   return (
-    <div className="relative h-px">
+    <div className="relative min-h-px">
       <span
         key={more.pageCount}
         ref={observe}
         aria-hidden="true"
-        className="absolute bottom-0 size-px"
+        className="absolute top-0 size-px"
       />
       <p role="status" className="sr-only">
-        {isFetchingNextPage ? text.moreLoading : isFetchNextPageError ? text.moreFailed : ''}
+        {isFetchingNextPage ? text.moreLoading : failed ? text.moreFailed : ''}
       </p>
+      {/* 실패는 화면에도 보임(번치 홈 ListMore·피드와 같음). 낭독은 위 상태 영역이 맡아 숨김. 받는 중은 숨은 글자만(같은 기준)
+          다시 받는 동안에도 남겨 다시 실패할 때 목록 끝 높이가 줄었다 늘며 화면이 튀지 않게 함 */}
+      {isFetchNextPageError ? (
+        <p
+          aria-hidden="true"
+          className="typography-body-3-regular text-text-tertiary py-s8 px-padding-p8 text-center"
+        >
+          {text.moreFailed}
+        </p>
+      ) : null}
     </div>
   );
 }
