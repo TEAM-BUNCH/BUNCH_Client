@@ -40,6 +40,33 @@ describe.each(LAYOUTS)('캐러셀로 넘어가는 타임라인(%s)', (layout) =>
     expect(phone?.visibility).toBe('hidden');
   });
 
+  it('피드 카드의 사진 칸은 검게 두었다가, 01 사진이 거의 닿을 때 사진이 사라지는 만큼 채우고 글자는 도착한 뒤에 띄운다', () => {
+    const { root, photo, phone } = renderLayers();
+    const timeline = createCarouselTimeline(root, layout).pause();
+    const read = (name: string) => Number(phone?.getPropertyValue(name));
+    const state = () => [read('--feed-photo'), read('--feed-text')];
+
+    // 옅게 미리 그리는 구간에서는 다 켜 둠
+    timeline.time(1.5);
+    expect(state()).toEqual([1, 1]);
+    timeline.time(4);
+    expect(state()).toEqual([0, 0]);
+    // 닿기 시작 전에는 01 사진이 그대로
+    timeline.time(4.1);
+    expect(read('--feed-photo')).toBe(0);
+    expect(Number(photo?.opacity)).toBe(1);
+    // 닿기 직전에는 01 사진이 옅어지는 만큼 피드 사진이 채워짐
+    timeline.time(4.265);
+    expect(read('--feed-photo')).toBeCloseTo(0.5, 1);
+    expect(Number(photo?.opacity)).toBeCloseTo(0.5, 1);
+    timeline.time(4.6);
+    expect(state()).toEqual([1, 1]);
+    expect(photo?.visibility).toBe('hidden');
+    // 되감으면 다시 비움
+    timeline.time(4);
+    expect(state()).toEqual([0, 0]);
+  });
+
   it('카드가 멈추면 폰만 남고, 03으로 넘어가면 폰도 사라진다', () => {
     const { root, grid, photo, phone } = renderLayers();
     const timeline = createCarouselTimeline(root, layout).pause();
