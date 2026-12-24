@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, type CSSProperties, type ReactNode } from 'react';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { useStageLayout } from '@/hooks/useStageLayout';
 import { getScrollScreens } from '@/lib/scrollPace';
 import { IntroGrid } from '../01-intro/IntroGrid';
@@ -15,6 +15,8 @@ import { FEATURE_STILL_HEIGHT } from '../06-features/featureLayout';
 import { StillFeatureScene } from '../06-features/FeatureScene';
 import { StillBundleScene } from '../07-steps/BundleScene';
 import { StillDailyScene } from '../08-daily/DailyScene';
+import { StillPeopleScene } from '../09-people/PeopleScene';
+import { StillCtaScene } from '../10-cta/CtaScene';
 import { PhotoScenes } from './PhotoScenes';
 import { useSceneScroll } from './useSceneScroll';
 
@@ -35,6 +37,8 @@ const STILL_SCENES = [
   { StillScene: StillFeatureScene, height: FEATURE_STILL_HEIGHT },
   { StillScene: StillBundleScene, height: STEPS_HEIGHT },
   { StillScene: StillDailyScene, height: DAILY_HEIGHT },
+  { StillScene: StillPeopleScene, height: SCREEN_HEIGHT },
+  { StillScene: StillCtaScene, height: SCREEN_HEIGHT },
 ];
 
 /** 시안 화면을 가운데에 두는 기준 틀. 창이 더 넓으면 넘치는 부분까지 표시 */

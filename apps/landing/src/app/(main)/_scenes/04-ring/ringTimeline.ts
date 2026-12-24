@@ -1,5 +1,5 @@
 import gsap from 'gsap';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { PREPAINT } from '@/constants/prepaint';
 import { RING_FRAME, RING_STEP } from './ringLayout';
 

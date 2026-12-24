@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import Image from 'next/image';
 import photo01 from '@/assets/photo01.webp';
-import { stagePx, type StageLayout } from '@/lib/stage';
+import { stagePx, type StageLayout } from '@/lib/stageLayout';
 import { FEED_CARD } from '../02-carousel/carouselLayout';
 import { GRID } from './gridLayout';
 

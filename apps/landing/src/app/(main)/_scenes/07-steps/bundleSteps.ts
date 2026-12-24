@@ -1,5 +1,5 @@
 import type { StaticImageData } from 'next/image';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import phoneCreate from '@/assets/stepCreate.webp';
 import phoneCreateMobile from '@/assets/stepCreateMobile.webp';
 import phonePhotoBox from '@/assets/stepPhotoBox.webp';

@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import { stagePx, type StageLayout } from '@/lib/stage';
+import { stagePx, type StageLayout } from '@/lib/stageLayout';
 import { BUNDLE_STEPS } from './bundleSteps';
 
 // 시안의 빛 번짐

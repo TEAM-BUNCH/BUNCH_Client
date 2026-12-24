@@ -5,10 +5,10 @@
 @source '../../../../packages/feedback-widget/src';
 @source not '../../../../packages/feedback-widget/src/**/*.test.tsx';
 
-/* 데스크톱 배치 조건(화면설계서: 폭 900px 미만이거나 세로로 긴 창은 모바일). STAGE_QUERY.desktop과 같은 값 */
+/* 데스크톱 배치 조건(화면설계서: 폭 900px 미만이거나 세로로 긴 창은 모바일). MEDIA_QUERY.desktop과 같은 값 */
 @custom-variant desktop (@media (min-width: 900px) and (min-aspect-ratio: 11/10));
 
-/* 06 기능 카드 안의 움직임. 데스크톱 조건은 desktop variant·STAGE_QUERY.desktop과 같은 값. 데스크톱 배치에서 마우스를 쓰면 올렸을 때, 그 밖에는 타임라인이 신호를 줄 때 재생 */
+/* 06 기능 카드 안의 움직임. 데스크톱 조건은 desktop variant·MEDIA_QUERY.desktop과 같은 값. 데스크톱 배치에서 마우스를 쓰면 올렸을 때, 그 밖에는 타임라인이 신호를 줄 때 재생 */
 @custom-variant play {
   @media (prefers-reduced-motion: no-preference) {
     @media (hover: hover) and (pointer: fine) and (min-width: 900px) and (min-aspect-ratio: 11/10) {
@@ -62,6 +62,19 @@
   initial-value: 0;
 }
 
+/* 09 사진이 가운데 점에서 커진 정도와 남은 모서리 둥글기 */
+@property --photo-grow {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --photo-corner {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+
 /* 안쪽 Tailwind 간격 숫자를 시안 px로 해석(w-572 = 시안 572px) */
 @utility unit-stage {
   --spacing: var(--stage-px);
@@ -84,6 +97,13 @@
   --animate-knob: knob 2.6s cubic-bezier(0.45, 0, 0.25, 1);
   --animate-knob-text: knob-text 2.6s cubic-bezier(0.45, 0, 0.25, 1);
   --animate-assembled: assembled 1ms step-end backwards;
+  --animate-caret: caret 1s steps(1) infinite;
+
+  @keyframes caret {
+    50% {
+      background-color: transparent;
+    }
+  }
 
   @keyframes rise {
     from {
