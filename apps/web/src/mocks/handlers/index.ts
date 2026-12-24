@@ -2,6 +2,7 @@ import { advertisementHandlers } from './advertisements';
 import { blockHandlers } from './blocks';
 import { bunchHomeHandlers } from './bunchHome';
 import { bunchOnboardingHandlers } from './bunchOnboarding';
+import { bunchSearchHandlers } from './bunchSearch';
 import { bundleEditHandlers } from './bundleEdit';
 import { bundleExitHandlers } from './bundleExit';
 import { bundlePhotoHandlers } from './bundlePhotos';
@@ -36,6 +37,7 @@ export const handlers = [
   ...placeHandlers,
   ...recommendationHandlers,
   ...bunchOnboardingHandlers,
+  ...bunchSearchHandlers,
   ...invitationHandlers,
   // 번들 목록·현황은 `/bundles/:id`보다 먼저 맞아야 해서(먼저 맞는 handler 사용) 번들 handler 앞에 둠
   ...bunchHomeHandlers,
