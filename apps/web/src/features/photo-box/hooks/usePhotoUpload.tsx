@@ -185,7 +185,7 @@ export function usePhotoUpload(bunchId: string | undefined) {
         })),
       );
     }
-    finish(targetBunchId, uploadBatchId, results, options);
+    finish(targetBunchId, uploadBatchId, results, options, true);
   };
 
   // 한 묶음의 결과를 집계해 토스트를 띄우고, 새로 들어간 사진이 있으면 그 번치의 사진 목록을 다시 받음
@@ -194,10 +194,15 @@ export function usePhotoUpload(bunchId: string | undefined) {
     uploadBatchId: string,
     results: UploadResult[],
     options: FinishOptions = {},
+    retried = false,
   ) => {
     const summary = summarizeUpload(results.map((result) => result.outcome));
     // 처음 올리기와 다시 시도 모두 여기서 한 번씩 셈
     if (summary.added > 0) captureProductEvent('photos_uploaded', { count: summary.added });
+    // 전부 실패한 묶음도 남김(업로드는 mutation이 아니라 `request_failed`에 잡히지 않음)
+    if (results.length > 0) {
+      captureProductEvent('photo_upload_finished', { ...summary, retried: Number(retried) });
+    }
     // 응답을 받기 전에 끊긴 사진(다시 시도 대상)과 결과를 알 수 없는 실패(코드 없는 5xx 등)도 서버에는 저장됐을 수 있어 목록을 다시 받음
     if (
       summary.added > 0 ||
