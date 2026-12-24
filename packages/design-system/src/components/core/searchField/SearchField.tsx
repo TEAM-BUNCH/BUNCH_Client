@@ -6,7 +6,8 @@ import { cn } from '../../../utils';
 import { fieldText } from '../textField/fieldText';
 import inputScale from '../textField/inputScale.module.css';
 
-export type SearchFieldProps = Omit<ComponentProps<'input'>, 'type' | 'ref'> & {
+// form은 자체 검색 form이 있어 제외. 바깥 form에 붙으면 Enter 검색·reset 동기화가 그 form을 따르지 않음
+export type SearchFieldProps = Omit<ComponentProps<'input'>, 'type' | 'ref' | 'form'> & {
   /** Enter(키보드의 검색 키)를 누를 때 현재 입력값과 함께 호출 */
   onSearch?: (query: string) => void;
   /** 입력창의 접근성 이름. placeholder로 label 대체 불가 */

@@ -24,7 +24,7 @@
 
 ## Public API
 
-- Props: `onSearch`, `inputLabel`(기본 「검색어」, 접근성 이름), `placeholder`(기본 「글, 제목, 내용을 입력해주세요.」), `onClear`, `clearLabel`(기본 「검색어 지우기」), `disabled`, 그 밖의 native `input` 속성(`type`·`ref` 제외). `aria-label`을 직접 주면 `inputLabel`보다 우선한다.
+- Props: `onSearch`, `inputLabel`(기본 「검색어」, 접근성 이름), `placeholder`(기본 「글, 제목, 내용을 입력해주세요.」), `onClear`, `clearLabel`(기본 「검색어 지우기」), `disabled`, 그 밖의 native `input` 속성(`type`·`ref`·`form` 제외). `form`은 컴포넌트가 자체 `<form role="search">`를 가져서 받지 않는다(바깥 form에 붙이면 Enter가 그 form을 제출해 `onSearch`가 불리지 않고, 그 form의 reset이 지우기 버튼에 반영되지 않음). `aria-label`을 직접 주면 `inputLabel`보다 우선한다.
 - 제어·비제어: `value`를 주면 제어 입력이고 지우기 버튼을 누르면 `onClear`만 호출한다(값 비우기는 호출자). 주지 않으면 비제어이고 이 컴포넌트가 입력창을 비운 뒤 `onClear`를 호출한다. 이때 `onChange`는 불리지 않으므로 검색어를 따로 들고 있는 화면은 `onClear`에서 함께 비운다. 누른 뒤 포커스는 입력창으로 돌아간다.
 - `className`은 바깥 form에 적용된다.
 - 2026-10-22: 검색 버튼과 함께 `searchLabel` prop을 지웠다.
