@@ -87,7 +87,7 @@ export function Stage() {
             <div className="pointer-events-none absolute inset-x-0 top-0 h-svh">
               <ScrollHint />
             </div>
-            <EdgeFade />
+            <EdgeFade getStep={getStep} />
           </div>
         </div>
       </div>

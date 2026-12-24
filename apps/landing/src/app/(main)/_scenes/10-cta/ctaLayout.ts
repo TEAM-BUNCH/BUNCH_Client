@@ -13,7 +13,7 @@ export const REWIND_FROM = peopleStep(PEOPLE_PHASE.tiles[0]);
 export const CTA_SUB = '소중한 사람들과 함께하는 새로운 기록의 시작';
 export const CTA_TITLE = ['우리의 첫 번째 번치를', '만들어 볼까요?'];
 
-/** 재생 시각(초). 프로토타입 값. 모바일은 블록 간격과 튕김이 다르고 Contact가 먼저 나옴 */
+/** 재생 시각(초). 프로토타입 값. 모바일은 블록 간격과 튕김이 다르고 푸터가 먼저 나옴 */
 export const CTA_TIME: Record<
   StageLayout,
   {
@@ -22,7 +22,7 @@ export const CTA_TIME: Record<
     cursor: number;
     button: [number, number];
     blocks: { from: number; gap: number; length: number; drop: number; bounce: number };
-    contact: [number, number];
+    footer: [number, number];
   }
 > = {
   desktop: {
@@ -31,7 +31,7 @@ export const CTA_TIME: Record<
     cursor: 0.4,
     button: [1.65, 0.45],
     blocks: { from: 2.1, gap: 0.055, length: 0.75, drop: 260, bounce: 6 },
-    contact: [3.7, 0.6],
+    footer: [3.7, 0.6],
   },
   mobile: {
     sub: [0.15, 0.4],
@@ -39,7 +39,7 @@ export const CTA_TIME: Record<
     cursor: 0.4,
     button: [1.65, 0.45],
     blocks: { from: 2.1, gap: 0.07, length: 0.75, drop: 200, bounce: 4 },
-    contact: [3.4, 0.6],
+    footer: [3.4, 0.6],
   },
 };
 
@@ -142,18 +142,3 @@ export const BLOCKS: Record<StageLayout, Block[]> = {
   mobile: MOBILE_BLOCKS,
 };
 export const BLOCK_SIZE: Record<StageLayout, number> = { desktop: 147, mobile: 72 };
-
-export const CONTACTS = [
-  {
-    label: 'wearebunch@gmail.com',
-    href: 'mailto:wearebunch@gmail.com',
-    kind: '이메일',
-    icon: '/icons/gmail.svg',
-  },
-  {
-    label: '@bunchteam',
-    href: 'https://www.instagram.com/bunchteam',
-    kind: '인스타그램',
-    icon: '/icons/instagram.svg',
-  },
-];

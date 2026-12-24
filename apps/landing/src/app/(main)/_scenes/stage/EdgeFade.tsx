@@ -1,6 +1,10 @@
-import type { CSSProperties } from 'react';
+import gsap from 'gsap';
+import { useEffect, useRef, type CSSProperties } from 'react';
+import { CTA_STEP } from '../10-cta/ctaLayout';
 
 const FADE_HEIGHT = 60;
+/** 10 CTA의 아래쪽. 푸터 글자를 덮지 않을 만큼만 남겨 끊긴 느낌을 덜어 줌 */
+const CTA_BOTTOM_HEIGHT = 20;
 const FADE_BLUR = 1;
 
 // 선형보다 가장자리에서 빨리 옅어지는 곡선. 띠처럼 보이지 않게
@@ -34,8 +38,8 @@ function colorFade(edge: Edge) {
   return `linear-gradient(${toward(edge)}, ${stops.join(', ')})`;
 }
 
-function edgeStyle(edge: Edge, layer: 'blur' | 'color'): CSSProperties {
-  const base: CSSProperties = { [edge]: 0, height: FADE_HEIGHT };
+function edgeStyle(edge: Edge, layer: 'blur' | 'color', height: number | string): CSSProperties {
+  const base: CSSProperties = { [edge]: 0, height };
   if (layer === 'color') return { ...base, backgroundImage: colorFade(edge) };
   const mask = `linear-gradient(${toward(edge)}, black, transparent)`;
   return {
@@ -52,15 +56,37 @@ function edgeStyle(edge: Edge, layer: 'blur' | 'color'): CSSProperties {
 const EDGE_CLASS =
   'pointer-events-none absolute inset-x-0 hidden supports-[-webkit-touch-callout:none]:block motion-reduce:hidden';
 
-export function EdgeFade() {
-  return (['top', 'bottom'] as const).flatMap((edge) =>
-    (['blur', 'color'] as const).map((layer) => (
+const layers = (edge: Edge, height: number | string) =>
+  (['blur', 'color'] as const).map((layer) => (
+    <div key={layer} aria-hidden className={EDGE_CLASS} style={edgeStyle(edge, layer, height)} />
+  ));
+
+/** 10 CTA에서는 아래 끝이 단색 바탕이라 잘린 자리가 없고 푸터 글자를 덮으므로 아래쪽을 얇게 줄임 */
+export function EdgeFade({ getStep }: { getStep: () => number }) {
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let isThin = false;
+    const check = () => {
+      const shouldThin = getStep() >= CTA_STEP;
+      if (shouldThin === isThin || !bottomRef.current) return;
+      isThin = shouldThin;
+      bottomRef.current.style.height = `${shouldThin ? CTA_BOTTOM_HEIGHT : FADE_HEIGHT}px`;
+    };
+    gsap.ticker.add(check);
+    return () => gsap.ticker.remove(check);
+  }, [getStep]);
+
+  return (
+    <>
+      {layers('top', FADE_HEIGHT)}
       <div
-        key={`${edge}-${layer}`}
-        aria-hidden
-        className={EDGE_CLASS}
-        style={edgeStyle(edge, layer)}
-      />
-    )),
+        ref={bottomRef}
+        className="pointer-events-none absolute inset-x-0 bottom-0"
+        style={{ height: FADE_HEIGHT }}
+      >
+        {layers('bottom', '100%')}
+      </div>
+    </>
   );
 }
