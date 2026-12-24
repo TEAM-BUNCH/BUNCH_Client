@@ -46,7 +46,7 @@
 ## 데이터 의존성
 
 - Query와 enabled 조건: 검색 결과 `bunchSearchKeys.results(viewer, query)`(검색어 있을 때만), 최근 검색(`staleTime` 0), 추천(화면에 있는 동안 같은 목록, 화면을 떠나면 버려 프로필에서 돌아와도 새로 받음). 모두 내 프로필을 받은 뒤에만 요청
-- Mutation·cache 영향: 최근 검색 저장 뒤 최근 검색 다시 받기, 삭제·모두 지우기는 성공 시 캐시를 바로 바꾸고 실패하면 토스트
+- Mutation·cache 영향: 최근 검색 저장 뒤 최근 검색 다시 받기, 삭제·모두 지우기는 성공 시 캐시를 바로 바꾸고 실패하면 토스트. 저장·삭제·모두 지우기는 같은 `scope`로 차례대로 보내 늦은 저장이 뒤의 삭제를 되살리지 않게 한다(프로필 이동은 저장을 기다리지 않음)
 - API 계약 확인 항목: 검색은 명세 있음. 최근 검색·추천은 서버 머지 전(`docs/workflows/mock-server-backend-gaps.md`)이라 응답을 변환 함수(`model/bunchSearch.ts`)로만 받는다
 
 ## UI와 접근성

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fail } from '@/mocks/lib/envelope';
+import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
@@ -177,6 +177,32 @@ describe('번치 검색: 검색', () => {
     expect(window.history.state).toMatchObject({ bunchSearchQuery: '캠핑' });
     expect(searched).toEqual(['캠핑']);
     window.history.replaceState(null, '', '/');
+  });
+
+  it('저장이 늦어도 뒤의 삭제는 앞의 저장이 끝난 뒤에 보낸다', async () => {
+    // 요청 순서: 저장 시작 → (늦게) 저장 끝 → 삭제 시작이어야 함
+    const order: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'DELETE') order.push('delete:start');
+    });
+    server.use(
+      http.put('/api/bunches/recent-searches/:bunchId', async () => {
+        order.push('save:start');
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        order.push('save:end');
+        return ok(null);
+      }),
+    );
+    const { user } = renderSearch('캠핑');
+    await user.click(await screen.findByRole('button', { name: /캠핑러버/ }));
+    await user.click(screen.getByRole('button', { name: '검색어 지우기' }));
+    await user.click(
+      await within(await screen.findByRole('region', { name: '최근 검색' })).findByRole('button', {
+        name: '책방산책 최근 검색에서 삭제',
+      }),
+    );
+    await waitFor(() => expect(order).toContain('delete:start'));
+    expect(order).toEqual(['save:start', 'save:end', 'delete:start']);
   });
 
   it('다른 줄은 최근 검색에 저장하고 그 번치 프로필로 간다', async () => {

@@ -61,11 +61,17 @@ export const recommendedBunchesQueryOptions = (viewerId: string | null | undefin
 
 type RecentData = Parameters<typeof toRecentSearches>[0];
 
+/** 최근 검색 쓰기(저장·삭제·모두 지우기)는 차례대로 보냄. 늦은 저장이 뒤의 삭제를 되살리지 않게(화면을 떠나도 QueryClient가 순서를 지킴) */
+const recentWriteScope = (viewerId: string | null | undefined) => ({
+  id: `bunch-search-recent:${viewerId ?? 'none'}`,
+});
+
 /** 최근 검색 한 줄 삭제. 끝나면 목록에서 바로 뺌, 실패하면 오류 토스트와 목록 유지(6.4.2) */
 export const useDeleteRecentSearchMutation = (viewerId: string | null | undefined) => {
   const queryClient = useQueryClient();
   const key = bunchSearchKeys.recent(viewerId ?? null);
   return useMutation({
+    scope: recentWriteScope(viewerId),
     meta: { errorMessage: text.deleteFailed },
     mutationFn: (bunch: RecentSearchBunch) => deleteRecentSearch(bunch.id),
     onSuccess: async (_data, bunch) => {
@@ -85,6 +91,7 @@ export const useClearRecentSearchesMutation = (viewerId: string | null | undefin
   const queryClient = useQueryClient();
   const key = bunchSearchKeys.recent(viewerId ?? null);
   return useMutation({
+    scope: recentWriteScope(viewerId),
     meta: { errorMessage: text.deleteFailed },
     mutationFn: clearRecentSearches,
     onSuccess: async () => {
@@ -101,6 +108,7 @@ export const useClearRecentSearchesMutation = (viewerId: string | null | undefin
 export const useSaveRecentSearch = (viewerId: string | null | undefined) => {
   const queryClient = useQueryClient();
   const { mutate } = useMutation({
+    scope: recentWriteScope(viewerId),
     mutationFn: saveRecentSearch,
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: bunchSearchKeys.recent(viewerId ?? null) }),
