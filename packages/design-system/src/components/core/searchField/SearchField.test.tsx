@@ -81,7 +81,23 @@ describe('SearchField 지우기 버튼', () => {
 
     act(() => input.form?.reset());
     expect(input.value).toBe('산책');
-    expect(screen.getByRole('button', { name: '검색어 지우기' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: '검색어 지우기' })).toBeTruthy();
+  });
+
+  it('비제어: reset이 값을 되돌리지 않으면(상위에서 취소) 비운 값 기준으로 버튼 숨김을 유지한다', async () => {
+    const user = userEvent.setup();
+    render(<SearchField defaultValue="산책" onClear={vi.fn()} />);
+    const input = screen.getByRole<HTMLInputElement>('searchbox');
+
+    await user.click(screen.getByRole('button', { name: '검색어 지우기' }));
+    // happy-dom의 reset()은 취소와 무관하게 값을 먼저 되돌려, 값 복원 없는 reset 이벤트만 보냄(취소된 reset과 같은 결과)
+    act(() => {
+      input.form?.dispatchEvent(new Event('reset', { bubbles: true, cancelable: true }));
+    });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    expect(input.value).toBe('');
+    expect(screen.queryByRole('button', { name: '검색어 지우기' })).toBeNull();
   });
 
   it('제어: value 기준으로 버튼을 보이고 값 비우기는 호출자가 한다', async () => {

@@ -66,9 +66,13 @@ export function SearchField({
     inputRef.current?.focus();
   };
 
-  // reset 이벤트는 값을 되돌리기 전에 와서 입력창 값 대신 되돌아갈 기본값 기준으로 동기화
+  // reset 이벤트는 값 복원·취소(preventDefault) 판정 전에 와서 다음 태스크에 실제 입력값으로 동기화
+  // 마이크로태스크는 사용자 클릭 reset에서 복원 전에 돌아 쓰지 않음
   const handleReset = () => {
-    if (!isControlled) setUncontrolledFilled(isFilled(defaultValue));
+    if (isControlled) return;
+    setTimeout(() => {
+      if (inputRef.current) setUncontrolledFilled(inputRef.current.value !== '');
+    }, 0);
   };
 
   return (
