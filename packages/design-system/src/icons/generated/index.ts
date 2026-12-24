@@ -110,6 +110,8 @@ export { default as GraphicEntryJoinIcon } from './GraphicEntryJoinIcon';
 export * from './GraphicEntryJoinIcon';
 export { default as GraphicExclamationInversedIcon } from './GraphicExclamationInversedIcon';
 export * from './GraphicExclamationInversedIcon';
+export { default as GraphicNoResultInversedIcon } from './GraphicNoResultInversedIcon';
+export * from './GraphicNoResultInversedIcon';
 export { default as GraphicRoleCoOwnerMediumIcon } from './GraphicRoleCoOwnerMediumIcon';
 export * from './GraphicRoleCoOwnerMediumIcon';
 export { default as GraphicRoleCoOwnerSmallIcon } from './GraphicRoleCoOwnerSmallIcon';
