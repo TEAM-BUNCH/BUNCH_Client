@@ -127,7 +127,7 @@ describe('번치 검색: 검색', () => {
     const { user } = renderSearch();
     await screen.findByRole('region', { name: '최근 검색' });
     await user.type(searchBox(), '   ');
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await new Promise((resolve) => setTimeout(resolve, 500));
     expect(searched).toEqual([]);
     expect(recentSection()).toBeInTheDocument();
   });
@@ -159,6 +159,27 @@ describe('번치 검색: 검색', () => {
     ]);
   });
 
+  it('검색어를 바꾸면 새 결과가 올 때까지 이전 결과를 그대로 둔다', async () => {
+    // 새 검색의 응답을 늦춤(아무것도 돌려주지 않으면 가짜 서버의 원래 처리로 넘어감)
+    server.use(
+      http.get('/api/bunches/search', async () => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }),
+    );
+    const { user } = renderSearch('캠핑');
+    await screen.findByRole('button', { name: /캠핑러버/ });
+    await user.clear(searchBox());
+    await user.type(searchBox(), '산책');
+    // 입력이 멈춰 새 검색을 보낸 뒤에도 응답 전까지는 이전 결과
+    await waitFor(() => expect(searched).toEqual(['캠핑', '산책']));
+    expect(screen.getByRole('button', { name: /캠핑러버/ })).toBeInTheDocument();
+    expect(screen.queryByText('검색 결과가 없어요')).toBeNull();
+    // 화면은 이전 결과여도 스크린 리더에는 새로 검색 중이라고 알림
+    expect(screen.getByRole('status')).toHaveTextContent('검색하고 있어요');
+    expect(await screen.findByRole('button', { name: /산책클럽/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /캠핑러버/ })).toBeNull();
+  });
+
   it('지금 번치 줄은 저장 없이 번치 메인으로 간다', async () => {
     const { user } = renderSearch('여행');
     await user.click(await screen.findByRole('button', { name: /여행쥬아/ }));
@@ -172,8 +193,8 @@ describe('번치 검색: 검색', () => {
     await user.type(searchBox(), '장');
     await user.click(row);
     expect(push).toHaveBeenCalledWith('/bunches/3');
-    // 기다리던 시간(0.3초)이 지나도 history 항목의 검색어는 누를 때의 검색어
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    // 기다리던 시간(0.4초)이 지나도 history 항목의 검색어는 누를 때의 검색어
+    await new Promise((resolve) => setTimeout(resolve, 500));
     expect(window.history.state).toMatchObject({ bunchSearchQuery: '캠핑' });
     expect(searched).toEqual(['캠핑']);
     window.history.replaceState(null, '', '/');

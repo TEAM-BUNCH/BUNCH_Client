@@ -42,8 +42,8 @@ const initialInputOf = (initialQuery: string) => {
   return clampSearchInput(normalizeSearchQuery(typeof saved === 'string' ? saved : initialQuery));
 };
 
-// 입력이 이만큼 멈추면 검색(6.4.4)
-const SEARCH_DELAY_MS = 300;
+// 입력이 이만큼 멈추면 검색(6.4.4, 기획에 값이 없어 위치 검색 시트의 400ms에 맞춤)
+const SEARCH_DELAY_MS = 400;
 
 type BunchSearchProps = {
   /** 주소의 검색어(첫 진입·새로고침 때 씀, 뒤로 돌아오면 history 항목의 검색어가 먼저). 12자를 넘으면 잘라 씀 */
@@ -202,6 +202,10 @@ export function BunchSearch({ initialQuery, links }: BunchSearchProps) {
   useScrollInHistory(listRef, view.kind === 'results');
 
   const announcement = (() => {
+    // 이전 결과를 둔 채 새로 받는 동안은 검색 중이라고 알림(새 결과가 오면 개수가 같아도 문구가 바뀌어 다시 읽힘)
+    if (results.isPlaceholderData && (view.kind === 'results' || view.kind === 'empty')) {
+      return text.searching;
+    }
     switch (view.kind) {
       case 'loading':
         return text.searching;
