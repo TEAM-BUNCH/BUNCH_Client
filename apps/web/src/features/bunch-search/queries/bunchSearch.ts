@@ -1,6 +1,5 @@
 import {
   infiniteQueryOptions,
-  keepPreviousData,
   queryOptions,
   skipToken,
   useMutation,
@@ -25,6 +24,7 @@ const FIRST_PAGE = 0;
  * 검색 결과(쪽 단위, 목록 끝에서 이어서 받음). 명의를 알기 전(undefined)이나 검색어가 비면 요청하지 않음
  * 프로필에서 돌아오면 받아 둔 결과를 그대로 보여야 해서(6.4.4) 화면에 있는 동안은 다시 받지 않음
  * 검색어가 바뀌어 새 결과를 받는 동안은 이전 결과를 그대로 둠(스켈레톤·결과 없음이 깜빡이지 않게)
+ * 이전 결과는 같은 명의일 때만(명의마다 지금 번치 줄이 달라 잘못 번치 메인으로 가거나 저장을 건너뛰지 않게)
  */
 export const searchResultsQueryOptions = (viewerId: string | null | undefined, query: string) =>
   infiniteQueryOptions({
@@ -36,7 +36,9 @@ export const searchResultsQueryOptions = (viewerId: string | null | undefined, q
         : ({ pageParam, signal }) => searchBunches(query, pageParam, signal),
     getNextPageParam: (last, _pages, lastPage) => (last.hasNext ? lastPage + 1 : undefined),
     select: (data) => ({ ...data, pages: data.pages.map(toSearchResultPage) }),
-    placeholderData: keepPreviousData,
+    // queryKey[1]은 명의(bunchSearchKeys.viewer 자리). 키 앞쪽이 바뀌면 여기도 함께 고침
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[1] === (viewerId ?? null) ? previous : undefined,
     staleTime: Infinity,
   });
 

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { createRef } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SearchResultBunch } from '../lib/types';
@@ -23,10 +23,10 @@ const moreOf = (state: Partial<SearchMoreState>): SearchMoreState => ({
   ...state,
 });
 
-const listOf = (more: SearchMoreState) => (
+const listOf = (more: SearchMoreState, query = '캠핑') => (
   <SearchResultList
     bunches={[bunch]}
-    query="캠핑"
+    query={query}
     more={more}
     listRef={createRef()}
     onOpenBunch={vi.fn()}
@@ -90,6 +90,38 @@ describe('검색 결과 이어 받기', () => {
 
     rerender(listOf(moreOf({ fetchNextPage, pageCount: 2 })));
     expect(fetchNextPage).toHaveBeenCalledTimes(2);
+  });
+
+  it('검색어가 바뀌면 쪽 수가 같아도 끝을 다시 감지한다(받아 둔 검색어로 돌아온 경우)', () => {
+    const fetchNextPage = vi.fn(() => Promise.resolve());
+    const { rerender } = render(listOf(moreOf({ fetchNextPage, isFetching: true })));
+    // 받는 중이라 보이는 동안 요청하지 않음
+    expect(fetchNextPage).not.toHaveBeenCalled();
+
+    // 받아 둔 다른 검색어로 바뀜: 쪽 수는 그대로 1
+    rerender(listOf(moreOf({ fetchNextPage }), '산책'));
+    expect(fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('아직 받지 않은 검색어로 바뀌면 받는 동안 감지 요소를 치웠다가 새 결과와 함께 다시 감지한다', async () => {
+    // 실제 브라우저처럼 관찰을 시작한 뒤 비동기로 알림(받는 중 표시가 바뀐 렌더의 commit이 끝난 뒤)
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class extends VisibleObserver {
+        override observe() {
+          queueMicrotask(() => super.observe());
+        }
+      },
+    );
+    const fetchNextPage = vi.fn(() => Promise.resolve());
+    const { rerender } = render(listOf(moreOf({ fetchNextPage, isFetching: true })));
+    // 새 검색어를 받는 동안: 이전 결과를 보여도 hasNextPage는 새 검색어 기준이라 false(TanStack Query)
+    rerender(listOf(moreOf({ fetchNextPage, hasNextPage: false, isFetching: true }), '산책'));
+    await Promise.resolve();
+    expect(fetchNextPage).not.toHaveBeenCalled();
+    // 새 첫 쪽이 옴: 쪽 수는 그대로 1이어도 감지 요소가 새로 붙어 끝을 다시 감지
+    rerender(listOf(moreOf({ fetchNextPage }), '산책'));
+    await waitFor(() => expect(fetchNextPage).toHaveBeenCalledTimes(1));
   });
 
   it('끝까지 받았으면 이어 받기 영역을 그리지 않는다', () => {

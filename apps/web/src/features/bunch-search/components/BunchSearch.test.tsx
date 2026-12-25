@@ -31,7 +31,7 @@ const renderSearch = (initialQuery = '', { withMe = true } = {}) => {
   render(<BunchSearch initialQuery={initialQuery} links={links} />, {
     wrapper: createQueryWrapper(client),
   });
-  return { user: userEvent.setup() };
+  return { user: userEvent.setup(), client };
 };
 
 const searchBox = () => screen.getByRole('searchbox', { name: '번치 이름 검색' });
@@ -195,6 +195,23 @@ describe('번치 검색: 검색', () => {
     expect(main.scrollTop).toBe(0);
     expect(window.history.state).not.toHaveProperty('pageScroll', 300);
     window.history.replaceState(null, '', '/');
+  });
+
+  it('지금 번치(명의)가 바뀌면 이전 명의의 결과를 두지 않고 새로 받는다', async () => {
+    // 새 명의의 응답을 늦춤(아무것도 돌려주지 않으면 가짜 서버의 원래 처리로 넘어감)
+    server.use(
+      http.get('/api/bunches/search', async () => {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }),
+    );
+    const { client } = renderSearch('여행');
+    // 여행쥬아(1)는 지금 번치 줄
+    await screen.findByRole('button', { name: /여행쥬아/ }, { timeout: 2000 });
+    // 다른 기기에서 번치를 바꿔 내 정보를 다시 받은 상황
+    client.setQueryData(sharedKeys.me(), { memberId: '5', bunch: { id: '2', name: '산책클럽' } });
+    // 이전 명의 기준의 줄(지금 번치 판단이 다름)을 남기지 않음
+    await waitFor(() => expect(screen.queryByRole('button', { name: /여행쥬아/ })).toBeNull());
+    expect(await screen.findByRole('button', { name: /여행쥬아/ })).toBeInTheDocument();
   });
 
   it('지금 번치 줄은 저장 없이 번치 메인으로 간다', async () => {

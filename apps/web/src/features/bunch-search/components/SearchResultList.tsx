@@ -93,7 +93,8 @@ export function SearchResultList({
           </li>
         ))}
       </ul>
-      <SearchMore more={more} />
+      {/* 검색어가 바뀌면 감지 요소를 새로 붙여 보이는 상태를 다시 관찰함(받아 둔 검색어로 돌아오면 쪽 수가 같아 그대로 남음) */}
+      <SearchMore key={query} more={more} />
     </>
   );
 }
