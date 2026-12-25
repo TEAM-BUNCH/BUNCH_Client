@@ -41,6 +41,8 @@ const recentSection = () => screen.getByRole('region', { name: '최근 검색' }
 let searched: string[];
 let saved: string[];
 beforeEach(() => {
+  // 앞 테스트가 실패해 정리하지 못한 주소·history 값(pageScroll·검색어)이 넘어오지 않게
+  window.history.replaceState(null, '', '/');
   push.mockClear();
   toast.mockClear();
   searched = [];
@@ -178,6 +180,21 @@ describe('번치 검색: 검색', () => {
     expect(screen.getByRole('status')).toHaveTextContent('검색하고 있어요');
     expect(await screen.findByRole('button', { name: /산책클럽/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /캠핑러버/ })).toBeNull();
+  });
+
+  it('검색어가 바뀌면 맨 위로 올리고 저장된 스크롤 위치를 지운다(첫 그림은 그대로)', async () => {
+    window.history.replaceState({ pageScroll: 300 }, '', '/bunches/search?q=캠핑');
+    const { user } = renderSearch('캠핑');
+    const main = (await screen.findByRole('button', { name: /캠핑러버/ })).closest('main');
+    if (!main) throw new Error('main이 없음');
+    main.scrollTop = 300;
+    expect(window.history.state).toMatchObject({ pageScroll: 300 });
+    await user.clear(searchBox());
+    await user.type(searchBox(), '산책');
+    await waitFor(() => expect(searched).toEqual(['캠핑', '산책']));
+    expect(main.scrollTop).toBe(0);
+    expect(window.history.state).not.toHaveProperty('pageScroll', 300);
+    window.history.replaceState(null, '', '/');
   });
 
   it('지금 번치 줄은 저장 없이 번치 메인으로 간다', async () => {

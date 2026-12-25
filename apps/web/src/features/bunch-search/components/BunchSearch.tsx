@@ -14,7 +14,7 @@ import { useDebounce } from 'react-simplikit';
 import { openTabPath } from '@/shared/bridge/client';
 import { useScrollInHistory } from '@/shared/hooks/scroll/useScrollInHistory';
 import { useBackOr } from '@/shared/hooks/useBackOr';
-import { readHistoryEntry } from '@/shared/lib/navigation/historyEntry';
+import { readHistoryEntry, removeHistoryEntry } from '@/shared/lib/navigation/historyEntry';
 import { replaceUrl } from '@/shared/lib/navigation/replaceUrl';
 import { loadFailed } from '@/shared/query/loadFailed';
 import { myProfileQueryOptions } from '@/shared/query/myProfile';
@@ -87,6 +87,17 @@ export function BunchSearch({ initialQuery, links }: BunchSearchProps) {
   // Next 이동 없이 주소와 history 항목에 지금 검색어를 적음(같은 항목이라 스크롤 저장도 이어짐)
   useEffect(() => {
     replaceUrl(BUNCH_SEARCH_PATHS.withQuery(query), { [QUERY_HISTORY_KEY]: query });
+  }, [query]);
+
+  // 검색어가 바뀌면 맨 위부터 보이고, 이전 결과에서 저장한 스크롤 위치도 지움(돌아왔을 때 다른 목록의 위치로 복원되지 않게)
+  // 첫 그림(뒤로 돌아온 복원 포함)은 건드리지 않음
+  const scrolledQueryRef = useRef(query);
+  useLayoutEffect(() => {
+    if (scrolledQueryRef.current === query) return;
+    scrolledQueryRef.current = query;
+    removeHistoryEntry('pageScroll');
+    const main = titleRef.current?.closest('main');
+    if (main) main.scrollTop = 0;
   }, [query]);
 
   const changeInput = (value: string) => {
