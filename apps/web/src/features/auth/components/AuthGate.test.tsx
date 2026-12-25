@@ -4,8 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as Posthog from '@/shared/config/posthog';
 import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
+import { setAnalyticsConsent } from '@/shared/config/posthog';
 import { clearPendingInvitation, savePendingInvitation } from '@/shared/lib/pendingInvitation';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import { usePostLoginPath } from '../queries/session';
@@ -17,6 +19,12 @@ const navigation = vi.hoisted(() => ({ pathname: '/bunch' }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace, prefetch }),
   usePathname: () => navigation.pathname,
+}));
+
+// 분석 동의 변경은 호출 여부만 확인
+vi.mock('@/shared/config/posthog', async (importOriginal) => ({
+  ...(await importOriginal<typeof Posthog>()),
+  setAnalyticsConsent: vi.fn(() => Promise.resolve()),
 }));
 
 const DESTINATIONS = {
@@ -51,6 +59,7 @@ describe('AuthGate', () => {
   beforeEach(() => {
     replace.mockClear();
     prefetch.mockClear();
+    vi.mocked(setAnalyticsConsent).mockClear();
     clearPendingInvitation();
     navigation.pathname = '/bunch';
     // 기본은 인트로를 본 사용자. 회원 테스트가 남긴 기록에 기대지 않게 매번 다시 둠
@@ -462,5 +471,72 @@ describe('AuthGate', () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/bunch'));
     expect(protectedScreen()).toBeNull();
     expect(loadingOverlay()).not.toBeNull();
+  });
+
+  describe('이용 제한된 회원(세션 확인 403 USER_008)', () => {
+    const respondSuspended = () =>
+      server.use(
+        http.get('/api/members/me/onboarding', () =>
+          fail(403, 'USER_008', { reason: 'SPAM', endsAt: null }),
+        ),
+      );
+
+    it('다른 화면을 열지 않고 이용 제한 화면으로 보낸다(오류 안내 아님)', async () => {
+      respondSuspended();
+      renderGate();
+
+      await waitFor(() => expect(replace).toHaveBeenCalledWith('/suspended'));
+      expect(protectedScreen()).toBeNull();
+      expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
+    });
+
+    it('회원 ID를 몰라 분석 동의 상태를 바꾸지 않는다', async () => {
+      navigation.pathname = '/suspended';
+      respondSuspended();
+      renderGate();
+
+      expect(await screen.findByText('보호된 화면')).toBeTruthy();
+      expect(setAnalyticsConsent).not.toHaveBeenCalled();
+    });
+
+    it('로그인 직후 이용 제한이면 로그인 화면을 그대로 둔 채 이용 제한 화면으로 보낸다', async () => {
+      navigation.pathname = '/login';
+      server.use(http.get('/api/members/me/onboarding', () => fail(401, 'AUTH_001')));
+      function LoginProbe() {
+        const resolve = usePostLoginPath(DESTINATIONS);
+        return <button onClick={() => void resolve()}>로그인 뒤 조회</button>;
+      }
+      render(
+        <AuthGate destinations={DESTINATIONS}>
+          <LoginProbe />
+        </AuthGate>,
+        { wrapper: createQueryWrapper() },
+      );
+      const button = await screen.findByRole('button', { name: '로그인 뒤 조회' });
+
+      respondSuspended();
+      await userEvent.click(button);
+
+      await waitFor(() => expect(replace).toHaveBeenCalledWith('/suspended'));
+      expect(screen.getByRole('button', { name: '로그인 뒤 조회' })).toBe(button);
+      expect(loadingOverlay()).toBeNull();
+    });
+
+    it('이용 제한 화면은 그대로 보여 준다', async () => {
+      navigation.pathname = '/suspended';
+      respondSuspended();
+      renderGate();
+
+      expect(await screen.findByText('보호된 화면')).toBeTruthy();
+      expect(replace).not.toHaveBeenCalled();
+    });
+
+    it('제한이 풀려 다시 읽은 상태가 가입 완료면 이용 제한 화면에서 도착 화면으로 보낸다', async () => {
+      navigation.pathname = '/suspended';
+      respondWith({ signupStatus: 'COMPLETED', termsAccepted: true, defaultBunchId: 7 });
+      renderGate();
+
+      await waitFor(() => expect(replace).toHaveBeenCalledWith('/bunch'));
+    });
   });
 });

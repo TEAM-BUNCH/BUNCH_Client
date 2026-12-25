@@ -1,16 +1,29 @@
 import type { OnboardingState } from '../api/onboarding';
-import { INTRO_PATH, LOGIN_PATH, SIGNUP_PATHS } from '../constants/paths';
+import {
+  INTRO_PATH,
+  LOGIN_PATH,
+  SERVICE_TERMS_PATH,
+  SIGNUP_PATHS,
+  SUSPENDED_PATH,
+} from '../constants/paths';
 import { type PostLoginDestinations, resolvePostLoginPath } from './postLoginPath';
 
-/** 서버가 알려 준 세션 상태. 로그인하지 않았거나(401) 가입 상태를 읽은 경우 */
-export type SessionState = { kind: 'anonymous' } | { kind: 'member'; onboarding: OnboardingState };
+/** 서버가 알려 준 세션 상태. 로그인하지 않았거나(401), 이용 제한됐거나(403 `USER_008`), 가입 상태를 읽은 경우 */
+export type SessionState =
+  | { kind: 'anonymous' }
+  | { kind: 'suspended' }
+  | { kind: 'member'; onboarding: OnboardingState };
+
+// 이용 제한된 회원이 들어갈 수 있는 화면: 이용 제한 화면과 거기서 여는 서비스 이용약관 원문(기능명세서 1.6.1·1.6.2)
+const SUSPENDED_ALLOWED_PATHS: readonly string[] = [SUSPENDED_PATH, SERVICE_TERMS_PATH];
 
 const isUnder = (pathname: string, base: string) =>
   pathname === base || pathname.startsWith(`${base}/`);
 
 /**
  * 지금 화면에 들어가도 되는지 판단해, 막아야 하면 대신 보낼 경로를 돌려줌(들어가도 되면 null)
- * 비로그인: 로그인만(인트로를 본 적 없으면 인트로만) / 가입 중: 약관(미동의), 약관·프로필(동의) / 가입 완료: 로그인·가입 화면 밖 전체(기획 1.2.7·1.2.8)
+ * 비로그인: 로그인만(인트로를 본 적 없으면 인트로만) / 가입 중: 약관(미동의), 약관·프로필(동의) / 가입 완료: 로그인·가입·이용 제한 화면 밖 전체(기획 1.2.7·1.2.8)
+ * 이용 제한: 이용 제한 화면과 서비스 이용약관 원문만(기획 1.6.1). 제한이 풀려 가입 완료로 돌아오면 이용 제한 화면에서 도착지로 보냄
  * 앱 진입 주소 `/`는 화면이 없어 누구든 지금 상태의 진입 화면으로 보냄(가입 완료면 로그인 직후와 같은 도착 화면)
  * 가입 중 사용자의 로그인 화면은 막지 않음: 로그인 직후 이동이 로그인 화면에서 시작하고, 약관의 뒤로가기(로그아웃 뒤 문서 새로 불러오기, 기획 1.3.5) 전후에 가드가 로그인 화면을 되돌리면 흐름이 깨짐
  * `introSeen`은 보여 줄 화면만 고르고 접근을 넓히지 않음(인트로도 비로그인 화면)
@@ -27,12 +40,16 @@ export const resolveAccess = (
     const entry = introSeen ? LOGIN_PATH : INTRO_PATH;
     return pathname === entry ? null : entry;
   }
+  if (session.kind === 'suspended') {
+    return SUSPENDED_ALLOWED_PATHS.includes(pathname) ? null : SUSPENDED_PATH;
+  }
 
   const { onboarding } = session;
   if (onboarding.signupStatus === 'COMPLETED') {
     return pathname === '/' ||
       pathname === LOGIN_PATH ||
       pathname === INTRO_PATH ||
+      pathname === SUSPENDED_PATH ||
       isUnder(pathname, '/signup')
       ? resolvePostLoginPath(onboarding, destinations, hasPendingInvitation)
       : null;
