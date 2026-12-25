@@ -23,9 +23,13 @@ import { pushPreferenceHandlers } from './pushPreferences';
 import { recommendationHandlers } from './recommendations';
 import { reportHandlers } from './reports';
 import { sessionHandlers } from './session';
+import { suspensionGuardHandler, suspensionHandlers } from './suspension';
 import { termHandlers } from './terms';
 
 export const handlers = [
+  // 이용 제한된 회원은 예외 경로 밖 요청을 모두 거절하므로 가장 먼저 둠
+  suspensionGuardHandler,
+  ...suspensionHandlers,
   ...sessionHandlers,
   ...memberHandlers,
   ...memberProfileHandlers,
