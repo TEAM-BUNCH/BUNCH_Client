@@ -108,13 +108,12 @@ export const useClearRecentSearchesMutation = (viewerId: string | null | undefin
  * 최근 검색에 넣음(프로필로 가는 이동은 기다리지 않음). 실패는 알리지 않음(최근 검색은 보조 기능)
  * 돌아오면 최근 검색을 다시 받게 끝나면 무효화
  */
-export const useSaveRecentSearch = (viewerId: string | null | undefined) => {
+export const useSaveRecentSearchMutation = (viewerId: string | null | undefined) => {
   const queryClient = useQueryClient();
-  const { mutate } = useMutation({
+  return useMutation({
     scope: recentWriteScope(viewerId),
     mutationFn: saveRecentSearch,
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: bunchSearchKeys.recent(viewerId ?? null) }),
   });
-  return (bunchId: string) => mutate(bunchId);
 };

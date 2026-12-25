@@ -10,8 +10,6 @@ const bunch: SearchResultBunch = {
   imageSrc: '/bunch.png',
   isPrivate: false,
   introduction: '주말마다 캠핑장을 찾아다니는 넷',
-  followStatus: 'none',
-  followId: undefined,
   isCurrent: false,
 };
 

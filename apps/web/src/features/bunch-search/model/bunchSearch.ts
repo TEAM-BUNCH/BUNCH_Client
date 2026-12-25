@@ -3,11 +3,10 @@ import type { components } from '@app/api-core/generated';
 import { z } from 'zod';
 import { toDomainId } from '@/shared/api/client/ids';
 import { isSafeImageUrl } from '@/shared/lib/image/safeImageUrl';
-import { defaultBunchImage } from '@/shared/lib/profile/bunchProfile';
+import { CHARACTER_TYPES, defaultBunchImage } from '@/shared/lib/profile/bunchProfile';
 import type {
   RecentSearchBunch,
   RecommendedBunch,
-  SearchFollowStatus,
   SearchResultBunch,
   SearchResultPage,
 } from '../lib/types';
@@ -17,14 +16,17 @@ const bunchCardSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
   imageUrl: z.string().nullish(),
-  characterType: z.enum(['TYPE_1', 'TYPE_2', 'TYPE_3', 'TYPE_4']),
+  characterType: z.enum(CHARACTER_TYPES),
   visibility: z.enum(['PUBLIC', 'PRIVATE']),
 });
 type BunchCard = z.infer<typeof bunchCardSchema>;
 
 const followStateSchema = z.enum(['NONE', 'REQUESTED', 'FOLLOWING']);
 
-/** `GET /bunches/search` 한 쪽(Swagger `BunchSocialPageBunchSearchItem`). 팔로우 상태는 지금 번치 기준, 소속 번치가 없으면 모두 NONE */
+/**
+ * `GET /bunches/search` 한 쪽(Swagger `BunchSocialPageBunchSearchItem`). 팔로우 상태는 지금 번치 기준, 소속 번치가 없으면 모두 NONE
+ * 팔로우 필드는 생성 타입에서 필수라 검증만 하고 화면 모델로는 넘기지 않음(팔로우 버튼은 #908)
+ */
 export const searchPageSchema = z.object({
   items: z.array(
     z.object({
@@ -64,18 +66,10 @@ export const recommendationsSchema = z.object({
     z.object({
       bunch: bunchCardSchema,
       introduction: z.string().nullish(),
-      followState: followStateSchema,
-      followId: z.number().int().positive().nullish(),
       reason: reasonSchema,
     }),
   ),
 });
-
-const FOLLOW_STATUS: Record<z.infer<typeof followStateSchema>, SearchFollowStatus> = {
-  NONE: 'none',
-  REQUESTED: 'requested',
-  FOLLOWING: 'following',
-};
 
 const bunchBase = (bunch: BunchCard) => ({
   id: toDomainId(bunch.id),
@@ -87,20 +81,11 @@ const bunchBase = (bunch: BunchCard) => ({
   isPrivate: bunch.visibility === 'PRIVATE',
 });
 
-const followOf = (
-  state: z.infer<typeof followStateSchema>,
-  followId: number | null | undefined,
-) => ({
-  followStatus: FOLLOW_STATUS[state],
-  followId: followId == null ? undefined : toDomainId(followId),
-});
-
 export const toSearchResultPage = (page: z.infer<typeof searchPageSchema>): SearchResultPage => ({
   hasNext: page.hasNext,
   items: page.items.map((item): SearchResultBunch => ({
     ...bunchBase(item.bunch),
     introduction: item.introduction,
-    ...followOf(item.followState, item.followId),
     isCurrent: item.current,
   })),
 });
@@ -132,5 +117,4 @@ export const toRecommendedBunches = (
   data.items.map((item) => ({
     ...bunchBase(item.bunch),
     reason: reasonText(item.reason),
-    ...followOf(item.followState, item.followId),
   }));

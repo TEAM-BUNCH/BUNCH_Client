@@ -28,7 +28,7 @@ import {
   searchResultsQueryOptions,
   useClearRecentSearchesMutation,
   useDeleteRecentSearchMutation,
-  useSaveRecentSearch,
+  useSaveRecentSearchMutation,
 } from '../queries/bunchSearch';
 import { BunchSearchScreen, type BunchSearchView } from './BunchSearchScreen';
 import { RECENT_REMOVE_BUTTON_SELECTOR } from './RecentSearchList';
@@ -82,9 +82,9 @@ export function BunchSearch({ initialQuery, links }: BunchSearchProps) {
   const recommended = useQuery(recommendedBunchesQueryOptions(viewerId));
   const deleteRecent = useDeleteRecentSearchMutation(viewerId);
   const clearRecent = useClearRecentSearchesMutation(viewerId);
-  const saveRecent = useSaveRecentSearch(viewerId);
+  const saveRecent = useSaveRecentSearchMutation(viewerId);
 
-  // 새로고침·뒤로 가기가 지금 검색어를 가리키게 Next 이동 없이 주소와 history 항목의 검색어를 바꿈(같은 항목이라 스크롤 저장도 이어짐)
+  // Next 이동 없이 주소와 history 항목에 지금 검색어를 적음(같은 항목이라 스크롤 저장도 이어짐)
   useEffect(() => {
     replaceUrl(BUNCH_SEARCH_PATHS.withQuery(query), { [QUERY_HISTORY_KEY]: query });
   }, [query]);
@@ -129,7 +129,7 @@ export function BunchSearch({ initialQuery, links }: BunchSearchProps) {
       return;
     }
     // 저장은 이동을 기다리지 않음(실패해도 프로필은 엶). 소속 번치가 없으면 서버가 거부(CURRENT_BUNCH_REQUIRED)해 보내지 않음
-    if (save && viewerId) saveRecent(bunchId);
+    if (save && viewerId) saveRecent.mutate(bunchId);
     router.push(links.otherBunch(bunchId));
   };
 

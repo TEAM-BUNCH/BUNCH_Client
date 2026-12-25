@@ -23,8 +23,6 @@ describe('번치 검색 응답 변환', () => {
     expect(page.items[0]).toMatchObject({
       id: '3',
       isPrivate: true,
-      followStatus: 'requested',
-      followId: '9',
       isCurrent: false,
     });
     expect(page.items[0]?.imageSrc).toMatch(/\S/);
@@ -38,7 +36,7 @@ describe('번치 검색 응답 변환', () => {
         { type: 'MEMBER_IN', nickname: '경진' },
         { type: 'RECENT_BUNDLE' },
         { type: 'MEMBER_IN', message: '서버 문구' },
-      ].map((reason) => ({ bunch, followState: 'NONE' as const, reason: reason as never })),
+      ].map((reason) => ({ bunch, reason: reason as never })),
     }).map((item) => item.reason);
     expect(reasons).toEqual([
       '산책클럽 번치가 팔로우해요',
