@@ -99,10 +99,11 @@ test('로컬 앱 출처도 프로토콜·호스트·포트가 일치해야 한�
   assert.equal(isAppWebUrl('http://localhost:3001', appUrl), false);
 });
 
-test('로그인·인트로 화면에서만 뒤로 가기로 웹 기록을 되돌리지 않는다(앱 출처일 때만)', () => {
+test('로그인·인트로·이용 제한 화면에서만 뒤로 가기로 웹 기록을 되돌리지 않는다(앱 출처일 때만)', () => {
   const app = 'https://app.example.com';
   assert.equal(blocksBackNavigation(`${app}/login`, app), true);
   assert.equal(blocksBackNavigation(`${app}/intro?from=x`, app), true);
+  assert.equal(blocksBackNavigation(`${app}/suspended`, app), true);
   assert.equal(blocksBackNavigation(`${app}/bunch`, app), false);
   assert.equal(blocksBackNavigation(`${app}/login/terms`, app), false);
   assert.equal(blocksBackNavigation('https://other.example.com/login', app), false);
