@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import Image, { type StaticImageData } from 'next/image';
 import videoStill from '@/assets/videoStill.webp';
 import videoStillMobile from '@/assets/videoStillMobile.webp';
-import { stagePx, type StageLayout } from '@/lib/stage';
+import { stagePx, type StageLayout } from '@/lib/stageLayout';
 import { useStartScale } from './useStartScale';
 import { useVideoFrames } from './useVideoFrames';
 import { getBoxClip, getCopyMove, getShade, getVideoCover, getVideoMove } from './videoLayout';

@@ -58,6 +58,7 @@ export * from './profileListItem';
 export * from './profileRadioCard';
 export * from './radioButton';
 export * from './radioCard';
+export * from './recentSearchListItem';
 export * from './roleBadge';
 export * from './selectionField';
 export * from './selectionFieldGroup';

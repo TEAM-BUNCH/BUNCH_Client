@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import { feedText } from '@/app/fonts/feedText';
 import feedAvatar from '@/assets/feedAvatar.webp';
-import { stagePx } from '@/lib/stage';
+import { stagePx } from '@/lib/stageLayout';
 import { FEED_CARD } from './carouselLayout';
 import { CAROUSEL_PHOTOS } from './carouselPhotos';
 import { FEED_COPY } from './feedCopy';

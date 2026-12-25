@@ -1,7 +1,7 @@
 import Image from 'next/image';
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import phoneBundle from '@/assets/phoneBundle.webp';
-import { stagePx, type StageLayout } from '@/lib/stage';
+import { stagePx, type StageLayout } from '@/lib/stageLayout';
 import { CARD } from '../02-carousel/cardStrip';
 import { CAROUSEL_PHOTOS } from '../02-carousel/carouselPhotos';
 import { createPopPlacer } from './placePopScene';

@@ -1,4 +1,4 @@
-import type { StageLayout } from './stage';
+import type { StageLayout } from '@/lib/stageLayout';
 
 /**
  * 스크롤 길이를 정하는 곳. 장면 시각(step)은 프로토타입과 같은 눈금이고,
@@ -25,6 +25,10 @@ const PACE: { until: number; pace: number | Record<StageLayout, number> }[] = [
   // 08이 아래에서 올라와 자리 잡는 구간과 멈춰서 01·02를 넘기는 구간. 모바일은 프로토타입 모바일 거리(1032px, 1500px)에 맞춘 배율
   { until: 22.89, pace: { desktop: 1, mobile: 1.34 } },
   { until: 24.34, pace: { desktop: 1, mobile: 1.38 } },
+  // 09가 올라오며 08이 사라지기 시작하는 구간과, 스크롤이 3배 느려지는 구간(사진·마크·제목·검은 타일, 화면설계서 「진입」).
+  // 모바일은 프로토타입 모바일 거리(진행도 1 = 812px)에 맞춘 배율. 경계는 09의 `PEOPLE_PHASE.slow`(진행도 0.25·1.45)를 장면 시각으로 바꾼 값
+  { until: 24.56, pace: { desktop: 1, mobile: 1.24 } },
+  { until: 25.6, pace: { desktop: 3, mobile: 3.73 } },
 ];
 
 // 전체 스크롤 길이의 배율. 모든 장면을 만든 뒤 직접 굴려 보며 조정할 값

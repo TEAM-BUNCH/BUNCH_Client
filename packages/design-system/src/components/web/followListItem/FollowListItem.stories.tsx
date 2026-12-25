@@ -52,6 +52,18 @@ export const Request: Story = {
   render: (args) => <FollowListItem {...args} action={requestButtons(args.name)} />,
 };
 
+/** Figma `Profile List - 02` Unfollow - 2: 한 줄 소개(추천 이유 등)가 있어도 자물쇠는 원 안 */
+export const DescriptionFollow: Story = {
+  args: { meta: '산책클럽 번치가 팔로우해요', metaStyle: 'description' },
+  render: (args) => <FollowListItem {...args} action={followButton(args.name)} />,
+};
+
+/** Figma `Profile List - 02` Follow - 2: 「팔로잉」 */
+export const DescriptionFollowing: Story = {
+  args: { meta: '산책클럽 번치가 팔로우해요', metaStyle: 'description' },
+  render: (args) => <FollowListItem {...args} action={followingButton(args.name)} />,
+};
+
 export const Public: Story = {
   args: { isPrivate: false },
   render: (args) => <FollowListItem {...args} action={followButton(args.name)} />,

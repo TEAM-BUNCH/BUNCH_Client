@@ -4,8 +4,8 @@
 
 - 소유 경계: design-system `web` 구역
 - Status: 구현됨(Storybook 치수 확인, 실기기 미검증)
-- Figma: 「번치 및 번치 관련 상세 화면 컴포넌트」(`1873:31851`(이전 파일))의 `Profile List - 02`(`2500:49347`: Unfollow `2500:49346`, Follow `2500:49348`)와 `Profile List - 3`(`2500:50011`)
-- 이슈: #149
+- Figma: 「번치 및 번치 관련 상세 화면 컴포넌트」(`1873:31851`(이전 파일))의 `Profile List - 02`(`2500:49347`: Unfollow `2500:49346`, Follow `2500:49348`, Unfollow - 2 `13139:58435`, Follow - 2 `13139:58460`)와 `Profile List - 3`(`2500:50011`)
+- 이슈: #149, #906(`metaStyle` 추가)
 
 ## 목적과 범위
 
@@ -21,7 +21,8 @@
 - `imageSrc?`: 프로필 이미지 주소(없으면 기본 배경색 원). 이미지는 장식이다.
 - `isPrivate?`: 비공개 계정. 이름 뒤 16px 자물쇠.
 - `privateLabel?`: 자물쇠의 숨은 글자 바꾸기(기본 `비공개 계정`, 빈 글자도 기본값으로 대체).
-- `meta?`: 이름 아래 보조 글자(예: `1일 전`). 형식은 호출자가 정한다.
+- `meta?`: 이름 아래 보조 글자(예: `1일 전`, 한 줄 소개·추천 이유). 형식은 호출자가 정한다.
+- `metaStyle?`: 보조 글자 모양. `timestamp`(기본, `Profile List - 3` 팔로우 요청)는 `text-quaternary`이고 보조 글자가 있으면 자물쇠 원을 뺀다. `description`(`Profile List - 02`의 Follow - 2·Unfollow - 2, 번치 검색 결과·추천)은 `text-tertiary`이고 자물쇠는 늘 원 안이다.
 - `onProfileClick?`: 이미지·이름을 눌렀을 때(프로필로 이동). 오른쪽 동작과 따로 눌린다.
 - `action?`: 오른쪽 동작 노드. 여러 개면 8px 간격으로 놓는다.
 - native `div` 속성과 `className`(행에 적용).
@@ -29,7 +30,7 @@
 ## 상태와 동작
 
 - 상태는 하나다(Figma에 눌림·비활성 없음). 버튼의 눌림·비활성은 `Button`이 맡는다.
-- 자물쇠: `meta`가 없으면 24px 회색 원(`surface-secondary`) 안에, 있으면 원 없이 표시한다(Figma 그대로).
+- 자물쇠: `meta`가 없거나 `metaStyle="description"`이면 24px 회색 원(`surface-secondary`) 안에, `timestamp` 보조 글자가 있으면 원 없이 표시한다(Figma 그대로). 원과 보조 글자가 함께 있는 행은 58px(24 + 2 + 16 + 패딩 16)이다.
 - 긴 이름은 말줄임, 자물쇠·버튼은 줄어들지 않는다. `meta`도 한 줄 말줄임.
 
 ## 접근성
@@ -47,6 +48,7 @@
 | 프로필 이미지 40                                              | `ProfileImage` + `size-10 border border-border-tertiary` |
 | 이름 Body-3-Semibold `text-secondary`                         | `typography-body-3-semibold text-text-secondary`         |
 | 보조 글자 Caption-1-Regular `text-quaternary`(#969aa0)        | `typography-caption-1-regular text-text-quaternary`      |
+| 한 줄 소개(Follow - 2) Caption-1-Regular `text-tertiary`      | `metaStyle="description"` → `text-text-tertiary`         |
 | 자물쇠 `Line/Icon-S/Lock` 16, #535a61                         | `LineLockSmallIcon` + `text-icon-tertiary`               |
 | 자물쇠 원 24, `surface-secondary`, radius `r10`               | `size-6 rounded-full bg-surface-secondary`               |
 | 버튼 사이 간격 8                                              | `gap-s4`                                                 |
@@ -55,12 +57,15 @@
 ## 확인할 항목
 
 - 보조 글자 대비: #969aa0은 흰 바탕에서 약 2.8:1로 WCAG 4.5:1에 못 미친다(Figma 그대로). 디자이너에게 대비 개선을 요청한다.
-- 자물쇠 원: 두 행의 표시가 다른 것이 의도인지 디자이너에게 확인한다.
+- 자물쇠 원 (확정): 요청 목록(`Profile List - 3`)은 원 없이, 검색 결과·추천(Follow - 2)은 원 안에. `metaStyle`로 고른다(#906).
+- 추천 이유의 닉네임 말줄임(Figma Unfollow - 2의 `knockName`, 최대 64px): 아직 지원하지 않는다. 추천 번치 화면 작업에서 정한다.
 - 목록 버튼: 「팔로잉」을 눌렀을 때의 동작(언팔로우 확인 등)은 화면 이슈에서 정한다.
 
 ## 검증
 
 - [x] test: 이름·title, 비공개 숨은 글자와 빈 글자 대체, 자물쇠 장식 처리, 보조 글자, 오른쪽 동작 클릭
-- [x] Story: Follow, Following, Request, Public, LongName
+- [x] test(#906): `metaStyle` 기본은 요청 모양 유지(원 없음·회색 글자), `description`은 원 안 자물쇠·진한 글자
+- [x] Story: Follow, Following, DescriptionFollow, DescriptionFollowing, Request, Public, LongName
+- [x] Storybook 치수·색 대조(#906, DescriptionFollow 폭 343): 행 높이 58(Figma Unfollow - 2와 같음), 자물쇠 원 24 #f5f5f5, 한 줄 소개 #535a61
 - [x] Storybook Chromium 치수·색 대조(Follow·Request: 행 높이 56, 이름·자물쇠·버튼 위치와 색 Figma와 같음)
 - [ ] 스크린 리더·실기기
