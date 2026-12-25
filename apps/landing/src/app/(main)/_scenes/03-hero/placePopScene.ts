@@ -1,4 +1,4 @@
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { CARD } from '../02-carousel/cardStrip';
 import { BOX, CARD_SHADOW, PHONE_OUTLINE, PHONE_SHADOW, POP_AREA } from './popLayout';
 import { getCardOutline, getPopFrame, PERSPECTIVE, type PopCard, type PopFrame } from './popMotion';

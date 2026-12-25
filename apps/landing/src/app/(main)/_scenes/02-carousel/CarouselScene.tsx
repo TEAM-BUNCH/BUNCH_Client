@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import Image, { type StaticImageData } from 'next/image';
 import hand from '@/assets/hand.webp';
 import phoneFeed from '@/assets/phoneFeed.webp';
-import { stagePx, type StageLayout } from '@/lib/stage';
+import { stagePx, type StageLayout } from '@/lib/stageLayout';
 import type { CardStrip } from './useCardStrip';
 import { CANVAS_AREA, CAROUSEL_FRAME } from './carouselLayout';
 import { FeedCard } from './FeedCard';

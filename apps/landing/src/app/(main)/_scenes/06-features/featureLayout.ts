@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { stagePx, type StageLayout } from '@/lib/stage';
+import { stagePx, type StageLayout } from '@/lib/stageLayout';
 
 /** 06 기능 카드의 장면 시각. 길이의 비율은 프로토타입 값 */
 export const FEATURE_STEP = {

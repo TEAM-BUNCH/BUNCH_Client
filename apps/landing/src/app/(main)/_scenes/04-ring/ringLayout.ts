@@ -1,5 +1,5 @@
 import type { StaticImageData } from 'next/image';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import photo09 from '@/assets/photo09.webp';
 import photo10 from '@/assets/photo10.webp';
 import photo11 from '@/assets/photo11.webp';
