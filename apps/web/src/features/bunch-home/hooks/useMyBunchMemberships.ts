@@ -4,8 +4,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createIdempotencyKey } from '@/shared/api/client/idempotencyKey';
+import { toDomainId } from '@/shared/api/client/ids';
 import { toastAfterNavigation } from '@/shared/lib/navigation/toastAfterNavigation';
 import { loadFailed } from '@/shared/query/loadFailed';
+import { myBunchesQueryOptions } from '@/shared/query/myBunches';
 import { myProfileQueryOptions } from '@/shared/query/myProfile';
 import { BUNCH_HOME_MESSAGES } from '../constants/messages';
 import { BUNCH_HOME_PATHS } from '../constants/paths';
@@ -25,14 +27,24 @@ const departFailedMessage = (departure: Departure) =>
 /**
  * 더보기·나가기·삭제 화면의 지금 번치(`members/me` 기본 번치)와 멤버 관리 목록, 나가기·삭제
  * 처리 중에는 그 번치를 고정해, 기본 번치가 바뀌어도 화면이 빠질 때까지 떠난 번치를 그대로 그림
+ * `targetId`: 지금 번치 대신 그 번치(이용 제한된 번치, 5.2.5). 홈 조회가 거부돼 이름은 전환 목록에서 찾음
  */
-export function useMyBunchMemberships() {
+export function useMyBunchMemberships(targetId?: string) {
   const router = useRouter();
   const forgetBunchCache = useForgetBunchCache();
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   const me = useQuery(myProfileQueryOptions());
-  const bunchId = pinnedId ?? me.data?.bunch?.id;
-  const home = useQuery(bunchHomeQueryOptions(bunchId));
+  const bunchId = pinnedId ?? targetId ?? me.data?.bunch?.id;
+  const home = useQuery(bunchHomeQueryOptions(targetId === undefined ? bunchId : undefined));
+  const target = useQuery({
+    ...myBunchesQueryOptions(),
+    enabled: targetId !== undefined,
+    select: (data) => {
+      const found = data.activeBunches.find(({ bunch }) => toDomainId(bunch.id) === targetId);
+      return found ? { name: found.bunch.name, suspended: Boolean(found.suspension) } : null;
+    },
+  });
+  const targetName = target.data?.name;
   const memberships = useQuery(membershipsQueryOptions(bunchId));
   const managed = memberships.data ? toManagedMemberships(memberships.data) : undefined;
   const mutation = useDepartBunchMutation(bunchId);
@@ -54,7 +66,7 @@ export function useMyBunchMemberships() {
   }, [forgetBunchCache]);
 
   // 번치가 없으면(모두 나감) 번치 탭으로
-  const hasNoBunch = pinnedId === null && me.isSuccess && !me.data.bunch;
+  const hasNoBunch = targetId === undefined && pinnedId === null && me.isSuccess && !me.data.bunch;
   useEffect(() => {
     if (hasNoBunch) router.replace(BUNCH_HOME_PATHS.home);
   }, [hasNoBunch, router]);
@@ -135,15 +147,21 @@ export function useMyBunchMemberships() {
   };
 
   return {
+    /** 대상 번치가 목록에 없거나 이용 제한이 아님(주소 조작). 처리 중에는 목록에서 빠지므로 보지 않음 */
+    targetUnavailable:
+      targetId !== undefined && pinnedId === null && target.isSuccess && !target.data?.suspended,
     /** 지금 번치(처리 중에는 떠나는 번치). 모르면 undefined */
     bunchId,
     // 홈을 못 받았으면 기본 번치 이름(처리 중에는 기본 번치가 바뀌므로 쓰지 않음)
-    bunchName: home.data?.bunch.name ?? (pinnedId === null ? me.data?.bunch?.name : undefined),
+    bunchName:
+      targetId !== undefined
+        ? targetName
+        : (home.data?.bunch.name ?? (pinnedId === null ? me.data?.bunch?.name : undefined)),
     managed,
     /** 받은 값이 하나도 없을 때만 오류(다시 받기만 실패하면 그리던 화면 유지) */
-    failed: loadFailed(me) || loadFailed(memberships),
+    failed: (targetId === undefined && loadFailed(me)) || loadFailed(memberships),
     retry: () => {
-      if (me.isError) void me.refetch();
+      if (targetId === undefined && me.isError) void me.refetch();
       if (memberships.isError) void memberships.refetch();
     },
     depart,

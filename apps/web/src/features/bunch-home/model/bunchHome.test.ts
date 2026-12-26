@@ -1,5 +1,6 @@
 import { ApiError } from '@app/api-core';
 import { describe, expect, it } from 'vitest';
+import type { MyBunches } from '@/shared/api/myBunches';
 import type { BunchSummary } from '../lib/types';
 import { accessNoticeIdOf } from './bunchAccessNotice';
 import {
@@ -96,12 +97,13 @@ describe('accessNoticeIdOf', () => {
 
 describe('toBunchSummaries', () => {
   const current: BunchSummary = { id: '9', name: '테스트용', alertCount: 0, access: 'active' };
-  const active = (id: number, name: string, lastUsedAt: string) => ({
-    bunch: { id, name, characterType: 'TYPE_1' as const },
+  type ActiveBunch = MyBunches['activeBunches'][number];
+  const active = (id: number, name: string, lastUsedAt: string): ActiveBunch => ({
+    bunch: { id, name, characterType: 'TYPE_1' },
     unreadCount: 0,
     lastUsedAt,
   });
-  const list = (activeBunches: ReturnType<typeof active>[]) => ({
+  const list = (activeBunches: ActiveBunch[]) => ({
     activeCount: activeBunches.length,
     maxActiveCount: 10,
     activeBunches,
@@ -131,5 +133,39 @@ describe('toBunchSummaries', () => {
 
   it('목록을 못 받았으면 지금 번치 하나만 보인다', () => {
     expect(toBunchSummaries(undefined, current)).toEqual([current]);
+  });
+
+  it('이용 제한 정보가 있는 번치는 제한 번치로, 기간제는 끝나는 시각과 함께 바꾼다(5.2.5)', () => {
+    const result = toBunchSummaries(
+      list([
+        {
+          ...active(1, '기간제', '2026-11-03T00:00:00Z'),
+          suspension: { endsAt: '2026-12-30T14:59:59Z', permanent: false },
+        },
+        { ...active(2, '영구', '2026-11-02T00:00:00Z'), suspension: { permanent: true } },
+        {
+          ...active(3, '날짜없음', '2026-11-01T00:00:00Z'),
+          suspension: { endsAt: null, permanent: false },
+        },
+        active(4, '보통', '2026-10-01T00:00:00Z'),
+      ]),
+      current,
+    );
+    expect(
+      result.slice(1).map(({ name, access, suspension }) => ({ name, access, suspension })),
+    ).toEqual([
+      {
+        name: '기간제',
+        access: 'suspended',
+        suspension: { permanent: false, endsAt: '2026-12-30T14:59:59Z' },
+      },
+      { name: '영구', access: 'suspended', suspension: { permanent: true } },
+      {
+        name: '날짜없음',
+        access: 'suspended',
+        suspension: { permanent: false, endsAt: undefined },
+      },
+      { name: '보통', access: 'active', suspension: undefined },
+    ]);
   });
 });

@@ -41,6 +41,15 @@ export const usePrefetchMemberships = () => {
   );
 };
 
+/** 멤버 목록을 새로 받아 돌려주는 함수. 실패하면 reject */
+export const useFetchMemberships = () => {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (bunchId: string) => queryClient.fetchQuery(membershipsQueryOptions(bunchId)),
+    [queryClient],
+  );
+};
+
 export type MembershipChange =
   | { kind: 'role'; membershipId: string; role: Exclude<BunchRole, 'owner'> }
   | { kind: 'remove'; membershipId: string }
@@ -116,6 +125,30 @@ export const useDepartBunchMutation = (bunchId: string | undefined) => {
         .catch(() => queryClient.removeQueries({ queryKey: sharedKeys.me() }));
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: sharedKeys.myBunches() }),
+  });
+};
+
+/** 지금 번치가 아닌 번치 나가기(5.2.5). 지금 번치는 그대로라 전환 목록만 다시 받음 */
+export const useLeaveOtherBunchMutation = () => {
+  const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKeys();
+  type Variables = { bunchId: string; base: MembershipChangeBase };
+  const signatureOf = ({ bunchId, base }: Variables) => JSON.stringify([bunchId, base]);
+  return useMutation({
+    mutationFn: (variables: Variables) =>
+      leaveBunch(
+        variables.bunchId,
+        variables.base,
+        undefined,
+        idempotency.keyFor(signatureOf(variables)),
+      ),
+    onError: (error, variables) => idempotency.settle(signatureOf(variables), error),
+    onSuccess: (_result, variables) => {
+      idempotency.settle(signatureOf(variables));
+      queryClient.removeQueries({ queryKey: sharedKeys.bunchHomeScope(variables.bunchId) });
+      queryClient.removeQueries({ queryKey: sharedKeys.bunchMembers(variables.bunchId) });
+      return queryClient.invalidateQueries({ queryKey: sharedKeys.myBunches() });
+    },
   });
 };
 

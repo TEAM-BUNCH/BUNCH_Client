@@ -1,5 +1,7 @@
 import type {
   CharacterType,
+  MockBunch,
+  MockBunchSuspension,
   MockBundle,
   MockDbState,
   MockFollow,
@@ -19,6 +21,9 @@ export const PUSH_PREFERENCE_CATEGORIES = [
 ] as const;
 
 export const MOCK_BUNCH_ID = 1;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 /** UT 시나리오의 등장 인물: 관리자, 멤버 A·B·C, 시연하는 사람(일반 멤버, 번들 초안 생성자) */
 export const MOCK_MEMBER_IDS = { admin: 1, memberA: 2, memberB: 3, memberC: 4, me: 5 } as const;
@@ -49,6 +54,34 @@ const membership = (
 export const MOCK_SECOND_BUNCH_ID = 2;
 /** 내가 속하지 않은 번치(다른 번치 프로필·팔로우): 공개 「캠핑러버」, 비공개 「책방산책」 */
 export const MOCK_EXTERNAL_BUNCH_IDS = { public: 3, private: 4 } as const;
+
+/** 이용 제한된 내 번치(5.2.5): 빵순이들 일반 멤버, 큐시즘 밋업 메인 관리자, 홍대 먹짱 나 혼자. 기본 번치가 되지 않게 오래전 사용 */
+export const MOCK_SUSPENDED_BUNCH_IDS = { member: 20, owner: 21, alone: 22 } as const;
+const SUSPENDED_LAST_USED_AT = '2026-09-01T09:00:00.000Z';
+
+/** 오늘(KST)부터 `days`일 뒤 23:59:59 KST에 끝나는 기간제 제한 */
+export const createMockBunchSuspension = (days: number, now = Date.now()): MockBunchSuspension => {
+  const todayKst = Math.floor((now + KST_OFFSET_MS) / DAY_MS) * DAY_MS;
+  const endsAt = new Date(todayKst + (days + 1) * DAY_MS - 1000 - KST_OFFSET_MS);
+  return { endsAt: endsAt.toISOString().replace('.000Z', 'Z'), permanent: false };
+};
+
+const suspendedBunch = (
+  id: number,
+  name: string,
+  characterType: CharacterType,
+  suspension: MockBunchSuspension,
+): MockBunch => ({
+  id,
+  name,
+  characterType,
+  imageUrl: null,
+  introduction: '',
+  isPrivate: true,
+  followerCount: 0,
+  followingCount: 0,
+  suspension,
+});
 
 // 팔로워·팔로잉·요청 목록용 다른 번치(화면설계서 2500:71333·2500:72664 예시 이름, 소속 없음)
 const SOCIAL_BUNCHES: readonly [
@@ -360,6 +393,19 @@ export const createSeed = (): MockDbState => ({
       followerCount: 31,
       followingCount: 12,
     },
+    suspendedBunch(
+      MOCK_SUSPENDED_BUNCH_IDS.member,
+      '빵순이들',
+      'TYPE_3',
+      createMockBunchSuspension(5),
+    ),
+    suspendedBunch(MOCK_SUSPENDED_BUNCH_IDS.owner, '큐시즘 밋업', 'TYPE_4', { permanent: true }),
+    suspendedBunch(
+      MOCK_SUSPENDED_BUNCH_IDS.alone,
+      '홍대 먹짱',
+      'TYPE_2',
+      createMockBunchSuspension(10),
+    ),
     ...SOCIAL_BUNCHES.map(([id, name, characterType, isPrivate]) => ({
       id,
       name,
@@ -379,6 +425,13 @@ export const createSeed = (): MockDbState => ({
     membership(me, 'MEMBER'),
     membership(admin, 'OWNER', MOCK_SECOND_BUNCH_ID, '2026-10-01T09:00:00.000Z'),
     membership(me, 'MEMBER', MOCK_SECOND_BUNCH_ID, '2026-10-01T09:00:00.000Z'),
+    membership(admin, 'OWNER', MOCK_SUSPENDED_BUNCH_IDS.member, SUSPENDED_LAST_USED_AT),
+    membership(memberA, 'MEMBER', MOCK_SUSPENDED_BUNCH_IDS.member, SUSPENDED_LAST_USED_AT),
+    membership(me, 'MEMBER', MOCK_SUSPENDED_BUNCH_IDS.member, SUSPENDED_LAST_USED_AT),
+    membership(me, 'OWNER', MOCK_SUSPENDED_BUNCH_IDS.owner, SUSPENDED_LAST_USED_AT),
+    membership(memberB, 'MEMBER', MOCK_SUSPENDED_BUNCH_IDS.owner, SUSPENDED_LAST_USED_AT),
+    membership(memberC, 'MEMBER', MOCK_SUSPENDED_BUNCH_IDS.owner, SUSPENDED_LAST_USED_AT),
+    membership(me, 'OWNER', MOCK_SUSPENDED_BUNCH_IDS.alone, SUSPENDED_LAST_USED_AT),
     // 다른 번치의 멤버(내 소속은 없음)
     ...[101, 102, 103, 104].map((id, index) =>
       membership(id, index === 0 ? 'OWNER' : 'MEMBER', MOCK_EXTERNAL_BUNCH_IDS.public),
@@ -585,9 +638,6 @@ export const createSeed = (): MockDbState => ({
     categories: Object.fromEntries(PUSH_PREFERENCE_CATEGORIES.map((key) => [key, true])),
   },
 });
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 /**
  * 시연용 이용 제한: 오늘(KST)로부터 3일 전 14:00 KST에 시작. 기간제는 30일(시작일을 1일째로 센 30일째 23:59:59 KST에 끝남)

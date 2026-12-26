@@ -15,15 +15,17 @@ export const BUNCH_HOME_PATHS = {
   profile: '/bunch/menu/profile',
   /** 메인 관리자의 새 관리자 지정 뒤 나가기(기능명세 5.8) */
   leave: '/bunch/menu/leave',
+  leaveOf: (bunchId: string) => `/bunch/menu/leave?bunch=${encodeURIComponent(bunchId)}`,
   /** 알림 목록(기능명세 5.12). 번치 홈 헤더 알림에서 들어감 */
   notifications: '/bunch/notifications',
   /** 번치 삭제 안내(기능명세 5.9, 메인 관리자) */
   delete: '/bunch/menu/delete',
   /** 번치 삭제 확인 문구 입력(화면설계서 2236:41816 2번) */
   deleteConfirm: '/bunch/menu/delete/confirm',
+  deleteOf: (bunchId: string) => `/bunch/menu/delete?bunch=${encodeURIComponent(bunchId)}`,
   /** 삭제 대상 번치를 고정한 확인 화면 */
-  deleteConfirmOf: (bunchId: string) =>
-    `/bunch/menu/delete/confirm?bunch=${encodeURIComponent(bunchId)}`,
+  deleteConfirmOf: (bunchId: string, { fromSwitcher = false }: { fromSwitcher?: boolean } = {}) =>
+    `/bunch/menu/delete/confirm?bunch=${encodeURIComponent(bunchId)}${fromSwitcher ? '&from=switcher' : ''}`,
   /** 다른 번치 프로필(기능명세 5.10) */
   otherBunch: (bunchId: string) => `/bunches/${bunchId}`,
   /** 다른 번치 멤버 목록(화면설계서 2500:71333 4번) */

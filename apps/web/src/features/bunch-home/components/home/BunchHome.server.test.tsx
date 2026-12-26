@@ -903,10 +903,11 @@ describe('BunchHome 보던 번치에 들어갈 수 없게 됨', () => {
   it('남은 소속 번치가 없으면 안내 뒤 번치 없음 화면이다', async () => {
     const user = userEvent.setup();
     const client = renderHome();
+    // 여행쥬아 말고는 소속이 없음(남은 번치가 모두 이용 제한인 경우 5.2.7은 #917)
     mockDb.update((state) => ({
       ...state,
       memberships: state.memberships.filter(
-        (item) => !(item.bunchId === MOCK_SECOND_BUNCH_ID && item.memberId === MOCK_MEMBER_IDS.me),
+        (item) => item.bunchId === MOCK_BUNCH_ID || item.memberId !== MOCK_MEMBER_IDS.me,
       ),
     }));
     await removeMeAndRefetchHome(client);
