@@ -68,6 +68,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/feed/advertisements/{advertisementId}/like': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations['like'];
+    post?: never;
+    delete: operations['unlike'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/feed/advertisements/{advertisementId}/hide': {
     parameters: {
       query?: never;
@@ -108,9 +124,9 @@ export interface paths {
       cookie?: never;
     };
     get: operations['summary'];
-    put: operations['like'];
+    put: operations['like_1'];
     post?: never;
-    delete: operations['unlike'];
+    delete: operations['unlike_1'];
     options?: never;
     head?: never;
     patch?: never;
@@ -1252,6 +1268,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/members/me/suspension': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['suspension'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/members/me/onboarding': {
     parameters: {
       query?: never;
@@ -2094,6 +2126,18 @@ export interface components {
       /** Format: date-time */
       pinnedAt: string;
     };
+    AdvertisementLikeResponse: {
+      /** Format: int64 */
+      advertisementId: number;
+      /** Format: int64 */
+      likeCount: number;
+      likedByCurrentBunch: boolean;
+    };
+    ApiResponseAdvertisementLikeResponse: {
+      success: boolean;
+      data?: components['schemas']['AdvertisementLikeResponse'];
+      error?: components['schemas']['ApiError'];
+    };
     ApiResponseUnit: {
       success: boolean;
       error?: components['schemas']['ApiError'];
@@ -2845,6 +2889,7 @@ export interface components {
       readAt: string;
       available: boolean;
       target?: components['schemas']['NotificationTarget'];
+      publishedDraft?: components['schemas']['PublishedDraft'];
     };
     NotificationTarget: {
       /** @enum {string} */
@@ -2873,6 +2918,11 @@ export interface components {
       commentId?: number;
       /** Format: int64 */
       parentCommentId?: number;
+    };
+    PublishedDraft: {
+      /** Format: int64 */
+      bundleId: number;
+      publisherNickname?: string;
     };
     ApiResponseNotificationUnread: {
       success: boolean;
@@ -3217,6 +3267,20 @@ export interface components {
       /** Format: int64 */
       membershipVersion: number;
     };
+    ApiResponseMemberSuspensionResponse: {
+      success: boolean;
+      data?: components['schemas']['MemberSuspensionResponse'];
+      error?: components['schemas']['ApiError'];
+    };
+    MemberSuspensionResponse: {
+      /** @enum {string} */
+      type: 'TEMPORARY' | 'PERMANENT';
+      reason?: string;
+      /** Format: date-time */
+      startedAt: string;
+      /** Format: date-time */
+      endsAt?: string;
+    };
     ApiResponseOnboardingResponse: {
       success: boolean;
       data?: components['schemas']['OnboardingResponse'];
@@ -3317,6 +3381,9 @@ export interface components {
       /** Format: int64 */
       pinId?: number;
       canPin: boolean;
+      /** Format: int64 */
+      likeCount: number;
+      likedByCurrentBunch: boolean;
     };
     ApiResponseFeedResponse: {
       success: boolean;
@@ -4648,6 +4715,50 @@ export interface operations {
       };
     };
   };
+  like: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        advertisementId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ApiResponseAdvertisementLikeResponse'];
+        };
+      };
+    };
+  };
+  unlike: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        advertisementId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ApiResponseAdvertisementLikeResponse'];
+        };
+      };
+    };
+  };
   hide: {
     parameters: {
       query?: never;
@@ -4715,7 +4826,7 @@ export interface operations {
       };
     };
   };
-  like: {
+  like_1: {
     parameters: {
       query?: never;
       header?: never;
@@ -4737,7 +4848,7 @@ export interface operations {
       };
     };
   };
-  unlike: {
+  unlike_1: {
     parameters: {
       query?: never;
       header?: never;
@@ -6807,6 +6918,26 @@ export interface operations {
         };
         content: {
           '*/*': components['schemas']['ApiResponseWithdrawalCheckResponse'];
+        };
+      };
+    };
+  };
+  suspension: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ApiResponseMemberSuspensionResponse'];
         };
       };
     };

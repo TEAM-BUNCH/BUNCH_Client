@@ -12,9 +12,9 @@
 
 - [mock-server-apis-bundle.md](mock-server-apis-bundle.md): 번들 작성(초안·픽·사진 구성·실시간 연결·제목 병합·presence)과 발행 번들(상세·수정·삭제·좋아요·댓글·신고·콕)의 가짜 서버 연동이다.
 - [mock-server-apis-bunch.md](mock-server-apis-bunch.md): 번치 홈·전환·온보딩·프로필 편집·멤버·더보기·다른 번치·팔로우·차단·알림의 가짜 서버 연동이다.
-- [mock-server-apis-my-feed.md](mock-server-apis-my-feed.md): 로그인·가입 상태, MY(프로필·알림 설정·푸시·탈퇴·추가 정보), 사진함, 피드·광고의 가짜 서버 연동이다.
+- [mock-server-apis-my-feed.md](mock-server-apis-my-feed.md): 로그인·가입 상태, MY(프로필·알림 설정·푸시·탈퇴·추가 정보), 사진함, 피드·광고·번치 검색의 가짜 서버 연동이다.
 
-웹 미리보기의 기본 피드는 공개 번들 6개와 BUNCH SPOT 「플로디스튜디오」 카드 1개를 보여 준다. 카드에서 콕하기와 숨기기를 확인할 수 있다. 기존 브라우저에 이전 가짜 데이터가 저장돼 있으면 시크릿 창에서 기본 데이터를 확인한다.
+웹 미리보기의 기본 피드는 공개 번들 6개와 BUNCH SPOT 「플로디스튜디오」 카드 1개를 보여 준다. 카드에서 콕하기·숨기기를 확인할 수 있다. 좋아요는 서버 API가 없어 꺼 두었다(`BUNCH_SPOT_LIKE_ENABLED`). 확인하려면 가짜 서버를 켠 로컬에서만 `apps/web/src/features/feed/constants/spot.ts`의 값을 `true`로 바꾸고, 실서버에는 API가 없으니 바꾼 채 커밋하지 않는다. 기존 브라우저에 이전 가짜 데이터가 저장돼 있으면 시크릿 창에서 기본 데이터를 확인한다.
 
 ### 샘플로 남긴 부분
 
@@ -30,7 +30,7 @@
 | 번치 홈 Stage 규칙                | 명세 기준(발행본 0~~1=1, 2~~5=2, 6~9=3, 10개 이상=4)                                                                                                                   | `src/mocks/handlers/bunchHome.ts`       |
 | 추천 번들 ID·묶음                 | 가짜 서버가 고정한 묶음 2개(ID 1·2, 서버 규칙 아님). 초안 생성에 없는 추천 ID를 보내면 실서버처럼(2026-11 확인, 200) 거절하지 않고 추천 연결 없이 만듦(제목 비어 있음) | `src/mocks/handlers/recommendations.ts` |
 | 소속 ID·참여 시각                 | 회원 ID와 고정 시각                                                                                                                                                    | `src/mocks/handlers/bunchHome.ts`       |
-| 피드 광고·사진 pick·좋아요 수     | 광고 내용은 고정 1개(「플로디스튜디오」, 콕·숨김만 가짜 DB), 상세의 사진 pick은 없음(가짜 DB에 없음). 좋아요 수는 차단 관계 번치의 좋아요도 셈                         | `src/mocks/handlers/feed.ts`            |
+| 피드 광고·사진 pick·좋아요 수     | 광고 내용은 고정 1개(「플로디스튜디오」, 콕·숨김·좋아요만 가짜 DB), 상세의 사진 pick은 없음(가짜 DB에 없음). 좋아요 수는 차단 관계 번치의 좋아요도 셈                  | `src/mocks/handlers/feed.ts`            |
 | 기존 발행 번들의 코멘트·공개 범위 | 「함께해서 즐거웠어요!」, 멤버 공개                                                                                                                                    | `src/mocks/db/seed.ts`                  |
 | 사진 업로드 시각                  | 사진 ID로 만든 값(서버가 주지 않음)                                                                                                                                    | `features/photo-box/model/photos.ts`    |
 | 번들 응답의 위치 ID               | 위치 작업(`locations/intents`)으로 추가한 줄은 발급한 번호를 유지하고, 시드의 위치는 배열 순서로 만든 번호                                                             | `src/mocks/handlers/bundles.ts`         |

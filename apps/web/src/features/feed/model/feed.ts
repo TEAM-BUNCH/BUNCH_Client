@@ -31,6 +31,9 @@ export const advertisementSchema = z.object({
   pinned: z.boolean(),
   pinId: z.number().int().positive().nullish(),
   canPin: z.boolean(),
+  // 계약 미연결: 광고 좋아요(6.1.5 상세 6, IMP-001)는 서버 API가 없어 가짜 서버 기준 이름. 실서버가 주지 않으면 0·false로 봄
+  likeCount: z.number().int().nonnegative().nullish(),
+  likedByCurrentBunch: z.boolean().nullish(),
 });
 
 const bundleCardSchema = z.object({
@@ -192,6 +195,8 @@ export const toFeedAd = (ad: z.infer<typeof advertisementSchema>): FeedAd => {
     about: ad.description?.trim() ? ad.description : undefined,
     picked: ad.pinned,
     pinId: ad.pinId ?? undefined,
+    liked: ad.likedByCurrentBunch ?? false,
+    likeCount: ad.likeCount ?? 0,
     linkUrl: externalLinkOf(ad.externalLink),
   };
 };
