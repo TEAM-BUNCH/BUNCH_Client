@@ -14,4 +14,9 @@ export const COMMON_MESSAGES = {
   reported: '신고가 접수됐어요.',
   deletedPhoto: '삭제된 사진이에요',
   nameCharactersInvalid: '특수문자를 제외한 영문, 한글만 사용할 수 있어요.',
+  // 문의하기 확인 창(기능명세 7.5.1)
+  contactTitle: "'카카오톡'에서 열기",
+  contactDescription: '오픈채팅 상담 채널로 이동해요.',
+  contactConfirm: '열기',
+  contactCancel: '취소',
 } as const;

@@ -1,21 +1,15 @@
 'use client';
 
-import {
-  ConfirmDialog,
-  Header,
-  LineChevronRightLargeIcon,
-  ProfileImage,
-  toast,
-} from '@app/design-system';
+import { Header, LineChevronRightLargeIcon, ProfileImage } from '@app/design-system';
 import { MenuLabel } from '@app/design-system/web';
 import Link from 'next/link';
 import { PageShell } from '@/shared/components/layout/PageShell';
 import { useScreenOverlay } from '@/shared/hooks/overlay/useScreenOverlay';
+import { useContactDialog } from '@/shared/hooks/useContactDialog';
 import { DEFAULT_PROFILE_IMAGE } from '@/shared/lib/profile/bunchProfile';
 import type { MyProfile } from '../../lib/types';
 import { MY_MESSAGES } from '../../constants/messages';
 import { MY_PATHS } from '../../constants/paths';
-import { openExternal } from '../../lib/navigation';
 import { MenuSection } from '../MenuSection';
 import { PendingConfirmDialog } from '../PendingConfirmDialog';
 import { MyProfileSkeleton } from './MyProfileSkeleton';
@@ -59,23 +53,10 @@ type MyScreenProps = {
  */
 export function MyScreen({ profile, contactUrl, profileLoading = false, onLogout }: MyScreenProps) {
   const openOverlay = useScreenOverlay();
+  const openContact = useContactDialog();
   const openConfirm = (kind: ConfirmKind) =>
     kind === 'contact'
-      ? openOverlay((rootProps, close) => (
-          <ConfirmDialog
-            {...rootProps}
-            title={MY_MESSAGES.contact.title}
-            description={MY_MESSAGES.contact.description}
-            cancelLabel={MY_MESSAGES.cancel}
-            confirmLabel={MY_MESSAGES.contact.confirm}
-            confirmDisabled={!contactUrl}
-            onConfirm={() => {
-              close();
-              // 링크를 열지 못하면 오류 토스트(기능명세서 7.5.1 예외)
-              if (contactUrl && !openExternal(contactUrl)) toast(MY_MESSAGES.contact.failed);
-            }}
-          />
-        ))
+      ? openContact(contactUrl)
       : openOverlay((rootProps) => (
           <PendingConfirmDialog
             {...rootProps}

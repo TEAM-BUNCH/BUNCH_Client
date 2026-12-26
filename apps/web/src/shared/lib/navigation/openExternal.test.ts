@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openExternal } from './navigation';
+import { openExternal } from './openExternal';
 
 afterEach(() => vi.restoreAllMocks());
 
