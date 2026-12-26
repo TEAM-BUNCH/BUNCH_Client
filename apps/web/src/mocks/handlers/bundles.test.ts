@@ -636,13 +636,13 @@ describe('가짜 서버 번들 제목 CRDT 병합', () => {
     const readTitle = () => mockDb.get().bundles.find((bundle) => bundle.id === draft.id)?.title;
     const titleBefore = readTitle();
 
-    // 핸들러의 번들 조회 순서: 1) 범위 확인(초안 확인) 2) 문서 준비 3) 최신 번들 다시 읽기
-    // 2번째 조회 시점에 다른 요청이 발행한 것처럼 상태를 바꿔, 처음 검사와 최신 읽기 사이의 경합을 고정함
+    // 가짜 DB 조회 순서: 1) 이용 제한 확인(모든 요청 앞, suspensionGuardHandler) 2) 범위 확인(초안 확인) 3) 문서 준비 4) 최신 번들 다시 읽기
+    // 3번째 조회 시점에 다른 요청이 발행한 것처럼 상태를 바꿔, 처음 검사와 최신 읽기 사이의 경합을 고정함
     const original = mockDb.get.bind(mockDb);
     let reads = 0;
     const spy = vi.spyOn(mockDb, 'get').mockImplementation(() => {
       reads += 1;
-      if (reads === 2) {
+      if (reads === 3) {
         mockDb.update((current) => ({
           ...current,
           bundles: current.bundles.map((bundle) =>
@@ -660,7 +660,7 @@ describe('가짜 서버 번들 제목 CRDT 병합', () => {
       spy.mockRestore();
     }
 
-    expect(reads).toBeGreaterThanOrEqual(3);
+    expect(reads).toBeGreaterThanOrEqual(4);
     expect(result.status).toBe(409);
     expect(result.json.error?.code).toBe('BUNDLE_002');
     expect(readTitle()).toBe(titleBefore);
