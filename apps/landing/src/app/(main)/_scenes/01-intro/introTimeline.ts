@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import type { StageLayout } from '@/lib/stageLayout';
-import { PREPAINT } from '@/constants/prepaint';
+import { PREPAINT, PREPAINT_FROM } from '@/constants/prepaint';
 import { getGridCells, getGridLines, GRID } from './gridLayout';
 
 const EASE_IN_OUT = gsap.parseEase('power2.inOut');
@@ -85,7 +85,7 @@ export function createIntroTimeline(root: HTMLElement, layout: StageLayout) {
   );
 
   return timeline
-    .set(find('photo'), { opacity: PREPAINT.opacity }, PREPAINT.from)
+    .set(find('photo'), { opacity: PREPAINT.opacity }, PREPAINT_FROM.phone)
     .set(find('photo'), { opacity: 0 }, PREPAINT.until)
     .fromTo(find('photo'), { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'none' }, 2.5)
     .fromTo(find('hint'), { opacity: 1 }, { opacity: 0, duration: 0.4 }, 2.9)
