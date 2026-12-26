@@ -7,6 +7,8 @@ import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
+import type { MemberSuspension } from '../../api/suspension';
+import { describeSuspension } from '../../lib/suspensionPeriod';
 import { sessionQueryOptions } from '../../queries/session';
 import { SuspensionScreen } from './SuspensionScreen';
 
@@ -35,24 +37,28 @@ describe('SuspensionScreen', () => {
   // 포커스 테스트가 중간에 실패해도 다음 테스트에 포커스 상태가 남지 않게 되돌림
   afterEach(() => focusManager.setFocused(undefined));
 
-  it('기간제 제한은 제목·다시 이용할 날·시작일·사유·기간·내용을 보여 준다', async () => {
-    respondWith({
+  // 날짜·문구 계산은 lib/suspensionPeriod.test.ts가 확인. 여기는 화면 배치만
+  it('기간제 제한은 제목·상세 칸·약관 링크·하단 버튼을 보여 준다', async () => {
+    const temporary: MemberSuspension = {
       type: 'TEMPORARY',
       reason: 'OTHER',
       startedAt: '2026-12-01T05:00:00Z',
       endsAt: '2026-12-30T14:59:59Z',
-    });
+    };
+    respondWith(temporary);
     renderScreen();
 
     expect(
       await screen.findByRole('heading', { level: 1, name: '서비스 이용이 제한되었어요' }),
     ).toBeTruthy();
-    expect(screen.getByText('2026년 12월 31일 00:00부터 다시 이용할 수 있어요.')).toBeTruthy();
-    expect(screen.getByText('2026.12.01 이용 제한')).toBeTruthy();
-    expect(screen.getByRole('heading', { level: 2, name: '제한 사유' })).toBeTruthy();
-    expect(screen.getByText('운영정책을 위반하는 댓글을 작성했어요.')).toBeTruthy();
-    expect(screen.getByText('30일 (2026.12.01 - 2026.12.30 23:59)')).toBeTruthy();
-    expect(screen.getByText(/^번치의 모든 기록 및 활동 기능을 이용할 수 없어요/)).toBeTruthy();
+    expect(
+      screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent),
+    ).toEqual(['제한 사유', '제한 기간', '제한 내용']);
+    // 계산된 문구가 화면에 그려지는지만(값 자체는 suspensionPeriod 테스트)
+    const { description, startedLabel, reason, period, scope } = describeSuspension(temporary);
+    for (const text of [description, startedLabel, reason, period, scope]) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
     expect(screen.getByRole('link', { name: '서비스 이용약관 보기' }).getAttribute('href')).toBe(
       '/my/terms/service',
     );
@@ -63,7 +69,7 @@ describe('SuspensionScreen', () => {
     ]);
   });
 
-  it('영구 제한은 영구 제목·설명·기간을 보여 준다', async () => {
+  it('영구 제한은 영구 제목을 보여 준다', async () => {
     respondWith({
       type: 'PERMANENT',
       reason: 'HARASSMENT',
@@ -75,10 +81,6 @@ describe('SuspensionScreen', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: '서비스 이용이 영구 제한되었어요' }),
     ).toBeTruthy();
-    expect(screen.getByText('운영정책 위반으로 더 이상 번치를 이용할 수 없어요.')).toBeTruthy();
-    expect(screen.getByText('영구')).toBeTruthy();
-    expect(screen.getByText('다른 사람을 괴롭히거나 욕설이 담긴 댓글을 작성했어요.')).toBeTruthy();
-    expect(screen.queryByText(/다시 이용할 수 있어요/)).toBeNull();
   });
 
   it('불러오는 동안은 상태만 알리고 내용을 그리지 않는다', () => {
