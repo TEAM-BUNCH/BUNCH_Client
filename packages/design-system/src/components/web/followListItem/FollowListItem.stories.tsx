@@ -64,6 +64,18 @@ export const DescriptionFollowing: Story = {
   render: (args) => <FollowListItem {...args} action={followingButton(args.name)} />,
 };
 
+/** 번치 검색 결과(Figma 번치 검색-5): 검색어 「런」과 일치하는 글자만 SemiBold, 나머지는 Regular */
+export const SearchHighlight: Story = {
+  args: {
+    name: '한강런',
+    highlight: '런',
+    isPrivate: false,
+    meta: '한강 따라 뛰는 직장인',
+    metaStyle: 'description',
+  },
+  render: (args) => <FollowListItem {...args} action={followingButton(args.name)} />,
+};
+
 export const Public: Story = {
   args: { isPrivate: false },
   render: (args) => <FollowListItem {...args} action={followButton(args.name)} />,
