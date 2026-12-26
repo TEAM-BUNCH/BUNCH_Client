@@ -414,6 +414,8 @@ jobs:
       - name: 빌드
         env:
           NEXT_PUBLIC_FEEDBACK_ENDPOINT: ${{ vars.LANDING_FEEDBACK_ENDPOINT }}
+          # 미리보기는 검색 노출을 막음(운영만 enabled)
+          SITE_INDEXING: ''
         run: pnpm dlx vercel@65.1.0 build --prod --standalone
 
       - name: 결과물 구성 확인
