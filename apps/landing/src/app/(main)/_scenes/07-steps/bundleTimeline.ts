@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import type { StageLayout } from '@/lib/stageLayout';
-import { PREPAINT } from '@/constants/prepaint';
+import { PREPAINT, PREPAINT_FROM } from '@/constants/prepaint';
 import { easeInOut, mix } from '@/lib/progress';
 import { BUNDLE_STEP, BUNDLE_STEPS } from './bundleSteps';
 
@@ -52,12 +52,12 @@ export function createBundleTimeline(root: HTMLElement, layout: StageLayout) {
   const timeline = gsap
     .timeline({ defaults: { ease: 'power2.inOut' } })
     // 화면 밖의 폰, 점의 번짐, 문구의 마스크, 진행 선도 이때 함께 그려 둠
-    .set(find('scene'), { opacity: PREPAINT.opacity }, PREPAINT.from)
-    .set(find('phones'), { opacity: 1, yPercent: 0 }, PREPAINT.from)
-    .set(upcoming, { yPercent: 0 }, PREPAINT.from)
-    .set(find('dot'), { opacity: 1, ...getBlur(7) }, PREPAINT.from)
-    .set(find('copy'), { opacity: 0.5 }, PREPAINT.from)
-    .set(find('progress'), { opacity: 1, scaleY: 1 }, PREPAINT.from)
+    .set(find('scene'), { opacity: PREPAINT.opacity }, PREPAINT_FROM.steps)
+    .set(find('phones'), { opacity: 1, yPercent: 0 }, PREPAINT_FROM.steps)
+    .set(upcoming, { yPercent: 0 }, PREPAINT_FROM.steps)
+    .set(find('dot'), { opacity: 1, ...getBlur(7) }, PREPAINT_FROM.steps)
+    .set(find('copy'), { opacity: 0.5 }, PREPAINT_FROM.steps)
+    .set(find('progress'), { opacity: 1, scaleY: 1 }, PREPAINT_FROM.steps)
     .set(find('scene'), { opacity: 0 }, PREPAINT.until)
     .set(find('copy'), { opacity: 0 }, PREPAINT.until)
     .set(find('progress'), { opacity: 0, scaleY: 0 }, PREPAINT.until)

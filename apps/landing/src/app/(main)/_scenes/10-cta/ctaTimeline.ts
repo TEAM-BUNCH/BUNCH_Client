@@ -16,7 +16,7 @@ const dropEase = (distance: number, bounce: number) => (time: number) => {
   return easeOutCubic(time) + (bounceAt * (1 - time)) / distance;
 };
 
-/** 10 CTA. 검은 화면이 완성되면 시간으로 재생되는 장면(초 단위). 문구, 제목, 버튼, 블록, Contact 순 */
+/** 10 CTA. 검은 화면이 완성되면 시간으로 재생되는 장면(초 단위). 문구, 제목, 버튼, 블록, 푸터 순 */
 export function createCtaTimeline(root: Element, layout: StageLayout) {
   const find = (name: string) => [...root.querySelectorAll(`[data-cta="${name}"]`)];
   const time = CTA_TIME[layout];
@@ -24,9 +24,9 @@ export function createCtaTimeline(root: Element, layout: StageLayout) {
   const timeline = gsap
     .timeline({ paused: true, defaults: { ease: easeInOut } })
     .set(find('block'), { opacity: 0, immediateRender: true }, 0)
-    // 버튼과 연락처는 나타나기 시작할 때부터 누를 수 있음(키보드 포커스는 막지 않음)
+    // 버튼과 푸터는 나타나기 시작할 때부터 누를 수 있음(키보드 포커스는 막지 않음)
     .set(
-      [...find('button'), ...find('contact')],
+      [...find('button'), ...find('footer')],
       { pointerEvents: 'none', immediateRender: true },
       0,
     )
@@ -74,11 +74,11 @@ export function createCtaTimeline(root: Element, layout: StageLayout) {
   });
 
   return timeline
-    .set(find('contact'), { pointerEvents: 'auto' }, time.contact[0])
+    .set(find('footer'), { pointerEvents: 'auto' }, time.footer[0])
     .fromTo(
-      find('contact'),
+      find('footer'),
       { opacity: 0 },
-      { opacity: 1, duration: time.contact[1] },
-      time.contact[0],
+      { opacity: 1, duration: time.footer[1] },
+      time.footer[0],
     );
 }

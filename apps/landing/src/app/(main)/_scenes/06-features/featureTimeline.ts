@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import type { StageLayout } from '@/lib/stageLayout';
-import { PREPAINT } from '@/constants/prepaint';
+import { PREPAINT, PREPAINT_FROM } from '@/constants/prepaint';
 import { easeInOut } from '@/lib/progress';
 import { FEATURE_STEP } from './featureLayout';
 
@@ -40,7 +40,7 @@ export function createFeatureTimeline(root: HTMLElement, layout: StageLayout) {
 
   const timeline = gsap
     .timeline({ defaults: { ease: 'power2.inOut' } })
-    .set(cards, { '--rise': PREPAINT.opacity }, PREPAINT.from)
+    .set(cards, { '--rise': PREPAINT.opacity }, PREPAINT_FROM.video)
     .set(cards, { '--rise': 0 }, PREPAINT.until)
     .set(scene, { pointerEvents: 'none' }, 0)
     .set(scene, { pointerEvents: 'auto' }, appear)
