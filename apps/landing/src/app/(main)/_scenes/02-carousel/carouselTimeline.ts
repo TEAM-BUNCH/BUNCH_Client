@@ -39,6 +39,7 @@ export function createCarouselTimeline(root: HTMLElement, layout: StageLayout) {
       )
       // 피드 카드의 사진 칸은 검게 두었다가, 01 사진이 거의 닿는 마지막 30%에 사진이 사라지는 만큼 채움(03 팝 카드와 같은 방식).
       // 글자는 도착한 뒤에 띄움
+      // 피드 카드는 가까워질 때 그려져 지금은 없으므로 폰 층의 변수로 내려보냄(042의 inherits: false 예외)
       .fromTo(
         phone,
         { '--feed-photo': 0 },
