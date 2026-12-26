@@ -15,6 +15,7 @@ import {
   SIGNUP_TRANSITION_IDS,
 } from '@/features/auth/constants/paths';
 import { BUNCH_HOME_PATHS } from '@/features/bunch-home/constants/paths';
+import { BUNCH_SEARCH_PATHS } from '@/features/bunch-search/constants/paths';
 import { BUNDLE_PATHS } from '@/features/bundle/constants/paths';
 import { BUNDLE_SELECT_PATHS } from '@/features/bundle/constants/selectPaths';
 import { FEED_PATHS } from '@/features/feed/constants/paths';
@@ -254,6 +255,19 @@ const rules: SsgoiTransitionRule[] = [
   {
     from: MAIN_TAB_PATHS.feed,
     to: BUNCH_HOME_PATHS.transitionIds.otherBunch,
+    bidirectional: true,
+    transition: bunchDrill,
+  },
+  // 피드 → 번치 검색 → 번치 프로필·번치 탭도 한 단계씩 들어가는 drill(6.4)
+  {
+    from: MAIN_TAB_PATHS.feed,
+    to: BUNCH_SEARCH_PATHS.home,
+    bidirectional: true,
+    transition: bunchDrill,
+  },
+  {
+    from: BUNCH_SEARCH_PATHS.home,
+    to: [BUNCH_HOME_PATHS.transitionIds.otherBunch, BUNCH_HOME_PATHS.home],
     bidirectional: true,
     transition: bunchDrill,
   },

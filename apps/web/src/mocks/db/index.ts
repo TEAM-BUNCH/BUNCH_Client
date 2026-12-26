@@ -13,8 +13,8 @@ const readMockSession = () => {
   }
 };
 
-// 모든 handler가 함께 쓰는 데이터, 저장 형태나 시드가 바뀌면 키의 버전 상향(v25: 번치 스팟 좋아요)
+// 모든 handler가 함께 쓰는 데이터, 저장 형태나 시드가 바뀌면 키의 버전 상향(v26: 번치 검색 최근 검색)
 export const mockDb = createMockDb<MockDbState>({
-  key: 'mock-db:v25',
+  key: 'mock-db:v26',
   seed: () => createSeedFor(readMockSession()),
 });
