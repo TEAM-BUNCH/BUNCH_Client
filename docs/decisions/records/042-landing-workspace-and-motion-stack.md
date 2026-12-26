@@ -111,7 +111,7 @@
 
 ## 결과
 
-- 랜딩만 바꾼 PR은 web·admin E2E를 돌리지 않는다(`scripts/select-e2e-apps.mjs`). 의존성을 추가해 `pnpm-lock.yaml`이 바뀌면 둘 다 돈다. 2026-12-17 기준 랜딩 E2E는 없다.
+- 랜딩만 바꾼 PR은 web·admin E2E를 돌리지 않는다(`scripts/select-e2e-apps.mjs`). 의존성을 추가해 `pnpm-lock.yaml`이 바뀌면 둘 다 돈다. 랜딩 E2E(`landing-chromium`)는 가볍게 한 흐름만 두고 랜딩 경로가 바뀐 PR에서만 돈다(#921, [E2E Testing](../../workflows/e2e-testing.md)).
 - 영상 프레임과 사진 원본은 저장소에 올리지 않고 변환한 결과만 둔다.
 
 ## 다시 검토할 조건

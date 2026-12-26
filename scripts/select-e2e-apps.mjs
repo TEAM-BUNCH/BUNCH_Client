@@ -1,4 +1,4 @@
-// PR에서 바뀐 파일로 E2E를 돌릴 앱(admin·web)을 고름(e2e.yml). 공통 패키지·설정이 바뀌면 둘 다
+// PR에서 바뀐 파일로 E2E를 돌릴 앱(admin·web·landing)을 고름(e2e.yml). 공통 패키지·설정이 바뀌면 admin·web(랜딩은 자기 경로가 바뀔 때만)
 // 사용: git diff --name-only … | node scripts/select-e2e-apps.mjs  → GITHUB_OUTPUT에 apps·matrix
 //       node scripts/select-e2e-apps.mjs --all                      → push·수동 실행(둘 다)
 //       node scripts/select-e2e-apps.mjs --check                    → 판정 규칙 점검
@@ -7,10 +7,11 @@ import { appendFileSync, readFileSync } from 'node:fs';
 
 const ADMIN = ['apps/admin/', 'e2e/admin/'];
 const WEB = ['apps/web/', 'e2e/web/', 'e2e/mock-server/', 'e2e/production/'];
-// E2E와 무관(쉘은 mobile-e2e.yml, 시각 비교는 visual.yml, 랜딩은 아직 E2E가 없음 #803). e2e/storybook은 PR 필수 체크에서 타입 검사가 돌게 빼지 않음. PR은 경로 제외 없이 workflow가 돌고 여기서 걸러 E2E job을 건너뜀
+// 랜딩은 가볍게: 자기 경로가 바뀔 때만(공통 패키지 변경은 빌드·단위 테스트가 확인)
+const LANDING = ['apps/landing/', 'e2e/landing/', '.github/workflows/landing-deploy.yml'];
+// E2E와 무관(쉘은 mobile-e2e.yml, 시각 비교는 visual.yml). e2e/storybook은 PR 필수 체크에서 타입 검사가 돌게 빼지 않음. PR은 경로 제외 없이 workflow가 돌고 여기서 걸러 E2E job을 건너뜀
 const NONE = [
   'apps/mobile-shell/',
-  'apps/landing/',
   'docs/',
   '.agents/',
   '.claude/',
@@ -19,16 +20,17 @@ const NONE = [
   '.github/workflows/visual.yml',
 ];
 
-/** 바뀐 파일 목록 → 돌릴 앱 목록. 모르는 경로(공통 패키지·루트 설정 등)는 둘 다 */
+/** 바뀐 파일 목록 → 돌릴 앱 목록. 모르는 경로(공통 패키지·루트 설정 등)는 admin·web */
 export const selectE2eApps = (files) => {
   const apps = new Set();
   for (const file of files) {
     if (NONE.some((prefix) => file.startsWith(prefix)) || file.endsWith('.md')) continue;
     if (ADMIN.some((prefix) => file.startsWith(prefix))) apps.add('admin');
     else if (WEB.some((prefix) => file.startsWith(prefix))) apps.add('web');
-    else return ['admin', 'web'];
+    else if (LANDING.some((prefix) => file.startsWith(prefix))) apps.add('landing');
+    else apps.add('admin').add('web');
   }
-  return ['admin', 'web'].filter((app) => apps.has(app));
+  return ['admin', 'web', 'landing'].filter((app) => apps.has(app));
 };
 
 /** 앱 목록 → e2e job matrix. chromium은 고른 앱 전부, webkit은 web만(iOS WebView 엔진) */
@@ -50,13 +52,22 @@ const check = () => {
   assert.deepEqual(selectE2eApps(['packages/design-system/src/index.ts']), ['admin', 'web']);
   assert.deepEqual(selectE2eApps(['pnpm-lock.yaml']), ['admin', 'web']);
   assert.deepEqual(selectE2eApps(['apps/mobile-shell/app.json', 'docs/a.md']), []);
-  assert.deepEqual(selectE2eApps(['apps/landing/src/app/page.tsx']), []);
+  assert.deepEqual(selectE2eApps(['apps/landing/src/app/page.tsx']), ['landing']);
+  assert.deepEqual(selectE2eApps(['e2e/landing/landing.spec.ts', 'docs/a.md']), ['landing']);
+  assert.deepEqual(selectE2eApps(['apps/landing/next.config.mjs', 'pnpm-lock.yaml']), [
+    'admin',
+    'web',
+    'landing',
+  ]);
   assert.deepEqual(
     selectE2eApps(['e2e/visual/screens.spec.ts', '.github/workflows/visual.yml']),
     [],
   );
   assert.deepEqual(toMatrix(['admin']), [
     { name: 'chromium', apps: 'admin', projects: '--project=admin-chromium' },
+  ]);
+  assert.deepEqual(toMatrix(['landing']), [
+    { name: 'chromium', apps: 'landing', projects: '--project=landing-chromium' },
   ]);
   assert.deepEqual(toMatrix([]), []);
   assert.equal(toMatrix(['admin', 'web']).length, 2);

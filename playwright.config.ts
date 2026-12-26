@@ -4,14 +4,20 @@ import { defineConfig, devices, type PlaywrightTestConfig } from '@playwright/te
 const adminBaseUrl = 'http://127.0.0.1:5273';
 // 3000은 로컬 개발 서버가 쓰므로 비켜 둠
 const webBaseUrl = 'http://127.0.0.1:3200';
+// 3100은 랜딩 로컬 개발 서버가 쓰므로 비켜 둠
+const landingBaseUrl = 'http://127.0.0.1:3300';
 // 배포된 주소를 주면 dev 서버 없이 그 주소에서 운영 스모크(e2e/production)만 실행
 const productionBaseUrl = process.env.E2E_BASE_URL;
-// 돌릴 앱(쉼표 구분 admin·web, CI가 바뀐 경로로 고름). 없으면 둘 다. 고른 앱의 서버만 띄움(어드민만 볼 때 웹 빌드를 건너뜀)
+// 돌릴 앱(쉼표 구분 admin·web·landing, CI가 바뀐 경로로 고름). 없으면 admin·web(랜딩은 E2E_APPS=landing일 때만). 고른 앱의 서버만 띄움
+const APPS = ['admin', 'web', 'landing'] as const;
+type App = (typeof APPS)[number];
 const apps = (process.env.E2E_APPS || 'admin,web').split(',');
-if (!apps.every((app) => app === 'admin' || app === 'web')) {
-  throw new Error(`E2E_APPS는 admin·web을 쉼표로 구분해 지정(받은 값: ${process.env.E2E_APPS})`);
+if (!apps.every((app) => (APPS as readonly string[]).includes(app))) {
+  throw new Error(
+    `E2E_APPS는 admin·web·landing을 쉼표로 구분해 지정(받은 값: ${process.env.E2E_APPS})`,
+  );
 }
-const runs = (app: 'admin' | 'web') => apps.includes(app);
+const runs = (app: App) => apps.includes(app);
 // 시각 비교(e2e/visual)만 돌림: design-system 스토리와 조합된 화면(폰·태블릿). 기존 E2E 프로젝트는 빼고(pnpm e2e:visual)
 const visual = process.env.E2E_VISUAL === '1';
 // design-system 스토리 접근성 검사만 돌림(Storybook 정적 빌드만 띄움, pnpm e2e:storybook-a11y)
@@ -52,6 +58,15 @@ const webProjects: Project[] = [
     use: { ...devices['iPhone 15'], baseURL: webBaseUrl },
     timeout: 120_000,
     expect: { timeout: 30_000 },
+  },
+];
+
+// 랜딩은 크롬 하나로 가볍게(화면 크기는 spec에서 PC·모바일로 나눔)
+const landingProjects: Project[] = [
+  {
+    name: 'landing-chromium',
+    testMatch: /landing\/.*\.spec\.ts/,
+    use: { ...devices['Desktop Chrome'], baseURL: landingBaseUrl },
   },
 ];
 
@@ -130,6 +145,24 @@ const webServer: WebServer = {
   timeout: 300_000,
 };
 
+// 정적 페이지라 운영 빌드 그대로. 미리보기와 같이 검색 노출은 막힌 빌드(SITE_INDEXING 없음)
+const landingServer: WebServer = {
+  command:
+    'pnpm --filter @app/landing build && pnpm --filter @app/landing exec next start --hostname 127.0.0.1 --port 3300',
+  url: landingBaseUrl,
+  env: {
+    SITE_INDEXING: '',
+    NEXT_PUBLIC_FEEDBACK_ENDPOINT: '',
+    // CI는 같은 PR의 Verify가 타입을 검사하므로 E2E 빌드에서는 생략
+    NEXT_SKIP_TYPECHECK: process.env.CI ? 'true' : '',
+  },
+  // 떠 있는 서버는 어떤 값으로 빌드했는지 알 수 없어 재사용하지 않음(포트가 쓰이고 있으면 오류)
+  reuseExistingServer: false,
+  stdout: process.env.CI ? 'pipe' : 'ignore',
+  stderr: 'pipe',
+  timeout: 300_000,
+};
+
 // design-system Storybook 정적 빌드(pnpm e2e:visual이 먼저 만듦)를 그대로 띄움
 const storybookServer: WebServer = {
   command:
@@ -183,12 +216,20 @@ export default defineConfig({
       ? storybookA11yProjects
       : visual
         ? visualProjects
-        : [...(runs('admin') ? adminProjects : []), ...(runs('web') ? webProjects : [])],
+        : [
+            ...(runs('admin') ? adminProjects : []),
+            ...(runs('web') ? webProjects : []),
+            ...(runs('landing') ? landingProjects : []),
+          ],
   webServer: productionBaseUrl
     ? []
     : storybookA11y
       ? [storybookServer]
       : visual
         ? [webServer, storybookServer]
-        : [...(runs('admin') ? [adminServer] : []), ...(runs('web') ? [webServer] : [])],
+        : [
+            ...(runs('admin') ? [adminServer] : []),
+            ...(runs('web') ? [webServer] : []),
+            ...(runs('landing') ? [landingServer] : []),
+          ],
 });
