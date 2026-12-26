@@ -46,7 +46,12 @@ export function useMyBunchMemberships(targetId?: string) {
   });
   const targetName = target.data?.name;
   const memberships = useQuery(membershipsQueryOptions(bunchId));
-  const managed = memberships.data ? toManagedMemberships(memberships.data) : undefined;
+  // 대상 번치가 목록에 있는 이용 제한 번치로 확인됐는지. 일반 메뉴 진입과 처리 중에는 항상 참
+  const targetConfirmed =
+    targetId === undefined || pinnedId !== null || target.data?.suspended === true;
+  // 확인 전에는 멤버 목록을 넘기지 않아 화면이 로딩으로 남음(후보·제출 막음)
+  const managed =
+    targetConfirmed && memberships.data ? toManagedMemberships(memberships.data) : undefined;
   const mutation = useDepartBunchMutation(bunchId);
   // 확인 뒤 다시 제출(Enter 반복·연타)해도 한 번만 보냄. 성공하면 화면이 빠지므로 풀지 않음
   const departing = useRef(false);
@@ -77,7 +82,7 @@ export function useMyBunchMemberships(targetId?: string) {
    * (보던 목록에서 고른 후임이 최신 목록에서 달라졌을 수 있어 새 목록으로 다시 고르게 함)
    */
   const depart = (departure: Departure, onDone: () => void) => {
-    if (!managed || bunchId === undefined || departing.current) return;
+    if (!managed || !targetConfirmed || bunchId === undefined || departing.current) return;
     departing.current = true;
     if (!memberships.isFetching) {
       send(managed, bunchId, departure, onDone);
@@ -159,9 +164,14 @@ export function useMyBunchMemberships(targetId?: string) {
         : (home.data?.bunch.name ?? (pinnedId === null ? me.data?.bunch?.name : undefined)),
     managed,
     /** 받은 값이 하나도 없을 때만 오류(다시 받기만 실패하면 그리던 화면 유지) */
-    failed: (targetId === undefined && loadFailed(me)) || loadFailed(memberships),
+    failed:
+      (targetId === undefined && loadFailed(me)) ||
+      // 목록에 없으면 select가 null이라 loadFailed 대신 직접 비교(받은 값이 없을 때만 오류)
+      (targetId !== undefined && target.isError && target.data === undefined) ||
+      loadFailed(memberships),
     retry: () => {
       if (targetId === undefined && me.isError) void me.refetch();
+      if (targetId !== undefined && target.isError) void target.refetch();
       if (memberships.isError) void memberships.refetch();
     },
     depart,

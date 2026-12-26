@@ -464,6 +464,39 @@ describe('전환 시트에서 온 이용 제한된 번치의 지정·삭제', ()
     expect(screen.queryByRole('radio')).toBeNull();
   });
 
+  it('전환 목록으로 이용 제한된 번치임을 확인하기 전에는 멤버 목록이 와도 후보를 보이지 않는다', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // 응답 없이 끝나면 기본 처리기로 넘어감
+    server.use(
+      http.get('/api/members/me/bunches', async () => {
+        await gate;
+      }),
+    );
+    enterFromSwitcher(1);
+    const { client } = renderWithQuery(<BunchLeave targetId={OWNED} />);
+
+    await waitFor(() =>
+      expect(client.getQueryData(membershipsQueryOptions(OWNED).queryKey)).toBeDefined(),
+    );
+    expect(screen.queryByRole('radio')).toBeNull();
+
+    act(() => release());
+    await screen.findByRole('radio', { name: '수인' });
+  });
+
+  it('전환 목록을 받지 못하면 오류 화면을 보이고, 다시 시도하면 그린다', async () => {
+    server.use(http.get('/api/members/me/bunches', () => fail(500, 'COMMON_500'), { once: true }));
+    enterFromSwitcher(1);
+    renderWithQuery(<BunchLeave targetId={OWNED} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+
+    await screen.findByRole('radio', { name: '수인' });
+  });
+
   it('주소의 번치가 소속 번치 목록에 없으면 삭제 안내를 그리지 않고 돌려보낸다', async () => {
     enterFromSwitcher(1);
     renderWithQuery(<BunchDelete step="info" targetId="999999" fromSwitcher />);
