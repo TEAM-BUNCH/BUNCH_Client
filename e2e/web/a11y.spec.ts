@@ -137,7 +137,20 @@ const SCREENS: {
   {
     name: '번치 전환 시트(열림)',
     path: '/bunch',
-    knownLowContrast: ['알림 1개', '홍대역', '접근 불가', '큐시즘 맛집', '접근 불가'],
+    knownLowContrast: [
+      '알림 1개',
+      '홍대역',
+      '접근 불가',
+      '큐시즘 맛집',
+      '접근 불가',
+      // 이용 제한된 번치 줄(디자인상 흐림)
+      '빵순이들',
+      '접근 불가',
+      '큐시즘 밋업',
+      '접근 불가',
+      '홍대 먹짱',
+      '접근 불가',
+    ],
     open: (page) => page.getByRole('button', { name: '여행쥬아' }).click(),
     ready: (page) => page.getByRole('dialog'),
   },

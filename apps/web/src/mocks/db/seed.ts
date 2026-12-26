@@ -678,6 +678,15 @@ export const createSeedFor = (kind: string | null): MockDbState => {
     const type = kind === 'suspended-temporary' ? 'TEMPORARY' : 'PERMANENT';
     return { ...seed, session: { ...seed.session, suspension: createMockSuspension(type) } };
   }
+  // 관리자인 번치가 없는 나(탈퇴 E2E): 제한 번치 시연 데이터를 뺌
+  if (kind === 'no-owned-bunch') {
+    const suspendedIds: readonly number[] = Object.values(MOCK_SUSPENDED_BUNCH_IDS);
+    return {
+      ...seed,
+      bunches: seed.bunches.filter(({ id }) => !suspendedIds.includes(id)),
+      memberships: seed.memberships.filter(({ bunchId }) => !suspendedIds.includes(bunchId)),
+    };
+  }
   if (kind === 'owner') {
     return {
       ...seed,
