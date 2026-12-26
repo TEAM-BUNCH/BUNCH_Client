@@ -6,6 +6,7 @@ import { stagePx } from '@/lib/stageLayout';
 import { FEED_CARD } from './carouselLayout';
 import { CAROUSEL_PHOTOS } from './carouselPhotos';
 import { FEED_COPY } from './feedCopy';
+import { useFeedPhotoFade } from './useFeedPhotoFade';
 
 const PIN_PATH =
   'M3.2 0a3.2 3.2 0 0 1 2.26 5.46L3.94 6.99a1.04 1.04 0 0 1-1.48 0L.94 5.46A3.2 3.2 0 0 1 3.2 0Zm0 2.1a1.08 1.08 0 1 0 0 2.16 1.08 1.08 0 0 0 0-2.16Z';
@@ -24,13 +25,9 @@ type FeedCardProps = {
 /** 폰 화면 속 첫 피드 카드. 폰 가운데에 온 사진과 제목으로 바뀜 */
 export function FeedCard({ activeIndex, isStill = false }: FeedCardProps) {
   const { left, top, width, height, radius } = FEED_CARD;
-  // 새 사진만 위에서 나타나고 직전 사진은 아래에 그대로 둠. 둘이 같이 옅어지면 폰 화면 그림의 글자가 비침
-  const [shown, setShown] = useState({ active: activeIndex, previous: activeIndex });
-  if (shown.active !== activeIndex) setShown({ active: activeIndex, previous: shown.active });
-  const photoClass = (index: number) => {
-    if (index === activeIndex) return 'z-1 opacity-100 transition-opacity duration-450';
-    return index === shown.previous ? 'opacity-100' : 'opacity-0';
-  };
+  // 처음 보이는 사진만 켜 두고, 그 뒤 교체는 hook이 맡음
+  const [firstIndex] = useState(activeIndex);
+  const photosRef = useFeedPhotoFade(activeIndex);
 
   return (
     <div
@@ -50,7 +47,11 @@ export function FeedCard({ activeIndex, isStill = false }: FeedCardProps) {
         style={{ opacity: 'calc(1 - var(--feed-text, 1))' }}
       />
       {/* 위에 올린 새 사진이 글자 층을 덮지 않게 이 안에 가둠 */}
-      <div className="absolute inset-0 isolate" style={{ opacity: 'var(--feed-photo, 1)' }}>
+      <div
+        ref={photosRef}
+        className="absolute inset-0 isolate"
+        style={{ opacity: 'var(--feed-photo, 1)' }}
+      >
         {(isStill ? CAROUSEL_PHOTOS.slice(0, 1) : CAROUSEL_PHOTOS).map(
           ({ image, anchor }, index) => (
             <Image
@@ -60,7 +61,7 @@ export function FeedCard({ activeIndex, isStill = false }: FeedCardProps) {
               fill
               unoptimized
               fetchPriority="low"
-              className={`object-cover ${photoClass(index)}`}
+              className={`object-cover ${index === firstIndex ? 'opacity-100' : 'opacity-0'}`}
               style={{ objectPosition: anchor }}
             />
           ),
