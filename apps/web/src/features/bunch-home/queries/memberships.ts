@@ -1,5 +1,7 @@
 import { queryOptions, skipToken, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import type { MyBunches } from '@/shared/api/myBunches';
+import { toDomainId } from '@/shared/api/client/ids';
 import { useIdempotencyKeys } from '@/shared/hooks/useIdempotencyKeys';
 import { sharedKeys } from '@/shared/query/keys';
 import { myProfileQueryOptions } from '@/shared/query/myProfile';
@@ -143,10 +145,20 @@ export const useLeaveOtherBunchMutation = () => {
         idempotency.keyFor(signatureOf(variables)),
       ),
     onError: (error, variables) => idempotency.settle(signatureOf(variables), error),
-    onSuccess: (_result, variables) => {
+    onSuccess: async (_result, variables) => {
       idempotency.settle(signatureOf(variables));
       queryClient.removeQueries({ queryKey: sharedKeys.bunchHomeScope(variables.bunchId) });
       queryClient.removeQueries({ queryKey: sharedKeys.bunchMembers(variables.bunchId) });
+      // 다시 받기가 실패해도 나간 번치가 열린 시트에 남지 않게, 진행 중인 조회를 멈추고 그 줄을 뺀 뒤 다시 받음
+      await queryClient.cancelQueries({ queryKey: sharedKeys.myBunches() });
+      queryClient.setQueryData<MyBunches>(sharedKeys.myBunches(), (current) => {
+        if (!current) return current;
+        const activeBunches = current.activeBunches.filter(
+          ({ bunch }) => toDomainId(bunch.id) !== variables.bunchId,
+        );
+        const removed = current.activeBunches.length - activeBunches.length;
+        return { ...current, activeBunches, activeCount: current.activeCount - removed };
+      });
       return queryClient.invalidateQueries({ queryKey: sharedKeys.myBunches() });
     },
   });

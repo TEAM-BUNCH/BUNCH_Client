@@ -192,6 +192,20 @@ describe('BunchHome 이용 제한된 번치(기능명세 5.2.5)', () => {
     expect(await myBunchNames()).not.toContain('빵순이들');
   });
 
+  it('나간 뒤 목록 다시 받기가 실패해도 나간 번치는 시트에 남지 않는다', async () => {
+    const user = userEvent.setup();
+    renderHome();
+
+    const { sheet, notice } = await openNotice(user, '빵순이들');
+    await user.click(within(notice).getByRole('button', { name: '번치 나가기' }));
+    const confirm = await screen.findByRole('alertdialog', { name: '빵순이들 번치를 나갈까요?' });
+    server.use(http.get('/api/members/me/bunches', () => fail(500, 'COMMON_500')));
+    await user.click(within(confirm).getByRole('button', { name: '나가기' }));
+
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('빵순이들 번치를 나왔어요.'));
+    expect(within(sheet).queryByRole('button', { name: /빵순이들/ })).toBeNull();
+  });
+
   it('나가기 확인의 「취소」는 나가지 않고 시트로 돌아간다', async () => {
     const user = userEvent.setup();
     renderHome();
