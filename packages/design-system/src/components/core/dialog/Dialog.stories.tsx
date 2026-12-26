@@ -110,6 +110,11 @@ export const ProfileSideBySide: Story = {
   args: { image: <SampleProfile />, cancelLabel: '아니요' },
 };
 
+/** Figma Text Link(`13139:51095`): 두 버튼 아래 밑줄 글자 버튼 */
+export const TextLink: Story = {
+  args: { cancelLabel: '아니요', link: { label: '문의하기', onClick: () => {} } },
+};
+
 /** Figma Profile (Stack): 프로필 이미지 + 동작 버튼 세로 + 「취소」 */
 export const ProfileStack: Story = {
   render: function Render() {
