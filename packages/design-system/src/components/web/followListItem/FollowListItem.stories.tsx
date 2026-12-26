@@ -52,6 +52,30 @@ export const Request: Story = {
   render: (args) => <FollowListItem {...args} action={requestButtons(args.name)} />,
 };
 
+/** Figma `Profile List - 02` Unfollow - 2: 한 줄 소개(추천 이유 등)가 있어도 자물쇠는 원 안 */
+export const DescriptionFollow: Story = {
+  args: { meta: '산책클럽 번치가 팔로우해요', metaStyle: 'description' },
+  render: (args) => <FollowListItem {...args} action={followButton(args.name)} />,
+};
+
+/** Figma `Profile List - 02` Follow - 2: 「팔로잉」 */
+export const DescriptionFollowing: Story = {
+  args: { meta: '산책클럽 번치가 팔로우해요', metaStyle: 'description' },
+  render: (args) => <FollowListItem {...args} action={followingButton(args.name)} />,
+};
+
+/** 번치 검색 결과(Figma 번치 검색-5): 검색어 「런」과 일치하는 글자만 SemiBold, 나머지는 Regular */
+export const SearchHighlight: Story = {
+  args: {
+    name: '한강런',
+    highlight: '런',
+    isPrivate: false,
+    meta: '한강 따라 뛰는 직장인',
+    metaStyle: 'description',
+  },
+  render: (args) => <FollowListItem {...args} action={followingButton(args.name)} />,
+};
+
 export const Public: Story = {
   args: { isPrivate: false },
   render: (args) => <FollowListItem {...args} action={followButton(args.name)} />,

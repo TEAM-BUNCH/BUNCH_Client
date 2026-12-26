@@ -423,6 +423,11 @@ export const createSeed = (): MockDbState => ({
   ],
   koks: KOK_SEEDS,
   hiddenAdIds: [],
+  // 플로디스튜디오(71)에 공개 번치(3)·책방산책(4)이 누른 좋아요(지금 번치는 누르지 않음)
+  adLikes: [
+    { bunchId: MOCK_EXTERNAL_BUNCH_IDS.public, advertisementId: 71 },
+    { bunchId: MOCK_EXTERNAL_BUNCH_IDS.private, advertisementId: 71 },
+  ],
   lastKokId: KOK_SEEDS.length,
   // 「가평 첫 캠핑」 댓글: 캠핑러버 관리자의 원댓글과 내 답글, 삭제된 원댓글, 차단한 번치(야간러너스)의 원댓글(목록·수에서 빠짐), 내 원댓글
   socialComments: [
@@ -475,6 +480,19 @@ export const createSeed = (): MockDbState => ({
       content: '사진 너무 예뻐요',
       createdAt: '2026-10-13T10:00:00.000Z',
       deleted: false,
+    },
+  ],
+  // 번치 검색 최근 검색(여행쥬아 명의, 최근에 누른 순은 usedAt): 책방산책 → 캠핑러버
+  recentSearches: [
+    {
+      viewerBunchId: MOCK_BUNCH_ID,
+      bunchId: MOCK_EXTERNAL_BUNCH_IDS.private,
+      usedAt: '2026-12-20T09:00:00.000Z',
+    },
+    {
+      viewerBunchId: MOCK_BUNCH_ID,
+      bunchId: MOCK_EXTERNAL_BUNCH_IDS.public,
+      usedAt: '2026-12-19T09:00:00.000Z',
     },
   ],
   // 여행쥬아: 읽지 않은 3개(최신순 앞), 읽은 1개. 마지막 번들(9999)은 지워져 열 수 없는 알림. 퇴근런클럽: 읽지 않은 1개

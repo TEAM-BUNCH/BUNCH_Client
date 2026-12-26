@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { BunchSpotDetail } from '@/features/feed/components';
 import { FEED_PATHS } from '@/features/feed/constants/paths';
-import { BUNCH_SPOT_DETAIL_ENABLED } from '@/features/feed/constants/spot';
+import { BUNCH_SPOT_DETAIL_ENABLED, BUNCH_SPOT_LIKE_ENABLED } from '@/features/feed/constants/spot';
 import { isWireId } from '@/shared/api/client/ids';
 
 // 지금 번치 명의(콕 여부)로 보는 화면이라 검색에서 제외(번들 상세와 같음)
@@ -24,7 +24,7 @@ export default async function BunchSpotPage({ params }: { params: Promise<{ spot
       data-ssgoi-transition={FEED_PATHS.transitionIds.spot}
       className="bg-surface-primary flex h-full min-h-0 flex-1 flex-col"
     >
-      <BunchSpotDetail adId={spotId} />
+      <BunchSpotDetail adId={spotId} likeEnabled={BUNCH_SPOT_LIKE_ENABLED} />
     </div>
   );
 }

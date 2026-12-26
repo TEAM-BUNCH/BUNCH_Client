@@ -62,7 +62,8 @@ export const LikeButton = ({
           bounceKey > 0 && likeMotion.bounce,
         )}
       />
-      <span>{count}</span>
+      {/* 숫자마다 폭이 달라(Pretendard 기본 비례 숫자) 수가 바뀌면 옆 내용(댓글 수)이 밀려서 고정 폭 숫자 */}
+      <span className="tabular-nums">{count}</span>
     </button>
   );
 };

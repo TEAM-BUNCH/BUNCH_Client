@@ -200,6 +200,12 @@ export type MockKok = {
 /** 번치 공동 좋아요(번치 명의, 같은 번치 멤버가 함께 씀) */
 export type MockLike = { bunchId: number; bundleId: number };
 
+/** BUNCH SPOT 좋아요(번치 명의, 한 번치가 광고 하나에 한 번, 6.1.5 로직 6) */
+export type MockAdLike = { bunchId: number; advertisementId: number };
+
+/** 번치 검색의 최근 검색(사용자 + 지금 번치 단위, 서버 PR TEAM-BUNCH/BUNCH_Server#336). 소속 번치가 없으면 저장하지 않음 */
+export type MockRecentSearch = { viewerBunchId: number; bunchId: number; usedAt: string };
+
 /** 발행 번들의 소셜 댓글·답글(참여 멤버 코멘트 `MockBundleComment`와 별개, 명세 014~017) */
 export type MockSocialComment = {
   id: number;
@@ -237,8 +243,10 @@ export type MockDbState = {
   koks: MockKok[];
   /** 내가 숨긴 광고(사용자 단위) */
   hiddenAdIds: number[];
+  adLikes: MockAdLike[];
   /** 마지막에 준 콕 ID(지운 콕의 ID를 새 콕에 다시 주지 않게) */
   lastKokId: number;
   socialComments: MockSocialComment[];
   notifications: MockNotification[];
+  recentSearches: MockRecentSearch[];
 };
