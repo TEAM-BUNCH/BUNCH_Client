@@ -482,6 +482,19 @@ export const createSeed = (): MockDbState => ({
       deleted: false,
     },
   ],
+  // 번치 검색 최근 검색(여행쥬아 명의, 최근에 누른 순은 usedAt): 책방산책 → 캠핑러버
+  recentSearches: [
+    {
+      viewerBunchId: MOCK_BUNCH_ID,
+      bunchId: MOCK_EXTERNAL_BUNCH_IDS.private,
+      usedAt: '2026-12-20T09:00:00.000Z',
+    },
+    {
+      viewerBunchId: MOCK_BUNCH_ID,
+      bunchId: MOCK_EXTERNAL_BUNCH_IDS.public,
+      usedAt: '2026-12-19T09:00:00.000Z',
+    },
+  ],
   // 여행쥬아: 읽지 않은 3개(최신순 앞), 읽은 1개. 마지막 번들(9999)은 지워져 열 수 없는 알림. 퇴근런클럽: 읽지 않은 1개
   notifications: [
     {

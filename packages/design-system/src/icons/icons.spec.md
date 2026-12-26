@@ -52,6 +52,12 @@ Line 38종·Fill 12종, 아이콘 50종을 크기별 SVG(small·medium·large, �
 | IconButton/ArrowUp Disabled | `GraphicCommentSendDisabledIcon` | 30   |
 | IconButton/ArrowUp Pressed  | `GraphicCommentSendPressedIcon`  | 30   |
 
+번치 검색 결과 없음의 돋보기 그래픽(`Graphic-no-result-inversed`, node `13145:59220`)은 흰 둥근 사각형(모서리 20) 위 회색(`#E1E2E5`) 픽셀 사각형이다. 프레임 export에는 주변 화면이 섞여 `Pixels` 레이어의 사각형만 프레임 좌표대로 72×72 캔버스에 옮겼다. 흰 바탕을 전제로 한다.
+
+| Figma 이름                 | 코드 이름                     | 크기 |
+| -------------------------- | ----------------------------- | ---- |
+| Graphic-no-result-inversed | `GraphicNoResultInversedIcon` | 72   |
+
 ## 이름과 크기 확정
 
 2026-10-17 사용자 확인: 아래 이름만 코드에서 정규화하고 도형은 변경하지 않는다.
