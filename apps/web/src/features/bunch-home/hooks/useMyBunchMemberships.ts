@@ -152,9 +152,13 @@ export function useMyBunchMemberships(targetId?: string) {
   };
 
   return {
-    /** 대상 번치가 목록에 없거나 이용 제한이 아님(주소 조작). 처리 중에는 목록에서 빠지므로 보지 않음 */
+    /** 대상 번치가 목록에 없거나 이용 제한이 아님(주소 조작). 처리 중에는 목록에서 빠지므로 보지 않음, 다시 받는 중에는 저장된 옛 목록이라 판정을 미룸 */
     targetUnavailable:
-      targetId !== undefined && pinnedId === null && target.isSuccess && !target.data?.suspended,
+      targetId !== undefined &&
+      pinnedId === null &&
+      target.isSuccess &&
+      !target.isFetching &&
+      !target.data?.suspended,
     /** 지금 번치(처리 중에는 떠나는 번치). 모르면 undefined */
     bunchId,
     // 홈을 못 받았으면 기본 번치 이름(처리 중에는 기본 번치가 바뀌므로 쓰지 않음)
@@ -166,8 +170,8 @@ export function useMyBunchMemberships(targetId?: string) {
     /** 받은 값이 하나도 없을 때만 오류(다시 받기만 실패하면 그리던 화면 유지) */
     failed:
       (targetId === undefined && loadFailed(me)) ||
-      // 목록에 없으면 select가 null이라 loadFailed 대신 직접 비교(받은 값이 없을 때만 오류)
-      (targetId !== undefined && target.isError && target.data === undefined) ||
+      // 목록에 없으면 select가 null이라 loadFailed 대신 직접 비교(이용 제한을 확인하지 못했을 때만 오류)
+      (targetId !== undefined && target.isError && !targetConfirmed) ||
       loadFailed(memberships),
     retry: () => {
       if (targetId === undefined && me.isError) void me.refetch();

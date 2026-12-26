@@ -16,6 +16,7 @@ import {
 } from '@/mocks/db/seed';
 import { fail } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
+import { getMyBunches } from '@/shared/api/myBunches';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import { BUNCH_HOME_MESSAGES } from '../../constants/messages';
@@ -485,6 +486,67 @@ describe('전환 시트에서 온 이용 제한된 번치의 지정·삭제', ()
 
     act(() => release());
     await screen.findByRole('radio', { name: '수인' });
+  });
+
+  it('저장된 옛 목록에 이용 제한이 없어도 다시 받는 동안 떠나지 않고, 제한으로 오면 그린다', async () => {
+    const client = createTestQueryClient();
+    const saved = await getMyBunches();
+    client.setQueryData(
+      sharedKeys.myBunches(),
+      {
+        ...saved,
+        activeBunches: saved.activeBunches.map((item) =>
+          String(item.bunch.id) === OWNED ? { ...item, suspension: null } : item,
+        ),
+      },
+      { updatedAt: 0 },
+    );
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // 응답 없이 끝나면 기본 처리기로 넘어감
+    server.use(
+      http.get('/api/members/me/bunches', async () => {
+        await gate;
+      }),
+    );
+    enterFromSwitcher(1);
+    renderWithQuery(<BunchLeave targetId={OWNED} />, client);
+
+    await waitFor(() =>
+      expect(client.getQueryData(membershipsQueryOptions(OWNED).queryKey)).toBeDefined(),
+    );
+    expect(back).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+
+    act(() => release());
+    await screen.findByRole('radio', { name: '수인' });
+    expect(back).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('저장된 옛 목록에 이용 제한이 없고 다시 받기도 실패하면 오류 화면을 보이고, 다시 시도하면 그린다', async () => {
+    const client = createTestQueryClient();
+    const saved = await getMyBunches();
+    client.setQueryData(
+      sharedKeys.myBunches(),
+      {
+        ...saved,
+        activeBunches: saved.activeBunches.map((item) =>
+          String(item.bunch.id) === OWNED ? { ...item, suspension: null } : item,
+        ),
+      },
+      { updatedAt: 0 },
+    );
+    server.use(http.get('/api/members/me/bunches', () => fail(500, 'COMMON_500'), { once: true }));
+    enterFromSwitcher(1);
+    renderWithQuery(<BunchLeave targetId={OWNED} />, client);
+
+    await userEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+
+    await screen.findByRole('radio', { name: '수인' });
+    expect(back).not.toHaveBeenCalled();
   });
 
   it('전환 목록을 받지 못하면 오류 화면을 보이고, 다시 시도하면 그린다', async () => {
