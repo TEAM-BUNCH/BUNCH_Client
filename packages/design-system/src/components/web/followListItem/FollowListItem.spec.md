@@ -5,7 +5,7 @@
 - 소유 경계: design-system `web` 구역
 - Status: 구현됨(Storybook 치수 확인, 실기기 미검증)
 - Figma: 「번치 및 번치 관련 상세 화면 컴포넌트」(`1873:31851`(이전 파일))의 `Profile List - 02`(`2500:49347`: Unfollow `2500:49346`, Follow `2500:49348`, Unfollow - 2 `13139:58435`, Follow - 2 `13139:58460`)와 `Profile List - 3`(`2500:50011`)
-- 이슈: #149, #906(`metaStyle` 추가)
+- 이슈: #149, #906(`metaStyle` 추가), #907(`highlight` 추가)
 
 ## 목적과 범위
 
@@ -18,6 +18,7 @@
 ## Public API
 
 - `name`: 이름(필수). 긴 이름은 한 줄에서 말줄임하고 `title`로 전체를 보여 준다(마우스 올림 전용, 터치 기기는 호출자가 프로필 화면으로 연결).
+- `highlight?`: 이름에서 굵게 보일 글자(번치 검색어). 앞뒤 공백을 빼고 영문 대소문자를 무시해 처음 일치하는 한 곳만 SemiBold로 두고, 나머지 글자는 Regular(`font-normal`)로 바꾼다. 줄 스타일(Body-3-Semibold, 자간 -0.5)은 그대로다(Figma 번치 검색-5 결과 줄 `13161:51474`). 비었거나 일치가 없으면 이름 전체가 SemiBold다. `title`은 이름 전체.
 - `imageSrc?`: 프로필 이미지 주소(없으면 기본 배경색 원). 이미지는 장식이다.
 - `isPrivate?`: 비공개 계정. 이름 뒤 16px 자물쇠.
 - `privateLabel?`: 자물쇠의 숨은 글자 바꾸기(기본 `비공개 계정`, 빈 글자도 기본값으로 대체).
@@ -35,6 +36,7 @@
 
 ## 접근성
 
+- `highlight`로 나눈 글자 조각은 `aria-hidden`이고 이름 전체를 숨은 글자로 한 번 읽는다(조각마다 끊어 읽지 않게).
 - 자물쇠는 장식이고 비공개 여부는 숨은 글자 「, 비공개 계정」으로 전달한다. 읽기 순서는 이름 → 비공개 계정 → 보조 글자 → 버튼이다.
 - 버튼 이름이 「팔로우」·「승인」처럼 짧아 목록에서 행끼리 구분되지 않는다. 필요하면 호출자가 `aria-label`(예: `야간러너스 팔로우`)이나 `aria-describedby`로 이름을 잇는다. Story는 `aria-label`로 이름을 잇는 예시를 보여 준다.
 
@@ -47,6 +49,7 @@
 | 왼쪽 묶음·오른쪽 동작 사이(Figma 없음, 양끝 정렬)             | `gap-s4`(8): 긴 이름일 때 최소 간격                      |
 | 프로필 이미지 40                                              | `ProfileImage` + `size-10 border border-border-tertiary` |
 | 이름 Body-3-Semibold `text-secondary`                         | `typography-body-3-semibold text-text-secondary`         |
+| 검색 결과 이름: 일치 글자 SemiBold, 나머지 Pretendard Regular | `highlight` → 나머지 글자 `font-normal`(400)             |
 | 보조 글자 Caption-1-Regular `text-quaternary`(#969aa0)        | `typography-caption-1-regular text-text-quaternary`      |
 | 한 줄 소개(Follow - 2) Caption-1-Regular `text-tertiary`      | `metaStyle="description"` → `text-text-tertiary`         |
 | 자물쇠 `Line/Icon-S/Lock` 16, #535a61                         | `LineLockSmallIcon` + `text-icon-tertiary`               |
@@ -65,7 +68,8 @@
 
 - [x] test: 이름·title, 비공개 숨은 글자와 빈 글자 대체, 자물쇠 장식 처리, 보조 글자, 오른쪽 동작 클릭
 - [x] test(#906): `metaStyle` 기본은 요청 모양 유지(원 없음·회색 글자), `description`은 원 안 자물쇠·진한 글자
-- [x] Story: Follow, Following, DescriptionFollow, DescriptionFollowing, Request, Public, LongName
+- [x] test(#907): `highlight` 처음 일치만 굵게·대소문자 무시·빈 글자와 불일치는 전체 굵게·버튼 이름이 끊기지 않음
+- [x] Story: Follow, Following, DescriptionFollow, DescriptionFollowing, SearchHighlight, Request, Public, LongName
 - [x] Storybook 치수·색 대조(#906, DescriptionFollow 폭 343): 행 높이 58(Figma Unfollow - 2와 같음), 자물쇠 원 24 #f5f5f5, 한 줄 소개 #535a61
 - [x] Storybook Chromium 치수·색 대조(Follow·Request: 행 높이 56, 이름·자물쇠·버튼 위치와 색 Figma와 같음)
 - [ ] 스크린 리더·실기기

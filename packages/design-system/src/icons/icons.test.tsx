@@ -29,6 +29,7 @@ const GRAPHIC_SIZES: Record<string, number> = {
   GraphicCommentSendDisabledIcon: 30,
   GraphicCommentSendPressedIcon: 30,
   GraphicExclamationInversedIcon: 72,
+  GraphicNoResultInversedIcon: 72,
 };
 
 const SIZES: [IconSize, number][] = [
@@ -60,7 +61,7 @@ describe('Icons', () => {
   });
 
   it('fixed exports preserve the exact geometry and accessibility of every size', () => {
-    expect(Object.keys(icons)).toHaveLength(213);
+    expect(Object.keys(icons)).toHaveLength(214);
     for (const [name, Icon] of Object.entries(dynamicIcons)) {
       for (const [size, label] of [
         ['sm', 'Small'],
