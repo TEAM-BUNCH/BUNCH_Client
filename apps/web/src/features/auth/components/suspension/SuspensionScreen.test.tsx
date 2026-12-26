@@ -138,7 +138,7 @@ describe('SuspensionScreen', () => {
         signupStatus: 'COMPLETED',
       }),
     );
-    // 다시 읽은 뒤의 판정(`.then`)까지 돈 뒤에 확인
+    // 다시 읽은 뒤의 판정(queryFn 끝)까지 돈 뒤에 확인
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
     expect(screen.getByRole('status').textContent).toBe('이용 제한 정보를 불러오는 중이에요');
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
@@ -159,7 +159,7 @@ describe('SuspensionScreen', () => {
   });
 
   it('받는 중에 다시 시도를 또 눌러도 요청을 끊고 다시 보내지 않는다', async () => {
-    // 받은 데이터(null)가 있는 실패라야 TanStack이 진행 중 요청을 끊고 새로 보냄(데이터가 없으면 스스로 합침)
+    // 받은 데이터(해제 확인 실패 표시)가 있는 실패라야 TanStack이 진행 중 요청을 끊고 새로 보냄(데이터가 없으면 스스로 합침)
     respondWith(null);
     const client = await suspendedSessionClient();
     respondOnboarding(() => fail(503, 'COMMON_001'));
@@ -201,6 +201,28 @@ describe('SuspensionScreen', () => {
         signupStatus: 'COMPLETED',
       }),
     );
+  });
+
+  it('내용을 그린 뒤 다시 받기에서 해제 확인에 실패하면 실패 화면으로 바꾼다', async () => {
+    respondWith({
+      type: 'PERMANENT',
+      reason: 'SPAM',
+      startedAt: '2026-12-01T05:00:00Z',
+      endsAt: null,
+    });
+    const client = await suspendedSessionClient();
+    renderScreen(client);
+    await screen.findByRole('heading', { level: 1, name: '서비스 이용이 영구 제한되었어요' });
+
+    // 앱 복귀로 다시 받았더니 제한이 풀렸다는데 세션 확인은 다시 읽지 못함
+    respondWith(null);
+    respondOnboarding(() => fail(503, 'COMMON_001'));
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(FAILURE_TEXT);
+    expect(screen.queryByRole('heading', { name: '서비스 이용이 영구 제한되었어요' })).toBeNull();
+    expect(actions()).toHaveLength(3);
   });
 
   it('제한 해제 확인에 실패한 뒤 앱으로 돌아오면 제한 정보를 다시 받는다', async () => {
