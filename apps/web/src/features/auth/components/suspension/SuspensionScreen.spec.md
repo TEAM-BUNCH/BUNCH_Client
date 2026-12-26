@@ -23,7 +23,7 @@
 
 - 접근: `AuthGate`(`lib/accessPolicy.ts`). 세션 확인(`GET /members/me/onboarding`)이 403 `USER_008`이면 `SUSPENDED_SESSION`으로 두고 로그아웃하지 않는다. 제한 회원은 `/suspended`와 `/my/terms/service`만 열 수 있고, 그 밖의 경로(`/`·초대 보관 포함)는 `/suspended`로 보낸다. 가입 완료 회원이 `/suspended`에 오면 로그인 뒤 도착지로 보낸다.
 - 쉘: 뒤로 가기로 웹 기록을 되돌리지 않고(`NO_BACK_PATHS`), 탭 화면이었으면 첫 WebView로 돌아간다(`TAB_EXIT_PATHS`).
-- 모션: `AppTransitions`에 규칙을 두지 않아 기본 전환이다. 약관 원문과 오갈 때도 같다.
+- 모션: 약관 원문(`/my/terms/service`, 전환 id `MY_PATHS.transitionIds.terms`)과 오갈 때는 MY에서 약관 원문으로 갈 때와 같은 미는 slide(`pushSlide`)다(`AppTransitions`, 화면설계서에 전환 정의 없음). 그 밖의 진입은 규칙이 없어 기본 전환이다.
 
 ## 상태와 흐름
 
