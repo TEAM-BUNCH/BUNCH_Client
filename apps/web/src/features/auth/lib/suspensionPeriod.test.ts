@@ -45,7 +45,12 @@ describe('describeSuspension', () => {
 
   it('영구는 기간 「영구」와 영구 문구를 보여 준다', () => {
     expect(
-      describeSuspension({ type: 'PERMANENT', reason: 'SPAM', startedAt: '2026-12-01T05:00:00Z' }),
+      describeSuspension({
+        type: 'PERMANENT',
+        reason: 'SPAM',
+        startedAt: '2026-12-01T05:00:00Z',
+        endsAt: null,
+      }),
     ).toEqual({
       title: '서비스 이용이 영구 제한되었어요',
       description: '운영정책 위반으로 더 이상 번치를 이용할 수 없어요.',

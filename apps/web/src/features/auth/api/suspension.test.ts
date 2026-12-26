@@ -24,7 +24,7 @@ describe('getMySuspension', () => {
     });
   });
 
-  it('영구 제한은 종료 일시 없이 돌려준다', async () => {
+  it('영구 제한은 종료 일시를 null로 돌려준다', async () => {
     respondWith({
       type: 'PERMANENT',
       reason: 'OTHER',
@@ -36,6 +36,7 @@ describe('getMySuspension', () => {
       type: 'PERMANENT',
       reason: 'OTHER',
       startedAt: '2026-12-01T05:00:00Z',
+      endsAt: null,
     });
   });
 
@@ -49,6 +50,7 @@ describe('getMySuspension', () => {
     ['기간제인데 종료 일시가 없음', { type: 'TEMPORARY', endsAt: null }],
     ['영구인데 종료 일시가 있음', { type: 'PERMANENT', endsAt: '2026-12-30T14:59:59Z' }],
     ['모르는 사유', { reason: 'UNKNOWN' }],
+    ['모르는 유형', { type: 'UNKNOWN' }],
   ])('계약 위반(%s)은 ApiError로 던진다', async (_name, override) => {
     respondWith({
       type: 'TEMPORARY',
