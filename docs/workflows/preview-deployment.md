@@ -39,7 +39,7 @@ Vercel 토큰은 프로젝트 단위로 좁힐 수 없어, 미리보기 토큰�
 
 ## 랜딩
 
-- **주소**: `https://bunch-landing-dev.vercel.app`(Vercel 프로젝트 `bunch-landing-dev`, Framework Next.js, Root Directory `apps/landing`, Git 연결 없음). 랜딩은 운영 배포가 없어 미리보기가 유일한 배포다(#858).
+- **주소**: `https://bunch-landing-dev.vercel.app`(Vercel 프로젝트 `bunch-landing-dev`, Framework Next.js, Root Directory `apps/landing`, Git 연결 없음). 운영 배포는 [랜딩 배포](./landing-deployment.md)(`bunch.kr`, #921)이고, 미리보기는 검색에 노출하지 않는다(빌드가 `SITE_INDEXING`을 비워 둠).
 - **job**: `preview-deploy.yml`의 `landing-settings` → `landing-build` → `landing-deploy`. 어드민과 같은 방식으로 토큰을 나누고, 결과물을 검사한 뒤 새 버전의 `/`를 확인하고 고정 주소를 옮긴다. 백엔드가 없어 `/api` 전달과 개발 서버 출처 검사는 없다.
 - **environment `preview` 값**: secret `VERCEL_LANDING_PREVIEW_PROJECT_ID`, 변수 `LANDING_FEEDBACK_ENDPOINT`(선택, 피드백 서버 `https://…/feedback`). 빌드가 변수를 `NEXT_PUBLIC_FEEDBACK_ENDPOINT`로 넘기고, 비우면 위젯을 그리지 않는다([화면 피드백 위젯](./admin-feedback.md)).
 - **값을 넣기 전**: 프로젝트 ID secret이 없으면 `landing-settings`가 실패한다. 어드민 job과 이어지지 않아 어드민 미리보기 배포는 그대로 된다.
