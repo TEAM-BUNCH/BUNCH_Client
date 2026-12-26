@@ -53,7 +53,8 @@ export function useBunchSwitchSheet({
   const findBunch = (id: string) => bunches.find((bunch) => bunch.id === id);
 
   const openNotice = useAccessNoticeDialog();
-  const openSuspended = useSuspensionNoticeDialog();
+  const sheetOpen = usePreservedCallback(() => switcherOpen);
+  const openSuspended = useSuspensionNoticeDialog(sheetOpen);
   // 삭제·내보내진 번치와 이용 제한된 번치는 전환하지 않고 시트 위에 안내를 띄움(닫힘 모션 동안 문구는 열 때 값으로 유지)
   // 시트가 열린 사이 목록이 갱신돼도(사진함은 전환 목록을 따로 받음) 고른 번치를 최신 목록에서 찾도록 열 때가 아니라 부를 때의 값을 씀
   const openUnavailable = usePreservedCallback((id: string) => {

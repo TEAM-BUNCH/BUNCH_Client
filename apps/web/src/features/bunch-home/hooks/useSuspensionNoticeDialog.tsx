@@ -29,8 +29,9 @@ const focusOpenSheet = () =>
  * 전환 시트의 이용 제한 안내(5.2.5). 「확인」은 목록 다시 받기, 「문의하기」는 안내를 닫고 문의 창(닫으면 안내로),
  * 「번치 나가기」는 멤버 목록으로 흐름 선택
  * (일반 멤버 나가기 확인, 메인 관리자 지정 화면, 혼자면 삭제 안내)
+ * `isSheetOpen`: 전환 시트가 열려 있는지(닫거나 다른 번치로 바꾸면 거짓)
  */
-export function useSuspensionNoticeDialog() {
+export function useSuspensionNoticeDialog(isSheetOpen: () => boolean) {
   const router = useRouter();
   const fetchMemberships = useFetchMemberships();
   const openOverlay = useScreenOverlay();
@@ -119,8 +120,8 @@ export function useSuspensionNoticeDialog() {
     void fetchMemberships(bunch.id)
       .then((data) => {
         busy.current = false;
-        // 기다리는 사이 화면을 떠났으면 창·이동을 하지 않음
-        if (!mounted.current) return;
+        // 기다리는 사이 화면을 떠났거나 시트를 닫았으면(다른 번치 전환 포함) 창·이동을 하지 않음
+        if (!mounted.current || !isSheetOpen()) return;
         const managed = toManagedMemberships(data);
         if (managed.members.length <= 1) openAlone(bunch);
         else if (managed.myRole === 'owner') goWithReturn(BUNCH_HOME_PATHS.leaveOf(bunch.id));
@@ -132,7 +133,7 @@ export function useSuspensionNoticeDialog() {
       })
       .catch(() => {
         busy.current = false;
-        if (!mounted.current) return;
+        if (!mounted.current || !isSheetOpen()) return;
         toast(BUNCH_HOME_MESSAGES.leaveFailed);
       });
   };

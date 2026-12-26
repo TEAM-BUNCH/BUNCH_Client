@@ -319,6 +319,35 @@ describe('BunchHome 이용 제한된 번치(기능명세 5.2.5)', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
+  it('멤버 목록을 기다리는 사이 시트를 닫으면 늦게 온 응답으로 창을 열거나 이동하지 않는다', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // 응답 없이 끝나면 기본 처리기로 넘어감
+    server.use(
+      http.get('/api/bunches/:bunchId/memberships', async () => {
+        await gate;
+      }),
+    );
+    const user = userEvent.setup();
+    const client = createTestQueryClient();
+    render(<BunchHome />, { wrapper: createQueryWrapper(client) });
+
+    const { notice } = await openNotice(user, '큐시즘 밋업');
+    await user.click(within(notice).getByRole('button', { name: '번치 나가기' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    act(() => release());
+
+    // 붙잡아 둔 응답까지 모두 끝난 뒤 확인
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(push).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
   it('멤버 목록을 받지 못하면 나가기 흐름을 열지 않고 공통 실패 토스트를 띄운다', async () => {
     server.use(http.get('/api/bunches/:bunchId/memberships', () => fail(500, 'COMMON_500')));
     const user = userEvent.setup();
