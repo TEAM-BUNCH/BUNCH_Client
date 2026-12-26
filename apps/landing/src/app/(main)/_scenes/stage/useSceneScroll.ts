@@ -21,7 +21,7 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 // Lenis만 쓰면 휠 한 칸마다 장면 속도가 튀므로 scrub으로 한 번 더 고르게 함
 // 멈추기까지의 시간은 프로토타입(남은 거리를 초당 4.5배 속도로 따라감)과 비슷한 값
 const WHEEL_LERP = 0.1;
-const SCRUB_SECONDS = 0.6;
+const SCRUB_SECONDS = 0.5;
 
 const startSmoothWheel = () => {
   const lenis = new Lenis({ lerp: WHEEL_LERP });
