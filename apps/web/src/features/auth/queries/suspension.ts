@@ -10,6 +10,9 @@ export const suspensionQueryOptions = () =>
   queryOptions({
     queryKey: authKeys.suspension(),
     queryFn: ({ signal }) => getMySuspension(signal),
+    // 앱으로 돌아올 때마다 다시 받음(기능명세서 1.6.1). 기본 5분이면 해제 응답(null) 뒤 확인에 실패한 화면이 복귀해도 남음
+    // 이용 제한 회원은 이 화면만 쓰고 요청은 작은 GET 하나(세션 확인도 이용 제한이면 staleTime 0)
+    staleTime: 0,
   });
 
 /**

@@ -34,7 +34,7 @@
 
 ## 데이터 의존성
 
-- Query: `useMySuspension`(`queries/suspension.ts`, key `authKeys.suspension()`, 저장 캐시 대상 아님). 응답은 zod로 검사하고 영구 ⇔ `endsAt` null을 확인한다(`api/suspension.ts`).
+- Query: `useMySuspension`(`queries/suspension.ts`, key `authKeys.suspension()`, 저장 캐시 대상 아님). `staleTime` 0이라 화면에 들어올 때와 앱으로 돌아올 때마다 다시 받는다(해제 확인에 실패한 화면도 복귀하면 다시 시도). 응답은 zod로 검사하고 영구 ⇔ `endsAt` null을 확인한다(`api/suspension.ts`).
 - 세션 query(`sharedKeys.session()`)는 제한 상태면 staleTime 0이라 앱 복귀 때마다 다시 확인한다.
 
 ## UI와 접근성

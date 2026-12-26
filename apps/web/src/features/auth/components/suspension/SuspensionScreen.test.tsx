@@ -1,7 +1,8 @@
+import { focusManager } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { sharedKeys } from '@/shared/query/keys';
@@ -31,6 +32,9 @@ const FAILURE_TEXT = '일시적인 오류가 발생했어요. 다시 시도해 �
 const actions = () => within(screen.getByRole('group', { name: '계정' })).getAllByRole('button');
 
 describe('SuspensionScreen', () => {
+  // 포커스 테스트가 중간에 실패해도 다음 테스트에 포커스 상태가 남지 않게 되돌림
+  afterEach(() => focusManager.setFocused(undefined));
+
   it('기간제 제한은 제목·다시 이용할 날·시작일·사유·기간·내용을 보여 준다', async () => {
     respondWith({
       type: 'TEMPORARY',
@@ -195,6 +199,27 @@ describe('SuspensionScreen', () => {
         signupStatus: 'COMPLETED',
       }),
     );
+  });
+
+  it('제한 해제 확인에 실패한 뒤 앱으로 돌아오면 제한 정보를 다시 받는다', async () => {
+    let calls = 0;
+    server.use(
+      http.get('/api/members/me/suspension', () => {
+        calls += 1;
+        return ok(null as never);
+      }),
+    );
+    const client = await suspendedSessionClient();
+    respondOnboarding(() => fail(503, 'COMMON_001'));
+    renderScreen(client);
+    await screen.findByRole('button', { name: '다시 시도' });
+    expect(calls).toBe(1);
+
+    // 앱을 떠났다가 돌아옴(5분 안)
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+
+    await waitFor(() => expect(calls).toBe(2));
   });
 
   it.each([
