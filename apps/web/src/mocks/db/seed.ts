@@ -7,6 +7,7 @@ import type {
   MockMember,
   MockMembership,
   MockPhoto,
+  MockSuspension,
 } from './types';
 
 /** 서버 푸시 수신 설정 카테고리 4개(서버 V35, 응답 순서). 예전 21개 알림 종류 키는 400 `COMMON_001` */
@@ -585,8 +586,32 @@ export const createSeed = (): MockDbState => ({
   },
 });
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
 /**
- * 시작 세션 종류(`anonymous` 비로그인, `signup-terms` 약관 전 가입 중, `owner` 여행쥬아 관리자, 그 밖은 가입 완료)에 맞춘 시작 데이터
+ * 시연용 이용 제한: 오늘(KST)로부터 3일 전 14:00 KST에 시작. 기간제는 30일(시작일을 1일째로 센 30일째 23:59:59 KST에 끝남)
+ * 서버처럼 UTC(Z)로 저장. 기준 시각을 넘기면 테스트에서 고정할 수 있음
+ */
+export const createMockSuspension = (
+  type: MockSuspension['type'],
+  now = Date.now(),
+): MockSuspension => {
+  const todayKst = Math.floor((now + KST_OFFSET_MS) / DAY_MS) * DAY_MS;
+  const startDayKst = todayKst - 3 * DAY_MS;
+  const startedAt = new Date(startDayKst + 14 * 60 * 60 * 1000 - KST_OFFSET_MS);
+  const endsAt = new Date(startDayKst + 30 * DAY_MS - 1000 - KST_OFFSET_MS);
+  return {
+    type,
+    reason: 'HARASSMENT',
+    startedAt: startedAt.toISOString().replace('.000Z', 'Z'),
+    endsAt: type === 'PERMANENT' ? null : endsAt.toISOString().replace('.000Z', 'Z'),
+  };
+};
+
+/**
+ * 시작 세션 종류(`anonymous` 비로그인, `signup-terms` 약관 전 가입 중, `owner` 여행쥬아 관리자,
+ * `suspended-temporary`·`suspended-permanent` 이용 제한(기간제 30일·영구), 그 밖은 가입 완료)에 맞춘 시작 데이터
  * 가입 중은 소속 번치가 없어 가입을 마치면 번치 시작으로 감. `owner`는 지예와 역할을 맞바꿔 관리자 전용 흐름(번들 수정·삭제, 번치 삭제·관리자 넘기기)을 시작할 수 있음
  */
 export const createSeedFor = (kind: string | null): MockDbState => {
@@ -598,6 +623,10 @@ export const createSeedFor = (kind: string | null): MockDbState => {
       session: { loggedIn: true, signupStatus: 'IN_PROGRESS', termsAccepted: false },
       memberships: seed.memberships.filter(({ memberId }) => memberId !== MOCK_MY_MEMBER_ID),
     };
+  }
+  if (kind === 'suspended-temporary' || kind === 'suspended-permanent') {
+    const type = kind === 'suspended-temporary' ? 'TEMPORARY' : 'PERMANENT';
+    return { ...seed, session: { ...seed.session, suspension: createMockSuspension(type) } };
   }
   if (kind === 'owner') {
     return {

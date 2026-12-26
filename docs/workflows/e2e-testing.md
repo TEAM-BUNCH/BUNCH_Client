@@ -44,6 +44,7 @@ await page.addInitScript(() => localStorage.setItem('bunch:mock-session', 'anony
 
 - `anonymous`: 비로그인. 인트로를 건너뛰려면 `bunch:intro-seen`을 `'1'`로 함께 넣는다.
 - `signup-terms`: 약관 동의 전 가입 중이고 소속 번치가 없다. 가입을 마치면 번치 시작(`/onboarding`)으로 간다.
+- `suspended-temporary`·`suspended-permanent`: 이용 제한된 회원(기간제 30일·영구). 앱을 열면 회원 이용 제한 화면(`/suspended`)으로 간다.
 - `owner`: 시작 데이터와 같고 여행쥬아의 관리자만 나(큐시즘)로 바뀐다(원래 관리자 지예는 멤버). 번들 수정·삭제, 번치 삭제·관리자 넘기기처럼 관리자만 하는 흐름에 쓴다.
 - 이 값은 저장된 가짜 DB가 없을 때만 읽는다. 같은 context에서 바꾸려면 IndexedDB를 지워야 한다.
 - 가짜 DB는 바뀐 뒤 300ms 늦춰 IndexedDB에 저장한다. 바꾼 직후 `page.goto`로 새로 불러오면 저장(`pagehide` 때도 시도)이 끝나기 전이라 이전 상태로 돌아갈 수 있어, 결과는 앱 안 이동(뒤로 가기 등)으로 확인한다.

@@ -18,7 +18,7 @@ import { LOGIN_PATH, SIGNUP_PATHS } from '../constants/paths';
 import { type SessionState, resolveAccess } from '../lib/accessPolicy';
 import { markIntroSeen, readIntroSeen } from '../lib/introSeen';
 import { type PostLoginDestinations, resolvePostLoginPath } from '../lib/postLoginPath';
-import { sessionQueryOptions } from '../queries/session';
+import { isOnboardingSession, sessionQueryOptions } from '../queries/session';
 
 const subscribeNothing = () => () => {};
 const unknownOnServer = () => null;
@@ -38,6 +38,7 @@ type AuthGateProps = {
 
 /**
  * 서버가 알려 준 로그인·가입 상태(`GET /members/me/onboarding`)로 화면 접근을 제어
+ * 이용 제한된 회원(403 `USER_008`)은 이용 제한 화면으로만 보냄. 회원 ID를 모르므로 저장본 주인 확인·제품 분석 동의·푸시 등록은 바꾸지 않음
  * 상태를 확인하는 동안과 다른 화면으로 보내는 동안은 화면 대신 `PageLoading`만 보임(보호된 화면이 잠깐 비치지 않게)
  * 예외로 방금 가입을 마친 프로필 화면과 방금 로그인한 로그인 화면은 다음 화면으로 가는 동안 그대로 둬 전환이 재생되게 함(회원의 직접 진입은 로딩)
  * 비로그인(401)은 `sessionQueryOptions`가 `null`로 주고, 그 밖의 실패는 안내와 다시 시도(어디로 보낼지 모르므로 화면을 열지 않음)
@@ -48,13 +49,15 @@ export function AuthGate({ destinations, pendingSkeleton, children }: AuthGatePr
   const pathname = usePathname();
   const { data, isFetching, isPending, refetch } = useQuery(sessionQueryOptions());
 
-  // 비로그인은 query 데이터 `null`(다시 읽는 동안에도 유지)
+  // 비로그인은 query 데이터 `null`(다시 읽는 동안에도 유지), 이용 제한은 `SUSPENDED_SESSION`
   const session: SessionState | undefined =
     data === undefined
       ? undefined
       : data === null
         ? { kind: 'anonymous' }
-        : { kind: 'member', onboarding: data };
+        : isOnboardingSession(data)
+          ? { kind: 'member', onboarding: data }
+          : { kind: 'suspended' };
   // 서버·hydration 중에는 알 수 없어(null) 로딩으로 둠. 변경 알림 없이 렌더(이동)마다 다시 읽음
   // 인트로는 기록한 뒤 바로 이동하므로 그 렌더에서 새 값을 읽음
   const introSeen = useSyncExternalStore(subscribeNothing, readIntroSeen, unknownOnServer);
@@ -94,7 +97,9 @@ export function AuthGate({ destinations, pendingSkeleton, children }: AuthGatePr
   if (onLogin && session?.kind === 'anonymous' && !sawAnonymousOnLogin)
     setSawAnonymousOnLogin(true);
   if (!onLogin && sawAnonymousOnLogin) setSawAnonymousOnLogin(false);
-  const leavingLogin = sawAnonymousOnLogin && onLogin && session?.kind === 'member';
+  // 이용 제한된 회원도 로그인 직후 이용 제한 화면으로 가는 동안 같음(기획 1.2.7 예외 처리)
+  const leavingLogin =
+    sawAnonymousOnLogin && onLogin && (session?.kind === 'member' || session?.kind === 'suspended');
 
   // 프로필 작성 중이면 가입을 마친 뒤 갈 화면을 미리 받아 둠(시작하기 뒤 로딩 단축)
   const afterSignupPath =
@@ -120,15 +125,15 @@ export function AuthGate({ destinations, pendingSkeleton, children }: AuthGatePr
   );
 
   // 이미 로그인한 사용자(인트로가 들어간 버전으로 업데이트)는 인트로를 보지 않고, 로그아웃해도 로그인 화면으로
-  const isMember = session?.kind === 'member';
+  const isMember = session?.kind === 'member' || session?.kind === 'suspended';
   useEffect(() => {
     if (isMember) markIntroSeen();
   }, [isMember]);
 
-  // 제품 분석은 약관에 동의한 회원만 수집(ADR 018). 상태를 모르는 동안은 바꾸지 않음
+  // 제품 분석은 약관에 동의한 회원만 수집(ADR 018). 상태를 모르는 동안·이용 제한(회원 ID를 모름)은 바꾸지 않음
   // 동의한 회원의 ID, 비로그인·미동의는 null
   const analyticsMember =
-    session === undefined
+    session === undefined || session.kind === 'suspended'
       ? undefined
       : session.kind === 'member' && session.onboarding.termsAccepted
         ? String(session.onboarding.memberId)

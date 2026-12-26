@@ -6,7 +6,7 @@ import { server } from '@/mocks/server';
 import { clearPendingInvitation, savePendingInvitation } from '@/shared/lib/pendingInvitation';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
-import { usePostLoginPath } from './session';
+import { SUSPENDED_SESSION, sessionQueryOptions, usePostLoginPath } from './session';
 
 const DESTINATIONS = {
   bunchHome: '/bunch',
@@ -78,5 +78,50 @@ describe('usePostLoginPath', () => {
 
     await expect(resolve()).rejects.toThrow();
     expect(client.getQueryData(sharedKeys.session())).toBeUndefined();
+  });
+
+  it('이용 제한된 회원(403 USER_008)은 이용 제한 화면으로 replace하고 세션 캐시를 이용 제한으로 채운다', async () => {
+    server.use(
+      http.get('/api/members/me/onboarding', () =>
+        fail(403, 'USER_008', { reason: 'SPAM', endsAt: null }),
+      ),
+    );
+    const { client, resolve } = setup();
+
+    await expect(resolve()).resolves.toEqual({ path: '/suspended', replace: true });
+    expect(client.getQueryData(sharedKeys.session())).toBe(SUSPENDED_SESSION);
+  });
+
+  it('USER_008이 아닌 403은 이용 제한으로 보지 않고 던진다', async () => {
+    server.use(http.get('/api/members/me/onboarding', () => fail(403, 'AUTH_002')));
+    const { client, resolve } = setup();
+
+    await expect(resolve()).rejects.toThrow();
+    expect(client.getQueryData(sharedKeys.session())).toBeUndefined();
+  });
+});
+
+describe('sessionQueryOptions', () => {
+  it('세션 확인이 403 USER_008이면 로그아웃이 아니라 이용 제한 상태로 둔다', async () => {
+    server.use(http.get('/api/members/me/onboarding', () => fail(403, 'USER_008')));
+    const client = createTestQueryClient();
+
+    await expect(client.fetchQuery(sessionQueryOptions())).resolves.toBe(SUSPENDED_SESSION);
+  });
+
+  it('이용 제한 상태는 바로 낡은 값이라 다시 확인할 때마다(앱 복귀) 서버에 묻는다', async () => {
+    let calls = 0;
+    server.use(
+      http.get('/api/members/me/onboarding', () => {
+        calls += 1;
+        return fail(403, 'USER_008');
+      }),
+    );
+    const client = createTestQueryClient();
+
+    await client.fetchQuery(sessionQueryOptions());
+    await client.fetchQuery(sessionQueryOptions());
+
+    expect(calls).toBe(2);
   });
 });
