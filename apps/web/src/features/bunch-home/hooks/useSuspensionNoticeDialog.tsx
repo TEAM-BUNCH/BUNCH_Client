@@ -6,6 +6,7 @@ import { useRef } from 'react';
 import { CONTACT_URL } from '@/shared/constants/site';
 import { useScreenOverlay } from '@/shared/hooks/overlay/useScreenOverlay';
 import { useContactDialog } from '@/shared/hooks/useContactDialog';
+import { useMountedRef } from '@/shared/hooks/useMountedRef';
 import type { BunchSummary, BunchSuspension } from '../lib/types';
 import { BUNCH_HOME_MESSAGES } from '../constants/messages';
 import { BUNCH_HOME_PATHS } from '../constants/paths';
@@ -39,6 +40,7 @@ export function useSuspensionNoticeDialog() {
   const leaveMutation = useLeaveOtherBunchMutation();
   // 멤버 목록 확인·나가기 요청 중에는 다시 시작하지 않음(isPending은 다음 렌더부터라 ref로 막음)
   const busy = useRef(false);
+  const mounted = useMountedRef();
 
   const goWithReturn = (path: string) => {
     requestSwitcherReturn();
@@ -117,6 +119,8 @@ export function useSuspensionNoticeDialog() {
     void fetchMemberships(bunch.id)
       .then((data) => {
         busy.current = false;
+        // 기다리는 사이 화면을 떠났으면 창·이동을 하지 않음
+        if (!mounted.current) return;
         const managed = toManagedMemberships(data);
         if (managed.members.length <= 1) openAlone(bunch);
         else if (managed.myRole === 'owner') goWithReturn(BUNCH_HOME_PATHS.leaveOf(bunch.id));
@@ -128,6 +132,7 @@ export function useSuspensionNoticeDialog() {
       })
       .catch(() => {
         busy.current = false;
+        if (!mounted.current) return;
         toast(BUNCH_HOME_MESSAGES.leaveFailed);
       });
   };
