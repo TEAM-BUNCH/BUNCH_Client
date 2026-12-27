@@ -197,7 +197,7 @@ describe('다른 번치 팔로워·팔로잉(가짜 서버)', () => {
     server.resetHandlers();
     await user.click(await screen.findByRole('button', { name: '다시 시도' }));
     const button = await screen.findByRole('button', { name: '산책클럽 팔로우' });
-    expect(button).not.toHaveAttribute('aria-disabled');
+    expect(button).not.toHaveAttribute('aria-busy');
   });
 
   it('없는 번치는 404로 보낸다', async () => {

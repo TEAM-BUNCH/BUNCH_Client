@@ -3,6 +3,7 @@
 import type { RefObject } from 'react';
 import { Button, Header, ProfileImage } from '@app/design-system';
 import { FollowListItem } from '@app/design-system/web';
+import { FollowRowButton } from '@/shared/components/follow/FollowRowButton';
 import { HeaderBackButton } from '@/shared/components/layout/HeaderBackButton';
 import { PageShell } from '@/shared/components/layout/PageShell';
 import type { FeedMemberBunch, FeedMemberProfile, FeedViewer } from '../../lib/types';
@@ -108,7 +109,6 @@ export function MemberProfileScreen({
             {sortMemberBunches(member.bunches).map((bunch) => {
               const own = viewer?.bunchId === bunch.id;
               const status = statusOf(bunch);
-              const label = text.followLabels[status];
               return (
                 <li key={bunch.id}>
                   <FollowListItem
@@ -120,16 +120,12 @@ export function MemberProfileScreen({
                     action={
                       // 현재 번치 자신의 줄에는 버튼 없음(서버의 showFollowButton, 소속 번치가 없으면 「팔로우」만)
                       own || (viewer && bunch.showFollowButton === false) ? undefined : (
-                        <Button
-                          size="sm"
-                          variant={status === 'none' ? 'primary' : 'secondarySubtle'}
-                          aria-label={`${bunch.name} ${label}${text.followActions[status]}`}
-                          // 보내는 중(누르면 무시됨)임을 알림, 초점을 잃지 않게 disabled는 쓰지 않음
-                          aria-busy={sending.has(bunch.id) || undefined}
+                        <FollowRowButton
+                          bunchName={bunch.name}
+                          status={status}
+                          busy={sending.has(bunch.id)}
                           onClick={() => onToggleFollow(bunch)}
-                        >
-                          {label}
-                        </Button>
+                        />
                       )
                     }
                   />

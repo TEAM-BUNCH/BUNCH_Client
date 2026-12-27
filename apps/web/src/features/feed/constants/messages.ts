@@ -131,12 +131,10 @@ export const FEED_MESSAGES = {
     'BUNCH 팀이 번치가 모이기 좋은 곳을 직접 골라 소개해요.\n현재 업체로부터 비용을 받고 있지 않아요.',
   memberBunchesTitle: '참여중인 번치',
   privateBunch: '비공개 번치',
-  followLabels: { none: '팔로우', following: '팔로잉', requested: '요청됨' },
-  followActions: { none: '', following: ', 누르면 팔로우 취소', requested: ', 누르면 요청 취소' },
-  followed: (bunchName: string) => `${bunchName} 번치를 팔로우했어요.`,
-  unfollowed: (bunchName: string) => `${bunchName} 번치 팔로우를 취소했어요.`,
+  followed: COMMON_MESSAGES.followed,
+  unfollowed: COMMON_MESSAGES.unfollowed,
   // 비공개 번치 팔로우 요청 결과: 화면 토스트가 없어 스크린 리더에만 읽힘(기획 원문 없는 접근성 안내)
-  followRequested: (bunchName: string) => `${bunchName} 번치에 팔로우를 요청했어요.`,
+  followRequested: COMMON_MESSAGES.followRequested,
   requestCanceled: COMMON_MESSAGES.followRequestCanceled,
   /** 내 정보를 받지 못해 번치 명의 행동을 할 수 없을 때 */
   actionFailed: COMMON_MESSAGES.temporaryFailure,

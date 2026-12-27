@@ -41,7 +41,7 @@
 
 - 이미지 90(`ProfileImage` `L`), 이미지와 닉네임 사이 14, 위 10. 번치 영역 위 30·좌우 16, 제목과 목록 사이 10, 줄 사이 8
 - 닉네임 `body-1-semi-bold` `text-primary`, 영역 제목 `body-4-semi-bold` `text-quaternary`
-- 줄은 `FollowListItem`, 버튼은 `Button` `sm`(`primary`·`secondarySubtle`)
+- 줄은 `FollowListItem`, 버튼은 팔로워 목록·번치 검색과 같은 `shared/components/follow/FollowRowButton`(`Button` `sm`, `primary`·`secondarySubtle`, 처리 중 흐리게, #929)
 - 전환은 `bunchDrill`이다. 화면설계서의 Slide In 200ms 대신 다른 화면과 같은 프리셋을 쓴다
 
 ## 확인할 항목
