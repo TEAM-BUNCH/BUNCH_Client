@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import type { StageLayout } from '@/lib/stageLayout';
-import { PREPAINT } from '@/constants/prepaint';
+import { PREPAINT, PREPAINT_FROM } from '@/constants/prepaint';
 import { clamp, easeInOut } from '@/lib/progress';
 import { MARK_ROWS, PEOPLE_PHASE, peopleStep } from './peopleLayout';
 import { addTyping } from './typing';
@@ -43,10 +43,10 @@ export function createPeopleTimeline(root: HTMLElement, layout: StageLayout) {
   const timeline = gsap
     .timeline({ defaults: { ease: 'none' } })
     // 사진·마크·타일이 처음 나타날 때 멈추지 않도록 화면이 멈춰 있는 구간에서 옅게 미리 그려 둠
-    .set(find('scene'), { opacity: PREPAINT.opacity }, PREPAINT.from)
-    .set(find('photo'), { opacity: 1, '--photo-grow': 1 }, PREPAINT.from)
-    .set(find('mark'), { opacity: 1 }, PREPAINT.from)
-    .set(find('tile'), { opacity: 1, scale: 0.55 }, PREPAINT.from)
+    .set(find('scene'), { opacity: PREPAINT.opacity }, PREPAINT_FROM.people)
+    .set(find('photo'), { opacity: 1, '--photo-grow': 1 }, PREPAINT_FROM.people)
+    .set(find('mark'), { opacity: 1 }, PREPAINT_FROM.people)
+    .set(find('tile'), { opacity: 1, scale: 0.55 }, PREPAINT_FROM.people)
     .set(find('scene'), { opacity: 0 }, PREPAINT.until)
     .set(find('photo'), { opacity: 0, '--photo-grow': 0, '--photo-corner': 1 }, PREPAINT.until)
     .set(find('mark'), { opacity: 0, scale: 0.4 }, PREPAINT.until)
