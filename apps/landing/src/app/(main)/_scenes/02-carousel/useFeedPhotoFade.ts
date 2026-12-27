@@ -1,21 +1,22 @@
+import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
 
-const FADE_MS = 450;
+const FADE_SECONDS = 0.45;
 
 const layerOf = (photo: HTMLElement) => Number(photo.style.zIndex || 0);
 const opacityOf = (photo: HTMLElement) => Number(getComputedStyle(photo).opacity);
-const isFading = (photo: HTMLElement) => Boolean(photo.getAnimations?.().length);
-const stopFades = (photo: HTMLElement) =>
-  photo.getAnimations?.().forEach((animation) => animation.cancel());
+const isFading = (photo: HTMLElement) => gsap.isTweening(photo);
 
-/** 지금 투명도에서 시작하는 페이드. 끝 값은 style에 남겨 애니메이션이 끝나도 유지 */
-const fade = (photo: HTMLElement, from: number, to: number, onDone: () => void) => {
-  stopFades(photo);
-  photo.style.opacity = String(to);
-  if (typeof photo.animate !== 'function') return onDone();
-  photo.animate([{ opacity: from }, { opacity: to }], {
-    duration: FADE_MS * Math.abs(to - from),
-  }).onfinish = onDone;
+/** 지금 투명도에서 시작하는 페이드. 하던 페이드는 멈추고, 바로 그려 같은 프레임에서도 페이드 중으로 잡힘 */
+const fade = (photo: HTMLElement, to: number, onDone: () => void) => {
+  gsap.to(photo, {
+    opacity: to,
+    duration: FADE_SECONDS * Math.abs(to - opacityOf(photo)),
+    ease: 'none',
+    overwrite: true,
+    immediateRender: true,
+    onComplete: onDone,
+  });
 };
 
 /**
@@ -39,8 +40,8 @@ export function useFeedPhotoFade(activeIndex: number) {
       if (state.shown !== activeIndex) return;
       photos.forEach((photo, index) => {
         if (index === activeIndex) return;
-        stopFades(photo);
-        photo.style.opacity = '0';
+        gsap.killTweensOf(photo);
+        gsap.set(photo, { opacity: 0 });
       });
     };
 
@@ -48,16 +49,14 @@ export function useFeedPhotoFade(activeIndex: number) {
     if (!isShowing(next)) {
       state.top += 1;
       next.style.zIndex = String(state.top);
-      fade(next, 0, 1, hideOthers);
+      fade(next, 1, hideOthers);
       return;
     }
 
     const above = photos.filter((photo) => layerOf(photo) > layerOf(next) && isShowing(photo));
-    const fades = above.map(
-      (photo) => (done: () => void) => fade(photo, opacityOf(photo), 0, done),
-    );
+    const fades = above.map((photo) => (done: () => void) => fade(photo, 0, done));
     if (opacityOf(next) < 1 || isFading(next)) {
-      fades.push((done) => fade(next, opacityOf(next), 1, done));
+      fades.push((done) => fade(next, 1, done));
     }
     if (fades.length === 0) return hideOthers();
     let remaining = fades.length;
