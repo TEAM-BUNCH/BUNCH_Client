@@ -35,17 +35,17 @@
 - 다른 소속 번치로 전환하는 동안 뒤로 가면 전환은 서버에서 끝나지만 토스트는 뜨지 않는다(알려진 한계).
 - 공개 번들 첫 쪽을 받지 못하면 빈 그리드로 보인다(재시도 안내는 후속). 다음 쪽이 실패하면 받은 칸은 두고 「다시 시도」.
 - 삭제된 번치(5.10.1·6.2.2, 명세 「제안」): 홈이 404면 「삭제된 번치예요.」 토스트(`toastAfterNavigation`) 뒤 이전 화면으로 간다(기록이 없으면 피드). 서버 404가 삭제와 처음부터 없음을 구분하지 않지만, 들어오는 길이 모두 실제 번치 링크라 삭제로 본다(#453).
-- 시트 문구는 시트를 연 순간의 상태로 고정한다(취소한 뒤 닫히는 동안 바뀌지 않게).
+- 시트 문구는 시트를 연 순간의 상태로 고정한다(취소한 뒤 닫히는 동안 바뀌지 않게). 확인하면 시트가 다 닫힌 뒤 취소를 보낸다(닫힘 중에 버튼·토스트가 바뀌어 초점 복원과 낭독이 꼬이지 않게, #929). 다 닫히기 전에 화면을 떠나도 확인한 취소는 한 번 보낸다.
 - 공개 번치 팔로우, 팔로우 취소, 팔로우 요청 취소 결과는 화면 토스트로 알린다(기능명세 5.10.3, #453). 비공개 번치 팔로우 요청은 명세대로 버튼만 바뀌고, 늘 마운트된 상태 영역(`role="status"`)이 스크린 리더에만 알린다.
 - 시트 제목은 보이는 번치 이름 뒤에 숨은 질문(「팔로우를 취소할까요?」·「팔로우 요청을 취소할까요?」)을 붙여, 「취소」와 실행 버튼만으로 확인 내용을 알 수 없는 문제를 막는다.
-- 시트는 Figma Bottom Sheet 05 모양이지만 디자인 시스템 `AdminTransferSheet`는 관리자 지정 문구가 고정이라, 같은 `BottomSheet` 부품으로 화면 쪽(`FollowCancelSheet`)에서 조립했다.
+- 시트는 Figma Bottom Sheet 05 모양이지만 디자인 시스템 `AdminTransferSheet`는 관리자 지정 문구가 고정이라, 같은 `BottomSheet` 부품으로 앱 쪽에서 조립했다. 번치 검색(6.4.5)도 같은 시트를 써서 `shared/components/follow/FollowCancelSheet`와 여는 훅 `shared/hooks/overlay/useFollowCancelSheet`(상태 문구·질문·버튼 글자·결과 토스트 포함)로 옮겼다(#929).
 - 프로필 영역은 번치 홈의 `BunchProfile`을 재사용하고 「콕한 장소」는 숨긴다(Figma `3086:68423`(이전 파일)에 없음). 버튼이 없어도 수치 줄 높이 32를 지켜 Figma와 위치를 맞췄다.
 - 잘못된 주소(400)는 404(`notFound`). 서버 404는 위의 삭제된 번치 처리다. 그 밖의 실패는 뒤로 가기가 있는 다시 시도 화면. 루트 `app/not-found.tsx`가 앱 틀 안에서 안내와 「번치 탭으로 가기」를 보여 준다(없는 주소의 404도 같이 씀).
 - 전환: 피드 → 프로필 → 멤버 목록은 `drill`, 프로필 격자 → 번들 상세는 칸이 상세 화면 전체로 열리는 `zoom` static(#514, `docs/architecture/motion.md`). 뒤로 가기는 기록이 없으면 프로필은 피드, 멤버 목록은 프로필로 `replace`.
 
 ## UI와 접근성
 
-- Component mapping: `Header`(뒤로 가기, 더보기), `BunchProfile`(h1 번치 이름, 비공개 자물쇠 숨은 글자), `FollowButton`(`follow`·`following`·`requested`, 시트를 여는 상태는 `aria-haspopup="dialog"`), `CompletedBundleGrid`(「번들」 영역), `FollowCancelSheet`(`BottomSheet`), 멤버 목록 `ProfileListItem`.
+- Component mapping: `Header`(뒤로 가기, 더보기), `BunchProfile`(h1 번치 이름, 비공개 자물쇠 숨은 글자), `FollowButton`(`follow`·`following`·`requested`, 시트를 여는 상태는 `aria-haspopup="dialog"`), `CompletedBundleGrid`(「번들」 영역), `FollowCancelSheet`(shared, `ConfirmSheet`), 멤버 목록 `ProfileListItem`.
 - 비공개 안내 상자(`PrivateBunchNotice`, 멤버·팔로워 목록 잠금과 같이 씀)는 제목(h2)을 이름으로 하는 영역이다. 멤버 수 링크는 터치 영역을 사방 8px 넓혔다.
 - 비공개 안내 상자(`3086:68654`(이전 파일)): 회색 r12, 위아래 40·좌우 16, 자물쇠 원 40(`surface-tertiary`)과 글자 사이 20, 제목 body-1-medium, 설명 body-4-regular.
 - 멤버 목록은 보이는 제목이 없어 sr-only `h1`(「{번치} 멤버」).

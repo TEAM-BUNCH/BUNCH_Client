@@ -1,8 +1,9 @@
 'use client';
 
-import { Button, cn, Header, toast } from '@app/design-system';
+import { Button, Header, toast } from '@app/design-system';
 import { FollowListItem, MenuTabs, NudgeBanner } from '@app/design-system/web';
 import { type RefObject, useRef, useState } from 'react';
+import { FollowRowButton } from '@/shared/components/follow/FollowRowButton';
 import { HeaderBackButton } from '@/shared/components/layout/HeaderBackButton';
 import { PageShell } from '@/shared/components/layout/PageShell';
 import { ProfileListSkeleton } from '@/shared/components/skeleton/ProfileRowSkeleton';
@@ -43,18 +44,6 @@ type BunchFollowsScreenProps = {
   onFollow: (_bunch: FollowRow) => Promise<FollowStatus>;
   /** 언팔로우·팔로우 요청 취소 */
   onUnfollow: (_bunch: FollowRow) => Promise<unknown>;
-};
-
-const STATUS_LABELS: Record<FollowStatus, string> = {
-  none: '팔로우',
-  following: '팔로잉',
-  requested: '요청됨',
-};
-// 「팔로잉」·「요청됨」은 상태 이름이라, 누르면 확인 없이 바로 취소된다는 동작을 이름에 덧붙임
-const STATUS_ACTIONS: Record<FollowStatus, string> = {
-  none: '',
-  following: ', 누르면 팔로우 취소',
-  requested: ', 누르면 요청 취소',
 };
 
 // 탭 전환: Dissolve / Ease out / 150ms(화면설계서 2500:71333 1번). 새 패널은 마운트될 때 투명에서 시작
@@ -160,7 +149,6 @@ export function BunchFollowsScreen({
       <>
         <ul ref={listRef} tabIndex={-1} className="flex flex-col outline-none">
           {rows.map((bunch) => {
-            const label = STATUS_LABELS[bunch.followStatus];
             const busy = allBusy || pendingIds.has(bunch.id);
             // 나 자신(명의 번치)과 명의가 없는 회원은 버튼 없음
             const canFollow = viewerId !== null && bunch.id !== viewerId;
@@ -174,17 +162,12 @@ export function BunchFollowsScreen({
                   onProfileClick={onOpenBunch ? () => onOpenBunch(bunch) : undefined}
                   action={
                     canFollow ? (
-                      // Figma SolidButton 32: 팔로우는 진한 바탕, 팔로잉·요청됨은 회색 바탕. 처리 중은 흐리게
-                      <Button
-                        size="sm"
-                        variant={bunch.followStatus === 'none' ? 'primary' : 'secondarySubtle'}
-                        aria-label={`${bunch.name} ${label}${STATUS_ACTIONS[bunch.followStatus]}`}
-                        aria-disabled={busy || undefined}
-                        className={cn(busy && 'opacity-60')}
+                      <FollowRowButton
+                        bunchName={bunch.name}
+                        status={bunch.followStatus}
+                        busy={busy}
                         onClick={() => void toggle(bunch)}
-                      >
-                        {label}
-                      </Button>
+                      />
                     ) : undefined
                   }
                 />

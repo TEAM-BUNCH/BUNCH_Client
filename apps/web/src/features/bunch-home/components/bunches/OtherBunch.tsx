@@ -9,6 +9,7 @@ import { apiErrorStatus } from '@/shared/api/client/errorStatus';
 import { toDomainId } from '@/shared/api/client/ids';
 import { PageLoading } from '@/shared/components/loading/PageLoading';
 import { useBackOr } from '@/shared/hooks/useBackOr';
+import { FOLLOW_STATUS, type FollowChange } from '@/shared/lib/followStatus';
 import { toastAfterNavigation } from '@/shared/lib/navigation/toastAfterNavigation';
 import { loadFailed } from '@/shared/query/loadFailed';
 import { myProfileQueryOptions } from '@/shared/query/myProfile';
@@ -22,11 +23,10 @@ import {
 } from '../../hooks/useOpenBundle';
 import { useViewerStale } from '../../hooks/useViewerStale';
 import { itemsOfPages } from '../../lib/pages';
-import { FOLLOW_STATUS, followIdOf, toOtherBunchProfile } from '../../model/otherBunch';
+import { followIdOf, toOtherBunchProfile } from '../../model/otherBunch';
 import { useBlockBunchMutation, useReportBunchMutation } from '../../queries/blocks';
 import { useSwitchBunchMutation } from '../../queries/bunchHome';
 import {
-  type FollowChange,
   otherBunchHomeQueryOptions,
   otherBunchPublishedQueryOptions,
   useFollowBunchMutation,

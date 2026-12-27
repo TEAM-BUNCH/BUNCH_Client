@@ -1,3 +1,4 @@
+import type { FollowStatus } from '@/shared/lib/followStatus';
 import type { CharacterType } from '@/shared/lib/profile/bunchProfile';
 
 export type FeedBunch = { id: string; name: string; imageSrc?: string | undefined };
@@ -142,7 +143,7 @@ export type FeedBundleDetail = FeedBundle & {
   memberComments: FeedMemberComment[];
 };
 
-export type FeedFollowStatus = 'none' | 'following' | 'requested';
+export type FeedFollowStatus = FollowStatus;
 
 /** 멤버가 참여 중인 번치(팔로우 상태는 현재 번치 기준) */
 export type FeedMemberBunch = {
