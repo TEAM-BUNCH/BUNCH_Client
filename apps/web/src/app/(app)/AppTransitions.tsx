@@ -245,10 +245,10 @@ const rules: SsgoiTransitionRule[] = [
     bidirectional: true,
     transition: bunchDrill,
   },
-  // 메인 관리자가 지정 화면에서 번치 탭으로 두 칸 되돌아갈 때도 메뉴처럼 drill(정방향 진입은 없음)
+  // 이용 제한 안내(번치 탭·사진함 시트) → 관리자 지정·삭제 안내, 지정 화면에서 두 칸 되돌아가는 이동도 메뉴처럼 drill
   {
-    from: BUNCH_HOME_PATHS.home,
-    to: BUNCH_HOME_PATHS.leave,
+    from: [BUNCH_HOME_PATHS.home, MAIN_TAB_PATHS.photos],
+    to: [BUNCH_HOME_PATHS.leave, BUNCH_HOME_PATHS.delete],
     bidirectional: true,
     transition: bunchDrill,
   },
@@ -462,9 +462,9 @@ const rules: SsgoiTransitionRule[] = [
   // 알림 아이콘 → 알림 목록도 메뉴와 같은 drill(화면설계서 2236:41816 3번 Move in ←과 방향 같음)
   // 알림 → 번치 탭(「작성 중인 번들」 탭 등)도 앞으로 들어가는 이동이라 기록 방향
   historyDrill(BUNCH_HOME_PATHS.home, BUNCH_HOME_PATHS.notifications),
-  // 번치를 삭제하면 확인 화면에서 번치 탭으로 세 칸 되돌아감(정방향 진입은 없음)
+  // 번치를 삭제하면 확인 화면에서 들어온 탭으로 되돌아감(메뉴에서는 세 칸, 이용 제한 안내에서는 두 칸, 정방향 진입은 없음)
   {
-    from: BUNCH_HOME_PATHS.home,
+    from: [BUNCH_HOME_PATHS.home, MAIN_TAB_PATHS.photos],
     to: BUNCH_HOME_PATHS.deleteConfirm,
     bidirectional: true,
     transition: bunchDrill,
