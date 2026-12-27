@@ -8,10 +8,8 @@ import {
 import { COMMON_MESSAGES } from '@/shared/constants/messages';
 import { useScreenOverlay } from './useScreenOverlay';
 
-/**
- * 「팔로잉」·「요청됨」의 취소 확인 시트(5.10.3, 6.4.5). 시트가 다 닫힌 뒤 `unfollow`를 부르고 성공하면 토스트
- * 실패 안내는 `unfollow`(요청 쪽 공통 토스트)가 맡음. 문구는 연 때의 상태로 그림
- */
+// 닫히는 중 화면·토스트가 바뀌면 초점 복원과 낭독이 꼬여, 시트가 다 닫힌 뒤 `unfollow` 호출
+// 실패 안내는 요청 쪽 공통 토스트 담당(중복 방지)
 export function useFollowCancelSheet() {
   const openOverlay = useScreenOverlay();
   return (

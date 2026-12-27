@@ -162,7 +162,6 @@ export function BunchFollowsScreen({
                   onProfileClick={onOpenBunch ? () => onOpenBunch(bunch) : undefined}
                   action={
                     canFollow ? (
-                      // 확인 없이 바로 팔로우·취소(화면설계서 2500:71333 3-1번)
                       <FollowRowButton
                         bunchName={bunch.name}
                         status={bunch.followStatus}

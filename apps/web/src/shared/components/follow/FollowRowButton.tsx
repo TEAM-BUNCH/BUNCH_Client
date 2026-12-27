@@ -19,15 +19,11 @@ type FollowRowButtonProps = {
   status: FollowStatus;
   /** 보내는 중(누르면 부르는 쪽이 무시). 초점을 잃지 않게 disabled는 쓰지 않고 흐리게만 */
   busy?: boolean;
-  /** 「팔로잉」·「요청됨」이 확인 시트를 여는지(번치 검색). 아니면 누르면 바로 취소(팔로워 목록·멤버 프로필) */
+  /** 「팔로잉」·「요청됨」을 누르면 확인 시트가 열리는지(`aria-haspopup`) */
   opensSheet?: boolean;
   onClick: () => void;
 };
 
-/**
- * 번치 줄의 팔로우 버튼(팔로워·팔로잉 목록 5.11.1, 멤버 프로필 6.3.3, 번치 검색 6.4.5가 같은 버튼)
- * Figma SolidButton 32: 팔로우는 진한 바탕, 팔로잉·요청됨은 회색 바탕
- */
 export function FollowRowButton({
   bunchName,
   status,

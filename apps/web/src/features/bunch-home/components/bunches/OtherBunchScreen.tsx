@@ -96,7 +96,6 @@ export function OtherBunchScreen({
     );
   };
 
-  // 팔로우·요청 취소 결과는 화면 토스트(기능명세 5.10.3, 시트가 띄움)
   const openCancelSheet = (sheetFor: Exclude<FollowStatus, 'none'>) =>
     openCancel(
       {

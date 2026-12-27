@@ -4,7 +4,6 @@ import { ProfileImage } from '@app/design-system';
 import { ConfirmSheet } from '@app/design-system/web';
 import type { ScreenOverlayProps } from '@/shared/hooks/overlay/useScreenOverlay';
 
-/** 시트가 그리는 상대 번치 */
 export type FollowCancelTarget = {
   name: string;
   imageSrc: string;
@@ -13,7 +12,6 @@ export type FollowCancelTarget = {
 
 type FollowCancelSheetProps = ScreenOverlayProps & {
   bunch: FollowCancelTarget;
-  /** 취소할 관계: 팔로우 중이면 팔로우 취소, 요청 중이면 요청 취소 */
   status: 'following' | 'requested';
   /** 닫기는 호출자 담당 */
   onConfirm: () => void;
@@ -35,10 +33,6 @@ const statusText = (bunch: FollowCancelTarget, status: FollowCancelSheetProps['s
   return bunch.isPrivate ? '비공개 번치' : '공개 번치';
 };
 
-/**
- * 팔로우 취소·팔로우 요청 취소 확인 시트(화면설계서 2500:68583 3·4번, Figma Bottom Sheet 05 모양)
- * 상대 번치 이미지·이름·상태 문구, 「취소」/확인 버튼. 다른 번치 프로필(5.10.3)과 번치 검색(6.4.5)이 같은 시트
- */
 export function FollowCancelSheet({
   bunch,
   status,
