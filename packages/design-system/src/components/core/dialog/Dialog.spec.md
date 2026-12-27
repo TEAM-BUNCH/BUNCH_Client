@@ -4,7 +4,7 @@
 
 - 소유 경계: design-system
 - Status: 구현됨(로컬 검증, 실기기 미검증)
-- Figma: `791:11810` (SolidButton `791:11809` / TextButton `791:11808` / Profile (Side by Side) `2081:45834` / Profile (Stack) `2081:45873` / Label `3537:65744`)
+- Figma: `791:11810` (SolidButton `791:11809` / TextButton `791:11808` / Profile (Side by Side) `2081:45834` / Profile (Stack) `2081:45873` / Label `3537:65744` / Text Link `13139:51095`)
 
 ## 목적과 범위
 
@@ -15,8 +15,9 @@
 
 - `Dialog.Root`: `open: boolean`, `onOpenChange(open: boolean): void`, 선택 `onOpenChangeComplete(open: boolean): void`, `children`. 종료 콜백은 전환이 끝난 후 호출되므로 overlay 제거 시점에 쓴다.
 - `Dialog.Content`, `Media`, `Title`, `Description`, `Footer`: 네이티브 속성·ref·className 확장. Content는 div, Media는 제목 위 56px 원형 이미지 자리 div, Title은 h2, Description은 p, Footer는 div. Content의 선택 `backdropClassName`으로 딤 전환을 조절한다. 선택 `backdropWhenNested`를 켜면 다른 대화상자(어드민 Drawer 등) 안에 포개 열어도 딤을 그린다(Base UI는 포개진 대화상자의 딤을 기본으로 그리지 않음, 2026-12-02 #661).
+- `Dialog.Link`: 버튼 아래 밑줄 글자 버튼(Text Link 변형). 닫지 않고 onClick만 호출한다.
 - `Dialog.Cancel`, `Confirm`: 기존 Button props 중 variant는 primary/secondary/tertiary/warning으로 제한하고(tertiary는 solid 전용, text에서는 secondary로 그림. 어드민 확인창은 확인이 warning일 때 취소를 tertiary 흰 바탕·테두리로 짝을 맞춤(번치 스팟 노출 중지 `8377:126554`(이전 파일), 2026-12-02 #681). web은 Figma대로 secondary 취소를 씀) `appearance?: 'solid' | 'text'`를 받는다. `size`는 받지 않고 L로 고정한다. Cancel은 닫힘 요청, Confirm은 onClick만 호출한다.
-- `ConfirmDialog`: Root props + `title`, 선택 `description`, 선택 `image`(Profile (Side by Side)), 선택 `children`(Label, 설명 아래 내용), `confirmLabel`, 선택 `cancelLabel`, `onConfirm`, `onCancel`, `appearance`, `confirmDisabled`, `backdropWhenNested`, `backdropClassName`(딤 색, 어드민은 `bg-overlay-scrim`).
+- `ConfirmDialog`: Root props + `title`, 선택 `description`, 선택 `image`(Profile (Side by Side)), 선택 `children`(Label, 설명 아래 내용), `confirmLabel`, 선택 `cancelLabel`, `onConfirm`, `onCancel`, `appearance`, `confirmDisabled`, `backdropWhenNested`, `backdropClassName`(딤 색, 어드민은 `bg-overlay-scrim`), 선택 `link`(`label`, `onClick`, Text Link 변형).
 - `ActionDialog`(Profile (Stack)): Root props + `title`, 선택 `description`, 선택 `image`, `actions`(`label`, `onClick`, 선택 `variant`·`disabled`), 선택 `cancelLabel`(기본 `취소`), 선택 `cancelAppearance`(기본 `text`는 높이 40 텍스트 버튼, `solid`면 취소를 회색 채운 버튼(높이 48, 글자 `text-tertiary`)으로, 회원 탈퇴 관리자 안내 `4096:75577`(이전 파일)·`4164:88350`(이전 파일)처럼 Figma Stack에서 취소가 SolidButton인 화면. 세로로 쌓으므로 가로 나눔용 `flex-1`은 끈다), `onCancel`. 동작 버튼은 세로로 쌓고 기본 variant는 순서대로 primary·secondary·tertiary다. 동작 버튼은 onClick만 호출하고 닫지 않는다.
 - controlled 전용. 실제 작업·비동기 상태·확인 후 닫기는 호출자가 소유한다. Base UI 타입은 공개하지 않는다.
 
@@ -48,8 +49,9 @@
 - Label 변형: `ConfirmDialog`의 `children`(설명 아래 내용 자리)에 번치 줄 목록을 넣는다. 내용이 있으면 제목·설명 사이 18(`mt-s9`), 설명·내용 사이 16(`mt-s6` 12 + 초점 테두리 여백 `py-1` 4), 좌우 22. 목록 의미와 줄 사이 6은 호출자가 정한다(Story는 web `BunchLabel`의 `InConfirmDialog`, core가 web을 import하지 않게).
   - 지원 조합은 제목·설명·내용(Label)이다. 이미지와 내용을 함께 쓰거나 설명 없이 내용만 쓰는 모습은 Figma에 없다.
   - 내용이 길면 내용만 스크롤하고 버튼은 늘 보인다. 첫 초점이 「취소」라 내용은 열릴 때 읽히지 않으므로, 목록에는 `aria-label`로 이름을 붙이고 설명 문구가 목록을 가리키게 쓴다.
+- Text Link 변형(`13139:51095`): Footer 아래 10(`pb-s5`), 링크 높이 32·아래 12. 첫 초점은 그대로 「취소」.
 - Stack 이미지: Figma(`2081:45873`, 2026-11-02 확인)는 이미지를 내용 맨 위에 두고 이미지·제목 사이 6(`pt-s3`)이다. 예전 72 상자 안 위아래 8 여백은 없어졌다.
-- Story: Solid, Text, 확인 하나, 긴 글, 상호작용·Toast 공존, ProfileSideBySide, ProfileStack.
+- Story: Solid, Text, 확인 하나, 긴 글, 상호작용·Toast 공존, ProfileSideBySide, TextLink, ProfileStack.
 
 ## 확인할 항목
 
@@ -58,6 +60,8 @@
 - 미정: iOS 실기기 VoiceOver·WebView 스크롤/초점과 Android 뒤로가기는 별도 검증.
 - 제안: Figma 설명란은 Profile 두 변형 모두 `ConfirmDialog`다. Stack은 확인·취소 한 쌍이 아니라 여러 동작 중 하나를 고르는 창이라 `ActionDialog`로 나눴다. 응답을 요구하는 `alertdialog` 의미와 첫 초점 「취소」는 ConfirmDialog와 같다.
 - 확인: Side by Side 좌우 19(`mx-4.75`·`px-4.75`)는 Figma가 내용 폭을 273으로 고정해 생긴 값이다. 토큰이 아니고 다른 변형은 22(`padding-p11`)라, 의도인지 디자이너에게 확인한다.
+- 확인: Text Link 글자 토큰(13/20 없음, 임시 body-4 + 줄 높이 20)과 터치 영역(높이 32).
+- 확인: 내용 좌우·버튼 아래 여백이 Figma 24·22, 구현 22·16(Text Link 이전부터 있던 차이).
 
 ## 사용 예
 

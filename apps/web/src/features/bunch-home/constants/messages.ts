@@ -1,5 +1,6 @@
 import { COMMON_MESSAGES } from '@/shared/constants/messages';
-import type { BunchSummary } from '../lib/types';
+import { addDays, formatSpelledDate, toSeoulDay } from '@/shared/lib/seoulDate';
+import type { BunchSummary, BunchSuspension } from '../lib/types';
 
 // 마지막 글자에 받침이 있으면 「을」, 없거나 한글이 아니면 「를」(퇴근런클럽을, 여행가조를)
 // ponytail: 영문·숫자로 끝나는 이름은 발음과 상관없이 「를」, 발음 규칙이 필요하면 그때 확장
@@ -75,6 +76,22 @@ export const BUNCH_HOME_MESSAGES = {
     access === 'deleted'
       ? '관리자가 번치를 삭제하여 더 이상 접근할 수 없어요.'
       : '번치 멤버 목록에서 제외되어 더 이상 번치에 참여할 수 없어요.',
+  // 이용 제한된 번치 안내(기능명세 5.2.5, Figma 13128:50691·13139:51109)
+  suspendedTitle: '이용이 제한된 번치예요',
+  // 기간제 날짜는 종료일 다음 날(서울). 날짜가 없으면 그 문장만 생략
+  suspendedDescription: (name: string, suspension: BunchSuspension) => {
+    if (suspension.permanent) return `운영정책 위반으로 ${name} 번치를 더 이상 이용할 수 없어요.`;
+    const restricted = `운영정책 위반으로 ${name} 번치의 이용이 제한되었어요.`;
+    if (!suspension.endsAt) return restricted;
+    const reopen = formatSpelledDate(addDays(toSeoulDay(suspension.endsAt), 1));
+    return `${restricted} ${reopen}부터 다시 이용할 수 있어요.`;
+  },
+  suspendedLeave: '번치 나가기',
+  suspendedConfirm: '확인',
+  suspendedContact: '문의하기',
+  leaveCancel: '취소',
+  leaveConfirm: '나가기',
+  aloneCancel: '취소',
   profileSaved: '번치 프로필을 수정했어요.',
   publicNotice:
     '팔로워에게만 공개되던 번들을 누구나 볼 수 있게 되며, 대기 중인 팔로우 요청은 모두 승인돼요.',

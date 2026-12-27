@@ -40,8 +40,8 @@ describe('가짜 서버 멤버 프로필', () => {
       ...state,
       memberships: state.memberships.filter(
         (item) =>
-          item.memberId !== MOCK_MEMBER_IDS.me ||
-          (item.bunchId !== MOCK_BUNCH_ID && item.bunchId !== MOCK_SECOND_BUNCH_ID),
+          // 이용 제한된 번치까지 내 소속을 모두 지움
+          item.memberId !== MOCK_MEMBER_IDS.me,
       ),
     }));
     const { data } = await get(MOCK_MEMBER_IDS.admin);

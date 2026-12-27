@@ -3,8 +3,9 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MemberRole } from '@/mocks/db/types';
 import { mockDb } from '@/mocks/db';
-import { MOCK_MEMBER_IDS } from '@/mocks/db/seed';
+import { MOCK_MEMBER_IDS, MOCK_SUSPENDED_BUNCH_IDS } from '@/mocks/db/seed';
 import { fail } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { toastAfterNavigation } from '@/shared/lib/navigation/toastAfterNavigation';
@@ -41,6 +42,19 @@ const makeMeOwner = () =>
     ),
   }));
 
+/** 내 역할을 이용 제한 번치(시드: 큐시즘 밋업은 멤버 3명, 홍대 먹짱은 나 혼자, 둘 다 내가 메인 관리자)에서 바꿈 */
+const setMyRoleInSuspendedBunches = (role: MemberRole) =>
+  mockDb.update((state) => ({
+    ...state,
+    memberships: state.memberships.map((membership) =>
+      membership.memberId === MOCK_MEMBER_IDS.me &&
+      (membership.bunchId === MOCK_SUSPENDED_BUNCH_IDS.owner ||
+        membership.bunchId === MOCK_SUSPENDED_BUNCH_IDS.alone)
+        ? { ...membership, role }
+        : membership,
+    ),
+  }));
+
 const roleIn = (bunchId: number, memberId: number) =>
   mockDb.get().memberships.find((m) => m.bunchId === bunchId && m.memberId === memberId)?.role;
 
@@ -51,6 +65,8 @@ beforeEach(() => {
   consumeTransferFromGuide();
   clearKeepAgreed();
   makeMeOwner();
+  // 이 파일은 시연 번치 두 곳만 넘기는 경우를 봄(이용 제한 번치는 따로 확인)
+  setMyRoleInSuspendedBunches('MEMBER');
 });
 
 let queryClient = createTestQueryClient();
@@ -152,6 +168,17 @@ describe('AdminTransferRoute', () => {
     expect(screen.queryByRole('button', { name: '퇴근런클럽' })).toBeNull();
   });
 
+  it('이용 제한된 번치도 다른 멤버가 있으면 넘길 번치로 보이고, 나 혼자 있는 제한 번치는 넣지 않는다', async () => {
+    setMyRoleInSuspendedBunches('OWNER');
+    await renderScreen();
+
+    expect(screen.getByRole('button', { name: '큐시즘 밋업' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    expect(screen.queryByRole('button', { name: '홍대 먹짱' })).toBeNull();
+  });
+
   it('모든 번치를 골라야 「다음」이 풀리고, 누르면 번치마다 권한을 넘기고 탈퇴 안내로 돌아간다', async () => {
     await renderScreen();
     await openBunch('여행쥬아');
@@ -234,6 +261,7 @@ describe('AdminTransferRoute', () => {
 
   it('넘길 번치가 없으면 탈퇴 안내로 돌아간다', async () => {
     mockDb.reset();
+    setMyRoleInSuspendedBunches('MEMBER');
     render(<AdminTransferRoute />, { wrapper: createQueryWrapper() });
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/my/withdrawal'));
@@ -242,6 +270,7 @@ describe('AdminTransferRoute', () => {
 
   it('탈퇴 안내에서 들어왔는데 넘길 번치가 없으면 탈퇴 안내로 돌아가고 확인 체크를 유지한다', async () => {
     mockDb.reset();
+    setMyRoleInSuspendedBunches('MEMBER');
     markTransferFromGuide();
     render(<AdminTransferRoute />, { wrapper: createQueryWrapper() });
 

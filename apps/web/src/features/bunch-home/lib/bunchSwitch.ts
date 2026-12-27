@@ -1,9 +1,9 @@
 import type { BunchSummary } from './types';
 
-/** 번치 전환 시트의 항목 상태: 들어갈 수 없는 번치, 지금 번치, 나머지 */
+/** 번치 전환 시트의 항목 상태. 지금 번치가 먼저(지금 번치의 이용 제한 5.2.6은 번치 화면 담당) */
 export function switchStatus(bunch: Pick<BunchSummary, 'id' | 'access'>, currentId: string) {
-  if (bunch.access !== 'active') return 'unavailable';
   if (bunch.id === currentId) return 'current';
+  if (bunch.access !== 'active') return 'unavailable';
   return 'default';
 }
 

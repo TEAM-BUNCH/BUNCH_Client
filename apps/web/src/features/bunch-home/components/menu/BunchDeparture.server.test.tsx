@@ -12,9 +12,11 @@ import {
   MOCK_MEMBER_IDS,
   MOCK_MY_MEMBER_ID,
   MOCK_SECOND_BUNCH_ID,
+  MOCK_SUSPENDED_BUNCH_IDS,
 } from '@/mocks/db/seed';
 import { fail } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
+import { getMyBunches } from '@/shared/api/myBunches';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import { BUNCH_HOME_MESSAGES } from '../../constants/messages';
@@ -149,11 +151,11 @@ describe('BunchMenu 서버 나가기', () => {
   });
 
   it('마지막 번치에서 나가면 다른 번치로 가지 않고 번치 탭이 번치 없음 화면이다', async () => {
-    // 두 번째 번치(퇴근런클럽)에서는 미리 빠져 여행쥬아만 남김
+    // 다른 번치(퇴근런클럽·이용 제한된 번치)에서는 미리 빠져 여행쥬아만 남김(남은 번치가 모두 제한인 5.2.7은 #917)
     mockDb.update((state) => ({
       ...state,
       memberships: state.memberships.filter(
-        (item) => !(item.bunchId === MOCK_SECOND_BUNCH_ID && item.memberId === MOCK_MY_MEMBER_ID),
+        (item) => item.bunchId === MOCK_BUNCH_ID || item.memberId !== MOCK_MY_MEMBER_ID,
       ),
     }));
     const user = userEvent.setup();
@@ -357,5 +359,226 @@ describe('BunchDelete 서버 삭제', () => {
     );
     await waitFor(() => expect(replace).toHaveBeenCalledWith(BUNCH_HOME_PATHS.menu));
     expect(toast).not.toHaveBeenCalledWith(BUNCH_HOME_MESSAGES.deleteFailed);
+  });
+});
+
+// 전환 시트의 이용 제한 안내에서 온 지금 번치가 아닌 번치(기능명세 5.2.5): 큐시즘 밋업(메인 관리자)·홍대 먹짱(혼자)
+describe('전환 시트에서 온 이용 제한된 번치의 지정·삭제', () => {
+  const OWNED = String(MOCK_SUSPENDED_BUNCH_IDS.owner);
+  const ALONE = String(MOCK_SUSPENDED_BUNCH_IDS.alone);
+  /** 전환 시트를 연 화면(기록 `steps`칸)에서 안내를 거쳐 들어옴 */
+  const enterFromSwitcher = (steps: number) => stackHistory(steps);
+
+  it('관리자 지정 화면은 그 번치의 멤버를 후보로 보이고, 뒤로 가면 시트 없이 들어온 화면으로 돌아간다', async () => {
+    enterFromSwitcher(1);
+    renderWithQuery(<BunchLeave targetId={OWNED} />);
+
+    await screen.findByRole('radio', { name: '수인' });
+    // 큐시즘 밋업의 다른 멤버 은우·수인만(지금 번치 여행쥬아의 멤버가 아님)
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.queryByRole('radio', { name: '경진' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: '뒤로 가기' }));
+
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('지정하고 나가면 들어온 화면으로 한 칸 돌아가 토스트를 띄우고, 지금 번치는 그대로다', async () => {
+    const user = userEvent.setup();
+    enterFromSwitcher(1);
+    const { client } = renderWithQuery(<BunchLeave targetId={OWNED} />);
+
+    await user.click(await screen.findByRole('radio', { name: '수인' }));
+    await user.click(screen.getByRole('button', { name: '관리자로 지정하기' }));
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: '나가기' }),
+    );
+
+    await waitFor(() => expect(back).toHaveBeenCalledTimes(1));
+    expect(toastAfterNavigation).toHaveBeenCalledWith(
+      BUNCH_HOME_MESSAGES.transferredAndLeft('수인'),
+    );
+    expect(myMembership(MOCK_SUSPENDED_BUNCH_IDS.owner)).toBeUndefined();
+    await waitFor(() =>
+      expect(
+        client.getQueryData<Awaited<ReturnType<typeof getMyProfile>>>(sharedKeys.me())?.bunch?.id,
+      ).toBe(String(MOCK_BUNCH_ID)),
+    );
+  });
+
+  it('삭제 안내는 그 번치 이름을 보이고 「다음」은 전환 시트 표시를 단 확인 화면으로 간다', async () => {
+    enterFromSwitcher(0);
+    renderWithQuery(<BunchDelete step="info" targetId={ALONE} fromSwitcher />);
+
+    expect(await screen.findByText(/홍대 먹짱/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '다음' }));
+
+    expect(push).toHaveBeenCalledWith(
+      BUNCH_HOME_PATHS.deleteConfirmOf(ALONE, { fromSwitcher: true }),
+    );
+  });
+
+  it('확인 문구를 넣고 삭제하면 두 칸 뒤(시트를 연 화면)로 돌아가 토스트를 띄운다', async () => {
+    const user = userEvent.setup();
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    enterFromSwitcher(2);
+    renderWithQuery(<BunchDelete step="confirm" targetId={ALONE} fromSwitcher />);
+
+    await user.type(await screen.findByRole('textbox', { name: '확인 문구 입력' }), '삭제하기');
+    await user.click(screen.getByRole('button', { name: '삭제하기' }));
+
+    await waitFor(() => expect(go).toHaveBeenCalledWith(-2));
+    expect(toastAfterNavigation).toHaveBeenCalledWith(BUNCH_HOME_MESSAGES.deleted('홍대 먹짱'));
+    expect(mockDb.get().bunches.some((bunch) => bunch.id === MOCK_SUSPENDED_BUNCH_IDS.alone)).toBe(
+      false,
+    );
+    // 지금 번치와 다른 대상이어도 안내로 돌려보내지 않음
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('삭제한 뒤 목록 다시 받기가 실패해도 삭제한 번치는 목록 캐시에 남지 않는다', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    enterFromSwitcher(2);
+    const { client } = renderWithQuery(
+      <BunchDelete step="confirm" targetId={ALONE} fromSwitcher />,
+    );
+
+    await user.type(await screen.findByRole('textbox', { name: '확인 문구 입력' }), '삭제하기');
+    server.use(http.get('/api/members/me/bunches', () => fail(500, 'COMMON_500')));
+    await user.click(screen.getByRole('button', { name: '삭제하기' }));
+
+    await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalled());
+    const names = client
+      .getQueryData<Awaited<ReturnType<typeof getMyBunches>>>(sharedKeys.myBunches())
+      ?.activeBunches.map(({ bunch }) => bunch.name);
+    expect(names).not.toContain('홍대 먹짱');
+  });
+
+  it('메인 관리자가 아니면 들어온 화면으로 돌려보낸다', async () => {
+    enterFromSwitcher(1);
+    renderWithQuery(
+      <BunchDelete step="info" targetId={String(MOCK_SUSPENDED_BUNCH_IDS.member)} fromSwitcher />,
+    );
+
+    await waitFor(() => expect(back).toHaveBeenCalledTimes(1));
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('주소의 번치가 이용 제한된 번치가 아니면(소속인 보통 번치) 들어온 화면으로 돌려보낸다', async () => {
+    enterFromSwitcher(1);
+    renderWithQuery(<BunchLeave targetId={NEXT_BUNCH_ID} />);
+
+    await waitFor(() => expect(back).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('radio')).toBeNull();
+  });
+
+  it('전환 목록으로 이용 제한된 번치임을 확인하기 전에는 멤버 목록이 와도 후보를 보이지 않는다', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // 응답 없이 끝나면 기본 처리기로 넘어감
+    server.use(
+      http.get('/api/members/me/bunches', async () => {
+        await gate;
+      }),
+    );
+    enterFromSwitcher(1);
+    const { client } = renderWithQuery(<BunchLeave targetId={OWNED} />);
+
+    await waitFor(() =>
+      expect(client.getQueryData(membershipsQueryOptions(OWNED).queryKey)).toBeDefined(),
+    );
+    expect(screen.queryByRole('radio')).toBeNull();
+
+    act(() => release());
+    await screen.findByRole('radio', { name: '수인' });
+  });
+
+  it('저장된 옛 목록에 이용 제한이 없어도 다시 받는 동안 떠나지 않고, 제한으로 오면 그린다', async () => {
+    const client = createTestQueryClient();
+    const saved = await getMyBunches();
+    client.setQueryData(
+      sharedKeys.myBunches(),
+      {
+        ...saved,
+        activeBunches: saved.activeBunches.map((item) =>
+          String(item.bunch.id) === OWNED ? { ...item, suspension: null } : item,
+        ),
+      },
+      { updatedAt: 0 },
+    );
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // 응답 없이 끝나면 기본 처리기로 넘어감
+    server.use(
+      http.get('/api/members/me/bunches', async () => {
+        await gate;
+      }),
+    );
+    enterFromSwitcher(1);
+    renderWithQuery(<BunchLeave targetId={OWNED} />, client);
+
+    await waitFor(() =>
+      expect(client.getQueryData(membershipsQueryOptions(OWNED).queryKey)).toBeDefined(),
+    );
+    expect(back).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+
+    act(() => release());
+    await screen.findByRole('radio', { name: '수인' });
+    expect(back).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('저장된 옛 목록에 이용 제한이 없고 다시 받기도 실패하면 오류 화면을 보이고, 다시 시도하면 그린다', async () => {
+    const client = createTestQueryClient();
+    const saved = await getMyBunches();
+    client.setQueryData(
+      sharedKeys.myBunches(),
+      {
+        ...saved,
+        activeBunches: saved.activeBunches.map((item) =>
+          String(item.bunch.id) === OWNED ? { ...item, suspension: null } : item,
+        ),
+      },
+      { updatedAt: 0 },
+    );
+    server.use(http.get('/api/members/me/bunches', () => fail(500, 'COMMON_500'), { once: true }));
+    enterFromSwitcher(1);
+    renderWithQuery(<BunchLeave targetId={OWNED} />, client);
+
+    await userEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+
+    await screen.findByRole('radio', { name: '수인' });
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it('전환 목록을 받지 못하면 오류 화면을 보이고, 다시 시도하면 그린다', async () => {
+    server.use(http.get('/api/members/me/bunches', () => fail(500, 'COMMON_500'), { once: true }));
+    enterFromSwitcher(1);
+    renderWithQuery(<BunchLeave targetId={OWNED} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: '다시 시도' }));
+
+    await screen.findByRole('radio', { name: '수인' });
+  });
+
+  it('주소의 번치가 소속 번치 목록에 없으면 삭제 안내를 그리지 않고 돌려보낸다', async () => {
+    enterFromSwitcher(1);
+    renderWithQuery(<BunchDelete step="info" targetId="999999" fromSwitcher />);
+
+    await waitFor(() => expect(back).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('button', { name: '다음' })).toBeNull();
+  });
+
+  it('이용 제한된 번치라도 다른 멤버가 있으면 삭제 안내를 그리지 않고 돌려보낸다(기능명세 5.9.1)', async () => {
+    enterFromSwitcher(1);
+    renderWithQuery(<BunchDelete step="info" targetId={OWNED} fromSwitcher />);
+
+    await waitFor(() => expect(back).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/큐시즘 밋업/)).toBeNull();
   });
 });

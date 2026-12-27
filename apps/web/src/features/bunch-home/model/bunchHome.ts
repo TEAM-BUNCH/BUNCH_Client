@@ -216,12 +216,19 @@ export const toBunchSummaries = (
   const currentId = current.id;
   const active = [...data.activeBunches]
     .sort((a, b) => lastUsedTime(b.lastUsedAt) - lastUsedTime(a.lastUsedAt))
-    .map(({ bunch, unreadCount }): BunchSummary => ({
+    .map(({ bunch, unreadCount, suspension }): BunchSummary => ({
       id: toDomainId(bunch.id),
       name: bunch.name,
       imageSrc: safeImage(bunch.imageUrl, defaultBunchImage(bunch.characterType)),
       alertCount: unreadCount,
-      access: 'active',
+      ...(suspension
+        ? {
+            access: 'suspended',
+            suspension: suspension.permanent
+              ? { permanent: true }
+              : { permanent: false, endsAt: suspension.endsAt ?? undefined },
+          }
+        : { access: 'active' }),
     }));
   const unavailable = data.unavailableBunches.map((notice): BunchSummary => ({
     id: `notice-${toDomainId(notice.id)}`,

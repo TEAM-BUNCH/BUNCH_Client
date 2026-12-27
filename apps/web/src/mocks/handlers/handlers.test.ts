@@ -2,8 +2,14 @@ import { unwrapEnvelope } from '@app/api-core';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { createBrowserApi } from '@/shared/api/client/browserClient';
+import { getMyBunches } from '@/shared/api/myBunches';
 import { mockDb } from '../db';
-import { MOCK_BUNCH_ID, MOCK_MEMBER_IDS, MOCK_MY_MEMBER_ID } from '../db/seed';
+import {
+  MOCK_BUNCH_ID,
+  MOCK_MEMBER_IDS,
+  MOCK_MY_MEMBER_ID,
+  MOCK_SUSPENDED_BUNCH_IDS,
+} from '../db/seed';
 import { fail } from '../lib/envelope';
 import { server } from '../server';
 
@@ -262,5 +268,34 @@ describe('가짜 서버 초대 확인·참여', () => {
 
     const missing = await api().get('invitations/NOPE0000', { throwHttpErrors: false });
     expect(missing.status).toBe(404);
+  });
+});
+
+describe('가짜 서버 이용 제한된 번치(기능명세 5.2.5)', () => {
+  it('전환 목록의 이용 제한된 번치에만 suspension(기간제 endsAt·영구 permanent)을 주고 기본 번치로 고르지 않는다', async () => {
+    const bunches = await getMyBunches();
+    const byId = new Map(bunches.activeBunches.map((item) => [item.bunch.id, item]));
+
+    expect(byId.get(MOCK_SUSPENDED_BUNCH_IDS.member)?.suspension).toMatchObject({
+      permanent: false,
+    });
+    expect(byId.get(MOCK_SUSPENDED_BUNCH_IDS.member)?.suspension?.endsAt).toMatch(/T14:59:59Z$/);
+    expect(byId.get(MOCK_SUSPENDED_BUNCH_IDS.owner)?.suspension).toEqual({ permanent: true });
+    expect(byId.get(MOCK_SUSPENDED_BUNCH_IDS.alone)?.suspension).toMatchObject({
+      permanent: false,
+    });
+    expect(byId.get(MOCK_BUNCH_ID)?.suspension).toBeUndefined();
+    expect(bunches.defaultBunchId).toBe(MOCK_BUNCH_ID);
+    // 소속 번치 수(10개 한도)에 셈
+    expect(bunches.activeCount).toBe(bunches.activeBunches.length);
+  });
+
+  it('기간제 끝나는 시각은 오늘(KST)로부터 N일 뒤 23:59:59 KST다', async () => {
+    const { createMockBunchSuspension } = await import('../db/seed');
+    // 2026-12-26 10:00 KST 기준 5일 뒤
+    expect(createMockBunchSuspension(5, Date.parse('2026-12-26T01:00:00Z'))).toEqual({
+      endsAt: '2026-12-31T14:59:59Z',
+      permanent: false,
+    });
   });
 });
