@@ -2,6 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MEDIA_QUERY } from '@/constants/mediaQuery';
+import { SITE_DESCRIPTION } from '@/constants/site';
 import { SCENE_OUTLINE } from './_scenes/stage/SceneOutline';
 import LandingPage from './page';
 
@@ -49,6 +50,19 @@ describe('랜딩 첫 화면', () => {
     expect(html).toContain('우리의 첫 번째 번치를 만들어 볼까요?');
     expect(html).toContain('함께 가고 싶은 곳은 미리 콕!');
     expect(html.indexOf('<h1')).toBeLessThan(html.indexOf('<h2'));
+  });
+
+  it('서버 HTML에 구조화 데이터를 담고, 검색 설명은 화면의 소개 문구와 같다', () => {
+    const html = renderToString(<LandingPage />);
+    const json = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(html)?.[1] ?? '';
+    const graph = (JSON.parse(json) as { '@graph': { '@type': string }[] })['@graph'];
+
+    expect(graph.map((item) => item['@type'])).toEqual([
+      'Organization',
+      'WebSite',
+      'MobileApplication',
+    ]);
+    expect(SCENE_OUTLINE[0]?.body).toBe(SITE_DESCRIPTION);
   });
 
   it.each(['mobile', 'desktop'])(
