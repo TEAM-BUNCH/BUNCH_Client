@@ -27,6 +27,8 @@ const ad: FeedAd = {
   imageSrc: '/ad.jpg',
   photos: ['/ad.jpg'],
   picked: false,
+  liked: false,
+  likeCount: 0,
 };
 
 const setup = () => {

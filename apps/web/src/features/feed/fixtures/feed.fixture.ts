@@ -77,6 +77,8 @@ export const feedFixture: FeedData = {
       location: '서울숲역 도보 7분 , 뚝섬역 도보 9분',
       tags: ['최대 4인', '1인 5~6만원', '예약 가능', '프라이빗 클래스'],
       picked: false,
+      liked: true,
+      likeCount: 12,
     },
   ],
 };

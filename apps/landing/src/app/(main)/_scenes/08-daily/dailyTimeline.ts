@@ -1,7 +1,8 @@
 import gsap from 'gsap';
-import type { StageLayout } from '@/lib/stage';
-import { PREPAINT } from '@/constants/prepaint';
+import type { StageLayout } from '@/lib/stageLayout';
+import { PREPAINT, PREPAINT_FROM } from '@/constants/prepaint';
 import { easeInOut, easeOut } from '@/lib/progress';
+import { PEOPLE_PHASE, peopleStep } from '../09-people/peopleLayout';
 import { DAILY_PHASE, DAILY_STEP, DESKTOP_BAR_TURN } from './dailyLayout';
 
 const { enter, reveal, arrive, end } = DAILY_STEP;
@@ -18,6 +19,8 @@ const MOTION: Record<
   mobile: { rise: 1032, height: 812, phoneRise: 50, phoneHeight: 390 },
 };
 const COPY_RISE = 14;
+// 09가 들어오며 08이 사라지는 구간
+const [fadeFrom, fadeUntil] = PEOPLE_PHASE.dailyFade.map(peopleStep) as [number, number];
 // 시안에서 지금 단계가 아닌 문구의 투명도
 const DIM = 0.4;
 
@@ -76,8 +79,8 @@ export function createDailyTimeline(root: HTMLElement, layout: StageLayout) {
   const timeline = gsap
     .timeline({ defaults: { ease: 'none' } })
     // 숨길 때도 opacity만 써서 06·07처럼 보조기술은 늘 읽음. 폰이 처음 나타날 때 멈추지 않도록 화면이 멈춰 있는 구간에서 옅게 미리 그려 둠
-    .set(find('scene'), { opacity: PREPAINT.opacity, yPercent: 0 }, PREPAINT.from)
-    .set(find('phone'), { opacity: 1, yPercent: 0 }, PREPAINT.from)
+    .set(find('scene'), { opacity: PREPAINT.opacity, yPercent: 0 }, PREPAINT_FROM.steps)
+    .set(find('phone'), { opacity: 1, yPercent: 0 }, PREPAINT_FROM.steps)
     .set(find('scene'), { opacity: 0, yPercent: (rise / height) * 100 }, PREPAINT.until)
     .set(find('phone'), { opacity: 0, yPercent: phoneOffset }, PREPAINT.until)
     .set(find('scene'), { opacity: 1 }, enter)
@@ -86,6 +89,12 @@ export function createDailyTimeline(root: HTMLElement, layout: StageLayout) {
       { yPercent: (rise / height) * 100 },
       { yPercent: 0, duration: arrive - enter, immediateRender: false },
       enter,
+    )
+    .fromTo(
+      find('scene'),
+      { opacity: 1 },
+      { opacity: 0, duration: fadeUntil - fadeFrom, ease: easeInOut, immediateRender: false },
+      fadeFrom,
     )
     .fromTo(
       firstBar ?? [],

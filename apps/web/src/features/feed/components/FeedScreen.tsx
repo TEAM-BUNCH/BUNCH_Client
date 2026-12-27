@@ -11,7 +11,7 @@ import { scrollPageToTop } from '@/shared/lib/navigation/scrollPageToTop';
 import type { useOpenBundleDetail } from '../hooks/useOpenBundleDetail';
 import type { FeedBundle, FeedViewer } from '../lib/types';
 import { FEED_MESSAGES as text } from '../constants/messages';
-import { BUNCH_SPOT_DETAIL_ENABLED } from '../constants/spot';
+import { BUNCH_SPOT_DETAIL_ENABLED, BUNCH_SPOT_LIKE_ENABLED } from '../constants/spot';
 import { useBundleSheets } from '../hooks/useBundleSheets';
 import { useClientNow } from '../hooks/useClientNow';
 import { useFeedListFocus } from '../hooks/useFeedListFocus';
@@ -173,6 +173,7 @@ export function FeedScreen({
           }}
           onPrefetch={spotDetail.prefetch}
           detailEnabled={BUNCH_SPOT_DETAIL_ENABLED}
+          likeEnabled={BUNCH_SPOT_LIKE_ENABLED}
           onLinkOpen={adRecords.clicked}
         />
       );

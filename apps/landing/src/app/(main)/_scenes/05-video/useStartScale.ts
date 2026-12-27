@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { getStartScale, getStartShade } from './videoLayout';
 
 /** 창 크기가 바뀔 때마다 처음 박스에 맞는 영상과 그라데이션의 배율을 CSS 변수로 기록 */

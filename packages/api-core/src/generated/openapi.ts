@@ -68,6 +68,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/feed/advertisements/{advertisementId}/like': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations['like'];
+    post?: never;
+    delete: operations['unlike'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/feed/advertisements/{advertisementId}/hide': {
     parameters: {
       query?: never;
@@ -108,9 +124,9 @@ export interface paths {
       cookie?: never;
     };
     get: operations['summary'];
-    put: operations['like'];
+    put: operations['like_1'];
     post?: never;
-    delete: operations['unlike'];
+    delete: operations['unlike_1'];
     options?: never;
     head?: never;
     patch?: never;
@@ -335,6 +351,22 @@ export interface paths {
     put: operations['comment'];
     post?: never;
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bunches/recent-searches/{bunchId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put: operations['save'];
+    post?: never;
+    delete: operations['delete'];
     options?: never;
     head?: never;
     patch?: never;
@@ -621,7 +653,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations['delete'];
+    post: operations['delete_1'];
     delete?: never;
     options?: never;
     head?: never;
@@ -765,7 +797,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    post: operations['delete_1'];
+    post: operations['delete_2'];
     delete?: never;
     options?: never;
     head?: never;
@@ -798,6 +830,22 @@ export interface paths {
     get?: never;
     put?: never;
     post: operations['publish'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bunches/{bunchId}/bundles/{bundleId}/publish/validate': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: operations['validatePublish'];
     delete?: never;
     options?: never;
     head?: never;
@@ -1252,6 +1300,22 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/members/me/suspension': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['suspension'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/members/me/onboarding': {
     parameters: {
       query?: never;
@@ -1294,7 +1358,7 @@ export interface paths {
     get: operations['get_1'];
     put?: never;
     post?: never;
-    delete: operations['delete_2'];
+    delete: operations['delete_3'];
     options?: never;
     head?: never;
     patch?: never;
@@ -1662,7 +1726,7 @@ export interface paths {
     get: operations['get_3'];
     put?: never;
     post?: never;
-    delete: operations['delete_3'];
+    delete: operations['delete_4'];
     options?: never;
     head?: never;
     patch?: never;
@@ -1711,6 +1775,38 @@ export interface paths {
     put?: never;
     post?: never;
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bunches/recommendations': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['recommend'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bunches/recent-searches': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['recent'];
+    put?: never;
+    post?: never;
+    delete: operations['deleteAll'];
     options?: never;
     head?: never;
     patch?: never;
@@ -1966,7 +2062,7 @@ export interface paths {
     get?: never;
     put?: never;
     post?: never;
-    delete: operations['delete_4'];
+    delete: operations['delete_5'];
     options?: never;
     head?: never;
     patch?: never;
@@ -2093,6 +2189,18 @@ export interface components {
       pinnedByMemberId?: number;
       /** Format: date-time */
       pinnedAt: string;
+    };
+    AdvertisementLikeResponse: {
+      /** Format: int64 */
+      advertisementId: number;
+      /** Format: int64 */
+      likeCount: number;
+      likedByCurrentBunch: boolean;
+    };
+    ApiResponseAdvertisementLikeResponse: {
+      success: boolean;
+      data?: components['schemas']['AdvertisementLikeResponse'];
+      error?: components['schemas']['ApiError'];
     };
     ApiResponseUnit: {
       success: boolean;
@@ -2845,6 +2953,7 @@ export interface components {
       readAt: string;
       available: boolean;
       target?: components['schemas']['NotificationTarget'];
+      publishedDraft?: components['schemas']['PublishedDraft'];
     };
     NotificationTarget: {
       /** @enum {string} */
@@ -2873,6 +2982,11 @@ export interface components {
       commentId?: number;
       /** Format: int64 */
       parentCommentId?: number;
+    };
+    PublishedDraft: {
+      /** Format: int64 */
+      bundleId: number;
+      publisherNickname?: string;
     };
     ApiResponseNotificationUnread: {
       success: boolean;
@@ -3217,6 +3331,20 @@ export interface components {
       /** Format: int64 */
       membershipVersion: number;
     };
+    ApiResponseMemberSuspensionResponse: {
+      success: boolean;
+      data?: components['schemas']['MemberSuspensionResponse'];
+      error?: components['schemas']['ApiError'];
+    };
+    MemberSuspensionResponse: {
+      /** @enum {string} */
+      type: 'TEMPORARY' | 'PERMANENT';
+      reason?: string;
+      /** Format: date-time */
+      startedAt: string;
+      /** Format: date-time */
+      endsAt?: string;
+    };
     ApiResponseOnboardingResponse: {
       success: boolean;
       data?: components['schemas']['OnboardingResponse'];
@@ -3317,6 +3445,9 @@ export interface components {
       /** Format: int64 */
       pinId?: number;
       canPin: boolean;
+      /** Format: int64 */
+      likeCount: number;
+      likedByCurrentBunch: boolean;
     };
     ApiResponseFeedResponse: {
       success: boolean;
@@ -3969,6 +4100,44 @@ export interface components {
       /** Format: int64 */
       totalElements: number;
       hasNext: boolean;
+    };
+    ApiResponseRecommendedBunchList: {
+      success: boolean;
+      data?: components['schemas']['RecommendedBunchList'];
+      error?: components['schemas']['ApiError'];
+    };
+    RecommendationReason: {
+      /** @enum {string} */
+      type: 'FOLLOWED_BY_ONE' | 'FOLLOWED_BY_MANY' | 'MEMBER_IN' | 'RECENT_BUNDLE';
+      message: string;
+      bunchName?: string;
+      /** Format: int32 */
+      count?: number;
+      nickname?: string;
+    };
+    RecommendedBunchItem: {
+      bunch: components['schemas']['BunchSocialCard'];
+      introduction: string;
+      /** @enum {string} */
+      followState: 'NONE' | 'REQUESTED' | 'FOLLOWING';
+      /** Format: int64 */
+      followId?: number;
+      reason: components['schemas']['RecommendationReason'];
+    };
+    RecommendedBunchList: {
+      items: components['schemas']['RecommendedBunchItem'][];
+    };
+    ApiResponseRecentBunchSearchList: {
+      success: boolean;
+      data?: components['schemas']['RecentBunchSearchList'];
+      error?: components['schemas']['ApiError'];
+    };
+    RecentBunchSearchItem: {
+      bunch: components['schemas']['BunchSocialCard'];
+      introduction: string;
+    };
+    RecentBunchSearchList: {
+      items: components['schemas']['RecentBunchSearchItem'][];
     };
     ApiResponseObject: {
       success: boolean;
@@ -4648,6 +4817,50 @@ export interface operations {
       };
     };
   };
+  like: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        advertisementId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ApiResponseAdvertisementLikeResponse'];
+        };
+      };
+    };
+  };
+  unlike: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        advertisementId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ApiResponseAdvertisementLikeResponse'];
+        };
+      };
+    };
+  };
   hide: {
     parameters: {
       query?: never;
@@ -4715,7 +4928,7 @@ export interface operations {
       };
     };
   };
-  like: {
+  like_1: {
     parameters: {
       query?: never;
       header?: never;
@@ -4737,7 +4950,7 @@ export interface operations {
       };
     };
   };
-  unlike: {
+  unlike_1: {
     parameters: {
       query?: never;
       header?: never;
@@ -5231,6 +5444,50 @@ export interface operations {
         };
         content: {
           '*/*': components['schemas']['ApiResponseBundleSnapshot'];
+        };
+      };
+    };
+  };
+  save: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bunchId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ApiResponseUnit'];
+        };
+      };
+    };
+  };
+  delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bunchId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ApiResponseUnit'];
         };
       };
     };
@@ -5748,7 +6005,7 @@ export interface operations {
       };
     };
   };
-  delete: {
+  delete_1: {
     parameters: {
       query?: never;
       header?: never;
@@ -5980,7 +6237,7 @@ export interface operations {
       };
     };
   };
-  delete_1: {
+  delete_2: {
     parameters: {
       query?: never;
       header: {
@@ -6088,6 +6345,33 @@ export interface operations {
         content: {
           '*/*': components['schemas']['ApiResponseBundleSnapshot'];
         };
+      };
+    };
+  };
+  validatePublish: {
+    parameters: {
+      query?: never;
+      header: {
+        'Idempotency-Key': string;
+      };
+      path: {
+        bunchId: number;
+        bundleId: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['PublishBundleRequest'];
+      };
+    };
+    responses: {
+      /** @description No Content */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
       };
     };
   };
@@ -6811,6 +7095,26 @@ export interface operations {
       };
     };
   };
+  suspension: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ApiResponseMemberSuspensionResponse'];
+        };
+      };
+    };
+  };
   onboarding: {
     parameters: {
       query?: never;
@@ -6873,7 +7177,7 @@ export interface operations {
       };
     };
   };
-  delete_2: {
+  delete_3: {
     parameters: {
       query?: never;
       header?: never;
@@ -7433,7 +7737,7 @@ export interface operations {
       };
     };
   };
-  delete_3: {
+  delete_4: {
     parameters: {
       query?: never;
       header?: {
@@ -7523,6 +7827,66 @@ export interface operations {
         };
         content: {
           '*/*': components['schemas']['ApiResponseBunchSocialPageBunchSearchItem'];
+        };
+      };
+    };
+  };
+  recommend: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ApiResponseRecommendedBunchList'];
+        };
+      };
+    };
+  };
+  recent: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ApiResponseRecentBunchSearchList'];
+        };
+      };
+    };
+  };
+  deleteAll: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ApiResponseUnit'];
         };
       };
     };
@@ -7879,7 +8243,7 @@ export interface operations {
       };
     };
   };
-  delete_4: {
+  delete_5: {
     parameters: {
       query?: never;
       header?: never;

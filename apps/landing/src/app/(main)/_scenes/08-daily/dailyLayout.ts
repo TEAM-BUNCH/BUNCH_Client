@@ -1,5 +1,5 @@
 import type { StaticImageData } from 'next/image';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import feedPhone from '@/assets/dailyFeed.webp';
 import feedPhoneMobile from '@/assets/dailyFeedMobile.webp';
 import kokPhone from '@/assets/dailyKok.webp';

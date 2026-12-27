@@ -1,4 +1,4 @@
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { getFloatOffset } from './videoLayout';
 import { getCardFile, getCardFrames, VIDEO_SOURCE, type VideoCard } from './videoSource';
 

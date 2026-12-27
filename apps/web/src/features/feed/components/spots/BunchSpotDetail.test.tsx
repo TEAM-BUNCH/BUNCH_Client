@@ -42,6 +42,8 @@ const response = (extra: Record<string, unknown> = {}) => ({
   pinned: false,
   pinId: null,
   canPin: true,
+  likeCount: 3,
+  likedByCurrentBunch: false,
   ...extra,
 });
 
@@ -54,6 +56,8 @@ const card: FeedAd = {
   location: '서울숲역',
   tags: ['최대 4인'],
   picked: false,
+  liked: false,
+  likeCount: 3,
 };
 
 const serve = (handler: Parameters<typeof http.get>[1]) =>
@@ -87,10 +91,13 @@ describe('BunchSpotDetail', () => {
     expect(document.querySelector('[data-hero-exit-key="spot-photo-slot-1"] img')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('장소 정보를 불러오는 중이에요');
     expect(screen.queryByRole('link', { name: /길찾기/ })).toBeNull();
+    // 하트는 진입 때 받은 최신 수로(받은 뒤에)
+    expect(screen.queryByRole('button', { name: /좋아요/, hidden: true })).toBeNull();
 
     await waitFor(() => expect(resolve).toBeDefined());
     resolve?.();
     expect(await screen.findByRole('link', { name: /길찾기/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /좋아요/ }).textContent).toContain('3');
     expect(screen.getByRole('status').textContent).toBe('');
   });
 
@@ -141,6 +148,18 @@ describe('BunchSpotDetail', () => {
     expect(screen.queryByRole('button', { name: /더보기/ })).toBeNull();
   });
 
+  it('좋아요를 꺼 두면(실서버, API 없음) 받은 뒤에도 하트를 그리지 않는다', async () => {
+    serve(() => ok(response()));
+    const client = createTestQueryClient();
+    client.setQueryData(sharedKeys.me(), { memberId: 'me', bunch: { id: 'b', name: '여행가조' } });
+    render(<BunchSpotDetail adId="71" likeEnabled={false} />, {
+      wrapper: createQueryWrapper(client),
+    });
+
+    await screen.findByRole('link', { name: /^길찾기/ });
+    expect(screen.queryByRole('button', { name: /좋아요/ })).toBeNull();
+  });
+
   it('연결 링크가 없으면 「길찾기」를, 소개글이 없으면 소개글 카드를 숨긴다', async () => {
     serve(() => ok(response({ externalLink: null, description: null })));
     renderDetail();
@@ -169,14 +188,73 @@ describe('BunchSpotDetail', () => {
     );
   });
 
-  it('소속 번치가 없어도 보고, 콕하기는 보내지 않고 안내하며 「길찾기」는 된다', async () => {
+  it('하트를 누르면 상세와 피드 캐시를 함께 좋아요 +1로 바꾸고, 응답의 수로 확정한다', async () => {
+    const requests: string[] = [];
+    let finish = () => {};
+    serve(() => ok(response()));
+    server.use(
+      http.put('/api/feed/advertisements/:id/like', () => {
+        requests.push('like');
+        // 그사이 다른 번치들도 눌러 서버의 수는 9
+        return new Promise<Response>((resolve) => {
+          finish = () =>
+            resolve(
+              ok({
+                advertisementId: 71,
+                currentBunchId: 98,
+                likedByCurrentBunch: true,
+                likeCount: 9,
+              }),
+            );
+        });
+      }),
+    );
+    const client = renderDetail({ id: '98', name: '여행가조' });
+    client.setQueryData(feedKeys.list('98'), {
+      pages: [{ items: [{ type: 'ADVERTISEMENT', advertisement: response() }] }],
+      pageParams: [null],
+    });
+    const user = userEvent.setup();
+    const heart = await screen.findByRole('button', { name: /좋아요/ });
+    expect(heart).toHaveAccessibleDescription('플로디스튜디오');
+
+    await user.click(heart);
+
+    expect(heart).toHaveAttribute('aria-pressed', 'true');
+    expect(heart.textContent).toContain('4');
+    await waitFor(() => expect(requests).toEqual(['like']));
+    const feedAd = () =>
+      client.getQueryData<{ pages: { items: { advertisement: object }[] }[] }>(feedKeys.list('98'))
+        ?.pages[0]?.items[0]?.advertisement;
+    // 응답 전에는 두 캐시 모두 누른 값(+1)
+    expect(client.getQueryData(feedKeys.spot('71', '98'))).toMatchObject({
+      likedByCurrentBunch: true,
+      likeCount: 4,
+    });
+    expect(feedAd()).toMatchObject({ likedByCurrentBunch: true, likeCount: 4 });
+
+    finish();
+
+    // 응답의 수로 화면과 두 캐시를 확정
+    await waitFor(() => expect(heart.textContent).toContain('9'));
+    expect(client.getQueryData(feedKeys.spot('71', '98'))).toMatchObject({
+      likedByCurrentBunch: true,
+      likeCount: 9,
+    });
+    expect(feedAd()).toMatchObject({ likedByCurrentBunch: true, likeCount: 9 });
+  });
+
+  it('소속 번치가 없어도 보고, 콕하기·하트는 보내지 않고 안내하며 「길찾기」는 된다', async () => {
     serve(() => ok(response({ canPin: false })));
     renderDetail(null);
     const user = userEvent.setup();
 
     await user.click(await screen.findByRole('button', { name: '콕하기' }));
-
     expect(toast).toHaveBeenCalledWith('번치에 참여하면 할 수 있어요.');
+    toast.mockClear();
+    await user.click(screen.getByRole('button', { name: /좋아요/ }));
+    expect(toast).toHaveBeenCalledWith('번치에 참여하면 할 수 있어요.');
+
     expect(screen.getByRole('link', { name: /길찾기/ })).toBeTruthy();
   });
 

@@ -1,4 +1,4 @@
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { CARD, getSlotX } from '../02-carousel/cardStrip';
 import { CAROUSEL_FRAME } from '../02-carousel/carouselLayout';
 

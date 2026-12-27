@@ -1,5 +1,5 @@
 import gsap from 'gsap';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { createPopPlacer } from './placePopScene';
 import { POP_STEP } from './popMotion';
 

@@ -11,7 +11,7 @@ import {
   Vector4,
   WebGLRenderer,
 } from 'three';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { watchContextLoss } from '@/lib/contextLoss';
 import { createPhotoTextures } from '@/lib/photoTextures';
 import { CARD, STILL_STRIP, type StripFrame } from './cardStrip';

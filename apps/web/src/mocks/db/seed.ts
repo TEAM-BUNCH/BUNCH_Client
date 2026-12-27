@@ -1,5 +1,7 @@
 import type {
   CharacterType,
+  MockBunch,
+  MockBunchSuspension,
   MockBundle,
   MockDbState,
   MockFollow,
@@ -7,6 +9,7 @@ import type {
   MockMember,
   MockMembership,
   MockPhoto,
+  MockSuspension,
 } from './types';
 
 /** 서버 푸시 수신 설정 카테고리 4개(서버 V35, 응답 순서). 예전 21개 알림 종류 키는 400 `COMMON_001` */
@@ -18,6 +21,9 @@ export const PUSH_PREFERENCE_CATEGORIES = [
 ] as const;
 
 export const MOCK_BUNCH_ID = 1;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
 /** UT 시나리오의 등장 인물: 관리자, 멤버 A·B·C, 시연하는 사람(일반 멤버, 번들 초안 생성자) */
 export const MOCK_MEMBER_IDS = { admin: 1, memberA: 2, memberB: 3, memberC: 4, me: 5 } as const;
@@ -48,6 +54,34 @@ const membership = (
 export const MOCK_SECOND_BUNCH_ID = 2;
 /** 내가 속하지 않은 번치(다른 번치 프로필·팔로우): 공개 「캠핑러버」, 비공개 「책방산책」 */
 export const MOCK_EXTERNAL_BUNCH_IDS = { public: 3, private: 4 } as const;
+
+/** 이용 제한된 내 번치(5.2.5): 빵순이들 일반 멤버, 큐시즘 밋업 메인 관리자, 홍대 먹짱 나 혼자. 기본 번치가 되지 않게 오래전 사용 */
+export const MOCK_SUSPENDED_BUNCH_IDS = { member: 20, owner: 21, alone: 22 } as const;
+const SUSPENDED_LAST_USED_AT = '2026-09-01T09:00:00.000Z';
+
+/** 오늘(KST)부터 `days`일 뒤 23:59:59 KST에 끝나는 기간제 제한 */
+export const createMockBunchSuspension = (days: number, now = Date.now()): MockBunchSuspension => {
+  const todayKst = Math.floor((now + KST_OFFSET_MS) / DAY_MS) * DAY_MS;
+  const endsAt = new Date(todayKst + (days + 1) * DAY_MS - 1000 - KST_OFFSET_MS);
+  return { endsAt: endsAt.toISOString().replace('.000Z', 'Z'), permanent: false };
+};
+
+const suspendedBunch = (
+  id: number,
+  name: string,
+  characterType: CharacterType,
+  suspension: MockBunchSuspension,
+): MockBunch => ({
+  id,
+  name,
+  characterType,
+  imageUrl: null,
+  introduction: '',
+  isPrivate: true,
+  followerCount: 0,
+  followingCount: 0,
+  suspension,
+});
 
 // 팔로워·팔로잉·요청 목록용 다른 번치(화면설계서 2500:71333·2500:72664 예시 이름, 소속 없음)
 const SOCIAL_BUNCHES: readonly [
@@ -359,6 +393,19 @@ export const createSeed = (): MockDbState => ({
       followerCount: 31,
       followingCount: 12,
     },
+    suspendedBunch(
+      MOCK_SUSPENDED_BUNCH_IDS.member,
+      '빵순이들',
+      'TYPE_3',
+      createMockBunchSuspension(5),
+    ),
+    suspendedBunch(MOCK_SUSPENDED_BUNCH_IDS.owner, '큐시즘 밋업', 'TYPE_4', { permanent: true }),
+    suspendedBunch(
+      MOCK_SUSPENDED_BUNCH_IDS.alone,
+      '홍대 먹짱',
+      'TYPE_2',
+      createMockBunchSuspension(10),
+    ),
     ...SOCIAL_BUNCHES.map(([id, name, characterType, isPrivate]) => ({
       id,
       name,
@@ -378,6 +425,13 @@ export const createSeed = (): MockDbState => ({
     membership(me, 'MEMBER'),
     membership(admin, 'OWNER', MOCK_SECOND_BUNCH_ID, '2026-10-01T09:00:00.000Z'),
     membership(me, 'MEMBER', MOCK_SECOND_BUNCH_ID, '2026-10-01T09:00:00.000Z'),
+    membership(admin, 'OWNER', MOCK_SUSPENDED_BUNCH_IDS.member, SUSPENDED_LAST_USED_AT),
+    membership(memberA, 'MEMBER', MOCK_SUSPENDED_BUNCH_IDS.member, SUSPENDED_LAST_USED_AT),
+    membership(me, 'MEMBER', MOCK_SUSPENDED_BUNCH_IDS.member, SUSPENDED_LAST_USED_AT),
+    membership(me, 'OWNER', MOCK_SUSPENDED_BUNCH_IDS.owner, SUSPENDED_LAST_USED_AT),
+    membership(memberB, 'MEMBER', MOCK_SUSPENDED_BUNCH_IDS.owner, SUSPENDED_LAST_USED_AT),
+    membership(memberC, 'MEMBER', MOCK_SUSPENDED_BUNCH_IDS.owner, SUSPENDED_LAST_USED_AT),
+    membership(me, 'OWNER', MOCK_SUSPENDED_BUNCH_IDS.alone, SUSPENDED_LAST_USED_AT),
     // 다른 번치의 멤버(내 소속은 없음)
     ...[101, 102, 103, 104].map((id, index) =>
       membership(id, index === 0 ? 'OWNER' : 'MEMBER', MOCK_EXTERNAL_BUNCH_IDS.public),
@@ -423,6 +477,11 @@ export const createSeed = (): MockDbState => ({
   ],
   koks: KOK_SEEDS,
   hiddenAdIds: [],
+  // 플로디스튜디오(71)에 공개 번치(3)·책방산책(4)이 누른 좋아요(지금 번치는 누르지 않음)
+  adLikes: [
+    { bunchId: MOCK_EXTERNAL_BUNCH_IDS.public, advertisementId: 71 },
+    { bunchId: MOCK_EXTERNAL_BUNCH_IDS.private, advertisementId: 71 },
+  ],
   lastKokId: KOK_SEEDS.length,
   // 「가평 첫 캠핑」 댓글: 캠핑러버 관리자의 원댓글과 내 답글, 삭제된 원댓글, 차단한 번치(야간러너스)의 원댓글(목록·수에서 빠짐), 내 원댓글
   socialComments: [
@@ -475,6 +534,19 @@ export const createSeed = (): MockDbState => ({
       content: '사진 너무 예뻐요',
       createdAt: '2026-10-13T10:00:00.000Z',
       deleted: false,
+    },
+  ],
+  // 번치 검색 최근 검색(여행쥬아 명의, 최근에 누른 순은 usedAt): 책방산책 → 캠핑러버
+  recentSearches: [
+    {
+      viewerBunchId: MOCK_BUNCH_ID,
+      bunchId: MOCK_EXTERNAL_BUNCH_IDS.private,
+      usedAt: '2026-12-20T09:00:00.000Z',
+    },
+    {
+      viewerBunchId: MOCK_BUNCH_ID,
+      bunchId: MOCK_EXTERNAL_BUNCH_IDS.public,
+      usedAt: '2026-12-19T09:00:00.000Z',
     },
   ],
   // 여행쥬아: 읽지 않은 3개(최신순 앞), 읽은 1개. 마지막 번들(9999)은 지워져 열 수 없는 알림. 퇴근런클럽: 읽지 않은 1개
@@ -568,7 +640,28 @@ export const createSeed = (): MockDbState => ({
 });
 
 /**
- * 시작 세션 종류(`anonymous` 비로그인, `signup-terms` 약관 전 가입 중, `owner` 여행쥬아 관리자, 그 밖은 가입 완료)에 맞춘 시작 데이터
+ * 시연용 이용 제한: 오늘(KST)로부터 3일 전 14:00 KST에 시작. 기간제는 30일(시작일을 1일째로 센 30일째 23:59:59 KST에 끝남)
+ * 서버처럼 UTC(Z)로 저장. 기준 시각을 넘기면 테스트에서 고정할 수 있음
+ */
+export const createMockSuspension = (
+  type: MockSuspension['type'],
+  now = Date.now(),
+): MockSuspension => {
+  const todayKst = Math.floor((now + KST_OFFSET_MS) / DAY_MS) * DAY_MS;
+  const startDayKst = todayKst - 3 * DAY_MS;
+  const startedAt = new Date(startDayKst + 14 * 60 * 60 * 1000 - KST_OFFSET_MS);
+  const endsAt = new Date(startDayKst + 30 * DAY_MS - 1000 - KST_OFFSET_MS);
+  return {
+    type,
+    reason: 'HARASSMENT',
+    startedAt: startedAt.toISOString().replace('.000Z', 'Z'),
+    endsAt: type === 'PERMANENT' ? null : endsAt.toISOString().replace('.000Z', 'Z'),
+  };
+};
+
+/**
+ * 시작 세션 종류(`anonymous` 비로그인, `signup-terms` 약관 전 가입 중, `owner` 여행쥬아 관리자,
+ * `suspended-temporary`·`suspended-permanent` 이용 제한(기간제 30일·영구), 그 밖은 가입 완료)에 맞춘 시작 데이터
  * 가입 중은 소속 번치가 없어 가입을 마치면 번치 시작으로 감. `owner`는 지예와 역할을 맞바꿔 관리자 전용 흐름(번들 수정·삭제, 번치 삭제·관리자 넘기기)을 시작할 수 있음
  */
 export const createSeedFor = (kind: string | null): MockDbState => {
@@ -579,6 +672,19 @@ export const createSeedFor = (kind: string | null): MockDbState => {
       ...seed,
       session: { loggedIn: true, signupStatus: 'IN_PROGRESS', termsAccepted: false },
       memberships: seed.memberships.filter(({ memberId }) => memberId !== MOCK_MY_MEMBER_ID),
+    };
+  }
+  if (kind === 'suspended-temporary' || kind === 'suspended-permanent') {
+    const type = kind === 'suspended-temporary' ? 'TEMPORARY' : 'PERMANENT';
+    return { ...seed, session: { ...seed.session, suspension: createMockSuspension(type) } };
+  }
+  // 관리자인 번치가 없는 나(탈퇴 E2E): 제한 번치 시연 데이터를 뺌
+  if (kind === 'no-owned-bunch') {
+    const suspendedIds: readonly number[] = Object.values(MOCK_SUSPENDED_BUNCH_IDS);
+    return {
+      ...seed,
+      bunches: seed.bunches.filter(({ id }) => !suspendedIds.includes(id)),
+      memberships: seed.memberships.filter(({ bunchId }) => !suspendedIds.includes(bunchId)),
     };
   }
   if (kind === 'owner') {

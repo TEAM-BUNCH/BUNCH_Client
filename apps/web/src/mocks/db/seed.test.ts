@@ -8,6 +8,7 @@ import {
   MOCK_MEMBER_IDS,
   MOCK_MY_MEMBER_ID,
   MOCK_PHOTO_IDS,
+  MOCK_SUSPENDED_BUNCH_IDS,
 } from './seed';
 
 const { admin, memberA, memberB, memberC, me } = MOCK_MEMBER_IDS;
@@ -125,5 +126,16 @@ describe('시작 세션', () => {
     expect(memberships.filter((item) => item.bunchId !== MOCK_BUNCH_ID)).toEqual(
       createSeed().memberships.filter((item) => item.bunchId !== MOCK_BUNCH_ID),
     );
+  });
+
+  it('no-owned-bunch는 제한 번치 시연 데이터를 빼 내가 관리자인 번치가 없다', () => {
+    const { bunches, memberships } = createSeedFor('no-owned-bunch');
+    const suspendedIds: readonly number[] = Object.values(MOCK_SUSPENDED_BUNCH_IDS);
+
+    expect(
+      memberships.filter((item) => item.memberId === MOCK_MY_MEMBER_ID && item.role === 'OWNER'),
+    ).toEqual([]);
+    expect(bunches.some(({ id }) => suspendedIds.includes(id))).toBe(false);
+    expect(memberships.some(({ bunchId }) => suspendedIds.includes(bunchId))).toBe(false);
   });
 });

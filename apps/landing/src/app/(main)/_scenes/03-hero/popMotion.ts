@@ -1,4 +1,4 @@
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { easeInOut, easeInOutSoft, easeOut, getProgress, mix } from '@/lib/progress';
 import { STRIP_STEP } from '../02-carousel/cardStrip';
 import { getSlotRect, PHONE_PHOTO_CENTER, POP_CARDS } from './popLayout';

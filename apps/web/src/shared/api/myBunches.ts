@@ -22,6 +22,10 @@ export const myBunchesResponseSchema = z.object({
       }),
       unreadCount: z.number().int().nonnegative(),
       lastUsedAt: z.string(),
+      // 이용 제한된 번치만(Swagger `BunchSuspensionNotice`). endsAt은 종료일 23:59:59 KST
+      suspension: z
+        .object({ endsAt: z.iso.datetime({ offset: true }).nullish(), permanent: z.boolean() })
+        .nullish(),
     }),
   ),
   unavailableBunches: z.array(

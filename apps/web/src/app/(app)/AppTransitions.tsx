@@ -13,8 +13,10 @@ import {
   LOGIN_PATH,
   SIGNUP_PATHS,
   SIGNUP_TRANSITION_IDS,
+  SUSPENDED_PATH,
 } from '@/features/auth/constants/paths';
 import { BUNCH_HOME_PATHS } from '@/features/bunch-home/constants/paths';
+import { BUNCH_SEARCH_PATHS } from '@/features/bunch-search/constants/paths';
 import { BUNDLE_PATHS } from '@/features/bundle/constants/paths';
 import { BUNDLE_SELECT_PATHS } from '@/features/bundle/constants/selectPaths';
 import { FEED_PATHS } from '@/features/feed/constants/paths';
@@ -243,10 +245,10 @@ const rules: SsgoiTransitionRule[] = [
     bidirectional: true,
     transition: bunchDrill,
   },
-  // 메인 관리자가 지정 화면에서 번치 탭으로 두 칸 되돌아갈 때도 메뉴처럼 drill(정방향 진입은 없음)
+  // 이용 제한 안내(번치 탭·사진함 시트) → 관리자 지정·삭제 안내, 지정 화면에서 두 칸 되돌아가는 이동도 메뉴처럼 drill
   {
-    from: BUNCH_HOME_PATHS.home,
-    to: BUNCH_HOME_PATHS.leave,
+    from: [BUNCH_HOME_PATHS.home, MAIN_TAB_PATHS.photos],
+    to: [BUNCH_HOME_PATHS.leave, BUNCH_HOME_PATHS.delete],
     bidirectional: true,
     transition: bunchDrill,
   },
@@ -254,6 +256,19 @@ const rules: SsgoiTransitionRule[] = [
   {
     from: MAIN_TAB_PATHS.feed,
     to: BUNCH_HOME_PATHS.transitionIds.otherBunch,
+    bidirectional: true,
+    transition: bunchDrill,
+  },
+  // 피드 → 번치 검색 → 번치 프로필·번치 탭도 한 단계씩 들어가는 drill(6.4)
+  {
+    from: MAIN_TAB_PATHS.feed,
+    to: BUNCH_SEARCH_PATHS.home,
+    bidirectional: true,
+    transition: bunchDrill,
+  },
+  {
+    from: BUNCH_SEARCH_PATHS.home,
+    to: [BUNCH_HOME_PATHS.transitionIds.otherBunch, BUNCH_HOME_PATHS.home],
     bidirectional: true,
     transition: bunchDrill,
   },
@@ -447,9 +462,9 @@ const rules: SsgoiTransitionRule[] = [
   // 알림 아이콘 → 알림 목록도 메뉴와 같은 drill(화면설계서 2236:41816 3번 Move in ←과 방향 같음)
   // 알림 → 번치 탭(「작성 중인 번들」 탭 등)도 앞으로 들어가는 이동이라 기록 방향
   historyDrill(BUNCH_HOME_PATHS.home, BUNCH_HOME_PATHS.notifications),
-  // 번치를 삭제하면 확인 화면에서 번치 탭으로 세 칸 되돌아감(정방향 진입은 없음)
+  // 번치를 삭제하면 확인 화면에서 들어온 탭으로 되돌아감(메뉴에서는 세 칸, 이용 제한 안내에서는 두 칸, 정방향 진입은 없음)
   {
-    from: BUNCH_HOME_PATHS.home,
+    from: [BUNCH_HOME_PATHS.home, MAIN_TAB_PATHS.photos],
     to: BUNCH_HOME_PATHS.deleteConfirm,
     bidirectional: true,
     transition: bunchDrill,
@@ -498,6 +513,13 @@ const rules: SsgoiTransitionRule[] = [
   // 약관 및 개인정보 → 약관 원문 화면은 같은 미는 slide(화면설계서에 전환 정의 없음). 동적 route라 고정 id 사용
   {
     from: MY_PATHS.termsAndPrivacy,
+    to: MY_PATHS.transitionIds.terms,
+    bidirectional: true,
+    transition: pushSlide,
+  },
+  // 이용 제한 → 서비스 이용약관 원문도 MY에서 약관 원문으로 갈 때와 같은 미는 slide(화면설계서에 전환 정의 없음)
+  {
+    from: SUSPENDED_PATH,
     to: MY_PATHS.transitionIds.terms,
     bidirectional: true,
     transition: pushSlide,

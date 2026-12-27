@@ -4,11 +4,12 @@ import type { MockKok } from '../db/types';
 import { mockDb } from '../db';
 import { MOCK_MY_MEMBER_ID } from '../db/seed';
 import { fail, ok } from '../lib/envelope';
-import { adResponse, kokOf, MOCK_ADS } from './feed';
+import { adLikeOf, adResponse, kokOf, MOCK_ADS } from './feed';
 import { viewerBunchId } from './follows';
 import { kokResponse } from './koks';
 
-// 피드 광고 조회·콕·숨기기(명세 024·022·023)·노출·사진 클릭 기록(#730). 콕 취소는 번들 장소와 같은 `DELETE /pinned-places/{pinId}`
+// 피드 광고 조회·콕·숨기기(명세 024·022·023)·노출·사진 클릭 기록(#730)·좋아요(#871). 콕 취소는 번들 장소와 같은 `DELETE /pinned-places/{pinId}`
+// 좋아요는 서버 API가 없어 번들 좋아요(명세 011·012)와 같은 모양으로 둔 가짜 경로(실서버 확인 전)
 
 const adOf = (value: Parameters<typeof toWireId>[0]) => {
   const id = toWireId(value);
@@ -60,6 +61,36 @@ export const advertisementHandlers = [
     );
     return ok(null);
   }),
+
+  // PUT·DELETE /api/v1/feed/advertisements/{advertisementId}/like — 지금 번치 명의, 같은 요청을 반복해도 한 번만(멱등). 숨긴 광고는 404
+  ...(
+    [
+      ['put', true],
+      ['delete', false],
+    ] as const
+  ).map(([method, liked]) =>
+    http[method]('/api/feed/advertisements/:advertisementId/like', ({ params }) => {
+      const ad = adOf(params.advertisementId);
+      const state = mockDb.get();
+      if (!ad || state.hiddenAdIds.includes(ad.id)) return fail(404, 'RESOURCE_001');
+      const viewer = viewerBunchId(state);
+      if (viewer === undefined) return fail(409, 'BUNCH_010');
+      mockDb.update((current) => ({
+        ...current,
+        adLikes: [
+          ...current.adLikes.filter(
+            (like) => !(like.bunchId === viewer && like.advertisementId === ad.id),
+          ),
+          ...(liked ? [{ bunchId: viewer, advertisementId: ad.id }] : []),
+        ],
+      }));
+      return ok({
+        advertisementId: ad.id,
+        currentBunchId: viewer,
+        ...adLikeOf(mockDb.get(), viewer, ad.id),
+      });
+    }),
+  ),
 
   // POST /api/v1/feed/advertisements/{advertisementId}/impressions·clicks — 호출마다 1회, 숨긴 광고는 404
   // 가짜 서버는 세지 않음(어드민 성과는 실서버 집계)

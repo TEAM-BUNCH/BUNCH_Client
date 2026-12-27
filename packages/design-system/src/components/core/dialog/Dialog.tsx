@@ -22,6 +22,7 @@ export type DialogMediaProps = ComponentProps<'div'>;
 export type DialogTitleProps = ComponentProps<'h2'>;
 export type DialogDescriptionProps = ComponentProps<'p'>;
 export type DialogFooterProps = ComponentProps<'div'>;
+export type DialogLinkProps = ComponentProps<'button'>;
 // 크기는 Figma Dialog의 L 고정
 export type DialogActionProps = Omit<ButtonProps, 'variant' | 'size'> & {
   appearance?: 'solid' | 'text';
@@ -165,8 +166,24 @@ const Confirm = ({ appearance = 'solid', variant, className, ...props }: DialogA
     />
   );
 
+// Figma Text Link 변형(13139:51095). 글자는 13/20 토큰이 없어 임시로 body-4 + 줄 높이 20(디자인 확인, spec 참고)
+const Link = ({ className, type = 'button', ...props }: DialogLinkProps) => (
+  <div className="pb-s6 flex shrink-0 justify-center">
+    <button
+      type={type}
+      {...props}
+      className={cn(
+        'rounded-r4 px-s6 typography-body-4-regular text-text-tertiary relative isolate inline-flex h-8 cursor-pointer touch-manipulation items-center justify-center leading-5 underline decoration-from-font [text-underline-position:from-font]',
+        'press-overlay before:rounded-r4 before:bg-overlay-hover not-disabled:active:before:opacity-100 before:-z-10',
+        'focus-visible:outline-border-brand focus-visible:outline-2 focus-visible:outline-offset-2',
+        className,
+      )}
+    />
+  </div>
+);
+
 // oxlint-disable-next-line react/only-export-components -- Compound API 부품 구성
-export const Dialog = { Root, Content, Media, Title, Description, Footer, Cancel, Confirm };
+export const Dialog = { Root, Content, Media, Title, Description, Footer, Cancel, Confirm, Link };
 
 export type ConfirmDialogProps = Omit<DialogRootProps, 'children'> & {
   title: string;
@@ -187,6 +204,8 @@ export type ConfirmDialogProps = Omit<DialogRootProps, 'children'> & {
   backdropWhenNested?: boolean | undefined;
   /** 딤 색 바꾸기(어드민은 Figma `Overlay/overlay-scrim`) */
   backdropClassName?: string | undefined;
+  /** 버튼 아래 밑줄 글자 버튼(Text Link 변형). 누르면 onClick만 호출 */
+  link?: { label: string; onClick: () => void } | undefined;
 };
 export const ConfirmDialog = ({
   title,
@@ -202,6 +221,7 @@ export const ConfirmDialog = ({
   cancelDisabled,
   backdropWhenNested,
   backdropClassName,
+  link,
   open,
   onOpenChange,
   onOpenChangeComplete,
@@ -228,7 +248,7 @@ export const ConfirmDialog = ({
       {children ? (
         <div className="mt-s6 px-padding-p11 -mb-1 min-h-0 overflow-y-auto py-1">{children}</div>
       ) : null}
-      <Footer>
+      <Footer className={link ? 'pb-s5' : undefined}>
         {cancelLabel ? (
           <Cancel appearance={appearance} disabled={cancelDisabled}>
             {cancelLabel}
@@ -238,6 +258,7 @@ export const ConfirmDialog = ({
           {confirmLabel}
         </Confirm>
       </Footer>
+      {link ? <Link onClick={link.onClick}>{link.label}</Link> : null}
     </Content>
   </Root>
 );

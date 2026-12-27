@@ -2,7 +2,7 @@
 
 import { toast } from '@app/design-system';
 import { BunchSwitchSheet, type BunchSwitchItem } from '@app/design-system/web';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { usePreservedCallback } from 'react-simplikit';
 import { useScreenOverlay } from '@/shared/hooks/overlay/useScreenOverlay';
 import type { BunchSummary } from '../lib/types';
@@ -10,6 +10,7 @@ import { BUNCH_HOME_MESSAGES } from '../constants/messages';
 import { switchStatus } from '../lib/bunchSwitch';
 import { useRefreshMyBunches } from '../queries/memberships';
 import { useAccessNoticeDialog } from './useAccessNoticeDialog';
+import { useSuspensionNoticeDialog } from './useSuspensionNoticeDialog';
 
 type UseBunchSwitchSheetOptions = {
   /** 지금 번치 id(전환 시트에서 「현재」로 표시) */
@@ -28,7 +29,8 @@ type UseBunchSwitchSheetOptions = {
 
 /**
  * 번치 전환 시트와 접근 불가 번치 안내를 여는 동작(번치 탭·사진함 헤더의 번치 이름 공통, 기능명세 5.2)
- * 삭제·내보내진 번치는 전환하지 않고 시트 위에 안내를 띄우고, 전환 중에 다른 번치를 또 누르면 무시함
+ * 삭제·내보내진 번치는 전환하지 않고 시트 위에 안내, 이용 제한된 번치는 시트를 닫은 뒤 화면 위에 안내(5.2.5)
+ * 전환 중에 다른 번치를 또 누르면 무시함
  */
 export function useBunchSwitchSheet({
   currentId,
@@ -51,26 +53,45 @@ export function useBunchSwitchSheet({
   const findBunch = (id: string) => bunches.find((bunch) => bunch.id === id);
 
   const openNotice = useAccessNoticeDialog();
-  // 삭제·내보내진 번치는 전환하지 않고 시트 위에 안내를 띄움(닫힘 모션 동안 문구는 열 때 값으로 유지)
+  // 시트를 연 횟수(이용 제한 안내가 기다리는 사이 시트를 다시 열었는지 비교)
+  const openCount = useRef(0);
+  const sheetOpenCount = usePreservedCallback(() => openCount.current);
+  const openSuspended = useSuspensionNoticeDialog(sheetOpenCount);
+  // 전환하지 않는 번치의 안내(닫힘 모션 동안 문구는 열 때 값으로 유지)
   // 시트가 열린 사이 목록이 갱신돼도(사진함은 전환 목록을 따로 받음) 고른 번치를 최신 목록에서 찾도록 열 때가 아니라 부를 때의 값을 씀
   const openUnavailable = usePreservedCallback((id: string) => {
     const bunch = findBunch(id);
     if (!bunch) return;
-    openNotice(bunch, {
-      onRemove: () => removeBunch(bunch.id),
-      // 안내를 연 줄이 사라져 돌아갈 곳이 없으므로 열린 전환 시트로 초점을 옮김
-      onClosed: (removed) => {
-        if (removed)
-          document
-            .querySelector<HTMLElement>('[data-bottom-sheet]:not([data-ending-style])')
-            ?.focus();
+    if (bunch.access === 'suspended') {
+      if (bunch.suspension) openSuspended({ ...bunch, suspension: bunch.suspension });
+      return;
+    }
+    if (bunch.access === 'active') return;
+    openNotice(
+      { name: bunch.name, access: bunch.access },
+      {
+        onRemove: () => removeBunch(bunch.id),
+        // 안내를 연 줄이 사라져 돌아갈 곳이 없으므로 열린 전환 시트로 초점을 옮김
+        onClosed: (removed) => {
+          if (removed)
+            document
+              .querySelector<HTMLElement>('[data-bottom-sheet]:not([data-ending-style])')
+              ?.focus();
+        },
       },
-    });
+    );
+  });
+
+  const isSwitchable = usePreservedCallback((id: string) => findBunch(id)?.access === 'active');
+  const isSuspended = usePreservedCallback((id: string) => {
+    const bunch = findBunch(id);
+    return bunch?.access === 'suspended' && bunch.suspension !== undefined;
   });
 
   const selectBunch = usePreservedCallback((id: string) => {
     const bunch = findBunch(id);
     if (!bunch || switching) return;
+    if (bunch.access !== 'active') return;
     setSwitching(true);
     // 서버 전환은 저장·다시 읽기가 끝난 뒤 토스트, 실패하면 지금 번치에 머물고 실패 안내
     Promise.resolve(switchBunch(bunch.id))
@@ -96,8 +117,20 @@ export function useBunchSwitchSheet({
   const openSwitcher = () => {
     // 열 때마다 목록을 다시 받음(열린 시트는 live로 갱신)
     refreshMyBunches();
+    openCount.current += 1;
     // 「새로운 번치 추가하기」: 시트가 다 내려간 뒤 이동(화면설계서 7-1)
     let addAfterClose = false;
+    // 이용 제한된 번치: 시트가 다 내려간 뒤 시트를 연 화면 위에 안내(5.2.5)
+    let suspendedAfterClose: string | null = null;
+    const selectUnavailable = (id: string, close: () => void) => {
+      if (!isSuspended(id)) {
+        openUnavailable(id);
+        return;
+      }
+      suspendedAfterClose = id;
+      setSwitcherOpen(false);
+      close();
+    };
     setSwitcherOpen(true);
     openOverlay(
       (rootProps, close) => (
@@ -109,11 +142,16 @@ export function useBunchSwitchSheet({
           }}
           bunches={switchItems()}
           onSelect={(id) => {
+            // 시트를 연 사이 접근 불가·이용 제한된 번치가 되면 전환하지 않고 안내(5.2.2 예외)
+            if (!isSwitchable(id)) {
+              selectUnavailable(id, close);
+              return;
+            }
             setSwitcherOpen(false);
             close();
             selectBunch(id);
           }}
-          onUnavailableSelect={openUnavailable}
+          onUnavailableSelect={(id) => selectUnavailable(id, close)}
           onAdd={() => {
             addAfterClose = true;
             setSwitcherOpen(false);
@@ -123,6 +161,11 @@ export function useBunchSwitchSheet({
       ),
       () => {
         if (addAfterClose) addBunch();
+        else if (suspendedAfterClose !== null) {
+          const id = suspendedAfterClose;
+          // 시트가 초점을 헤더 번치 이름에 돌려준 뒤 열어, 안내를 닫으면 초점이 그곳으로 돌아감
+          window.setTimeout(() => openUnavailable(id));
+        }
       },
       { live: true },
     );

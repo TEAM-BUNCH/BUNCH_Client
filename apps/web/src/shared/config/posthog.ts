@@ -187,22 +187,23 @@ export const captureWebVital = (properties: Properties) => {
 export const captureRequestFailure = (properties: Properties) =>
   capturing?.capture('request_failed', properties);
 
-/** 제품 핵심 동작의 성공 이벤트 이름(사용자 글자·ID 없이 이름과 개수만) */
+/** 제품 핵심 동작의 성공 이벤트와 사진 올리기 결과(`photo_upload_finished`, 실패 포함) 이름. 사용자 글자·ID 없이 이름과 개수만 */
 export type ProductEvent =
   | 'signup_completed'
   | 'bunch_created'
   | 'bunch_joined'
   | 'bundle_published'
   | 'photos_uploaded'
+  | 'photo_upload_finished'
   | 'comment_created';
 
-// 동의한 회원의 SDK를 불러오는 동안 나온 성공 이벤트(가입 직후 등). 같은 회원으로 켜지면 보내고, 철회·회원 변경·SDK 없음이면 버림
+// 동의한 회원의 SDK를 불러오는 동안 나온 이벤트(가입 직후 등). 같은 회원으로 켜지면 보내고, 철회·회원 변경·SDK 없음이면 버림
 // 받기 실패는 같은 회원이 다시 켤 때까지 보관(최대 20건)
 let waitingMember: string | null = null;
 const pendingProductEvents: [ProductEvent, Record<string, number> | undefined][] = [];
 const MAX_PENDING_PRODUCT_EVENTS = 20;
 
-/** 핵심 동작 성공 한 건을 보냄(퍼널 측정, #757). 수집에 동의한 회원만, 속성은 개수 같은 숫자만 */
+/** 핵심 동작 한 건을 보냄(퍼널 측정, #757). 수집에 동의한 회원만, 속성은 개수 같은 숫자만 */
 export const captureProductEvent = (event: ProductEvent, properties?: Record<string, number>) => {
   if (capturing) {
     capturing.capture(event, properties);

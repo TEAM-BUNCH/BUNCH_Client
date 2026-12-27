@@ -1,10 +1,11 @@
 import type * as DesignSystem from '@app/design-system';
 import { act, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
+import { getResponse, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockDb } from '@/mocks/db';
 import { MOCK_BUNCH_ID } from '@/mocks/db/seed';
+import { photoHandlers } from '@/mocks/handlers/photos';
 import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
@@ -54,6 +55,9 @@ vi.mock('@/shared/bridge/client', () => ({
   },
 }));
 
+const captureProductEvent = vi.hoisted(() => vi.fn());
+vi.mock('@/shared/config/posthog', () => ({ captureProductEvent }));
+
 const bunchId = String(MOCK_BUNCH_ID);
 
 // 사진 id마다 다른 바이트의 JPEG를 돌려줘서 서버가 서로 다른 사진으로 판별하게 함
@@ -87,6 +91,7 @@ const lastToast = () => toastSpy.mock.calls.at(-1);
 
 beforeEach(() => {
   toastSpy.mockClear();
+  captureProductEvent.mockClear();
   refreshInterval.ms = 30;
   uploadStatusStore.reset();
   // jsdom에는 blob 주소 만들기가 없어 상태 줄 썸네일 주소를 고정 값으로 대신함
@@ -407,26 +412,72 @@ describe('usePhotoUpload 다시 시도', () => {
     expect(secondOptions?.action?.label).toBe(PHOTO_BOX_MESSAGES.uploadRetry);
   });
 
-  it('응답이 끊겼지만 서버에는 저장된 사진을 다시 시도해 이미 있다고 나오면 추가한 것으로 알린다', async () => {
-    bridge.pickGalleryImages.mockResolvedValue(pickedAlbum('p1'));
+  it('서버에는 저장됐는데 응답만 끊긴 사진을 다시 시도하면 한 장만 저장되고 추가한 것으로 알린다', async () => {
+    bridge.pickGalleryImages.mockResolvedValue(pickedAlbum('p1', 'p2'));
     let calls = 0;
     server.use(
-      http.post('/api/bunches/:bunchId/photos', () => {
+      http.post('/api/bunches/:bunchId/photos', async ({ request }) => {
         calls += 1;
-        // 첫 요청은 응답이 끊기고(서버에는 저장됨), 다시 시도하면 이미 있다고 응답
-        return calls === 1
-          ? fail(503, 'PHOTO_007')
-          : ok({ photoId: 7_300, result: 'ALREADY_UPLOADED' });
+        if (calls !== 1) return undefined;
+        // 첫 사진은 서버가 저장까지 마친 뒤 연결이 끊김
+        const saved = await getResponse(photoHandlers, request.clone());
+        expect(saved?.ok).toBe(true);
+        return HttpResponse.error();
       }),
     );
+    const before = photoCount();
     const { result } = render();
 
     await act(() => result.current.start('album'));
-    const [, options] = lastToast() ?? [];
+    const [message, options] = lastToast() ?? [];
+    expect(message).toBe('1장을 추가했어요. 1장은 올리지 못했어요.');
+    expect(photoCount()).toBe(before + 2);
+
     act(() => options?.action?.onClick());
     await waitFor(() => expect(toastSpy).toHaveBeenCalledTimes(2));
 
     expect(lastToast()).toEqual(['1장의 사진을 사진함에 추가했어요.', undefined]);
+    // 응답을 받은 사진은 다시 보내지 않고, 끊긴 사진도 두 장이 되지 않음
+    expect(calls).toBe(3);
+    expect(photoCount()).toBe(before + 2);
+  });
+});
+
+describe('usePhotoUpload 결과 기록', () => {
+  const finished = () =>
+    captureProductEvent.mock.calls.filter(([event]) => event === 'photo_upload_finished');
+
+  it('전부 실패해도 결과를 남기고, 다시 시도한 묶음은 구분한다', async () => {
+    bridge.pickGalleryImages.mockResolvedValue(pickedAlbum('p1'));
+    server.use(
+      http.post('/api/bunches/:bunchId/photos', () => fail(503, 'PHOTO_007'), { once: true }),
+    );
+    const { result } = render();
+
+    await act(() => result.current.start('album'));
+    expect(captureProductEvent.mock.calls).toEqual([
+      ['photo_upload_finished', { added: 0, skipped: 0, failed: 1, retryable: 1, retried: 0 }],
+    ]);
+
+    act(() => lastToast()?.[1]?.action?.onClick());
+    await waitFor(() => expect(finished()).toHaveLength(2));
+    expect(finished()[1]?.[1]).toEqual({
+      added: 1,
+      skipped: 0,
+      failed: 0,
+      retryable: 0,
+      retried: 1,
+    });
+    expect(captureProductEvent).toHaveBeenCalledWith('photos_uploaded', { count: 1 });
+  });
+
+  it('선택을 취소하면 남기지 않는다', async () => {
+    bridge.pickGalleryImages.mockResolvedValue({ status: 'canceled' });
+    const { result } = render();
+
+    await act(() => result.current.start('album'));
+
+    expect(captureProductEvent).not.toHaveBeenCalled();
   });
 });
 

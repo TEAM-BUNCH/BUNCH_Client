@@ -2,8 +2,8 @@
 
 import { toast } from '@app/design-system';
 import { useEffect } from 'react';
+import { CONTACT_URL } from '@/shared/constants/site';
 import { MY_MESSAGES } from '../../constants/messages';
-import { MY_CONTACT_URL } from '../../constants/paths';
 import { EMPTY_MY_PROFILE } from '../../lib/profile';
 import { usePrefetchNotificationSettings } from '../../queries/notifications';
 import { useMyProfile } from '../../queries/profile';
@@ -35,7 +35,7 @@ export function MyRoute() {
       </p>
       <MyScreen
         profile={profile ?? EMPTY_MY_PROFILE}
-        contactUrl={MY_CONTACT_URL}
+        contactUrl={CONTACT_URL}
         profileLoading={isPending}
         onLogout={(onError) => logout.mutate(undefined, { onError })}
       />

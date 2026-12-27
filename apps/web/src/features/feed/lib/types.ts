@@ -73,6 +73,10 @@ export type FeedAd = {
   picked: boolean;
   /** 콕 취소에 쓰는 콕 ID(콕하지 않았거나 응답 전이면 없음) */
   pinId?: number | undefined;
+  /** 현재 번치가 좋아요함 */
+  liked: boolean;
+  /** 좋아요한 번치 수(모든 번치가 같은 수) */
+  likeCount: number;
   /** 상세 「길찾기」로 앱 밖에서 여는 연결 링크(https만, 없으면 버튼 숨김) */
   linkUrl?: string | undefined;
 };

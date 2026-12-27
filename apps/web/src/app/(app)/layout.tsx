@@ -4,7 +4,7 @@ import { OverlayProvider } from 'overlay-kit';
 import { AppInstallGuide, AppOnlyGate } from '@/features/app-install-guide/components';
 import { AppUpdateDialog } from '@/features/app-update/components';
 import { AuthGate } from '@/features/auth/components/AuthGate';
-import { INTRO_PATH, LOGIN_PATH } from '@/features/auth/constants/paths';
+import { INTRO_PATH, LOGIN_PATH, SUSPENDED_PATH } from '@/features/auth/constants/paths';
 import { EARLY_SESSION_SCRIPT } from '@/features/auth/lib/earlySession';
 import { PushOpenNavigator } from '@/features/bunch-home/components/notifications/PushOpenNavigator';
 import { BUNCH_HOME_PATHS } from '@/features/bunch-home/constants/paths';
@@ -29,7 +29,7 @@ import { TabPendingSkeleton } from './TabPendingSkeleton';
 // OverlayProvider: `overlay.open()`으로 여는 모달·바텀시트를 그리는 자리(overlay-kit)
 // QueryProvider: 서버 상태 캐시(TanStack Query). 모달 안 화면도 쓰도록 OverlayProvider 바깥에 배치
 // NativeTabBarVisibility: iOS 쉘에서 탭 밖 화면을 여는 동안 시스템 탭 바 숨김(모든 화면에서 경로를 따라야 해 여기 배치)
-//   로그인 전 화면(인트로·로그인)은 auth 소유라 여기서 넘김: 그 화면에 오면 탭 화면을 끝냄
+//   로그인 전 화면(인트로·로그인)과 이용 제한 화면은 auth 소유라 여기서 넘김: 그 화면에 오면 탭 화면을 끝냄
 // NativeTabSync: iOS 쉘 탭 WebView 사이에서 내 정보(지금 번치·프로필) 변화를 알리고 받아 다시 받음(Query 안이어야 함)
 // PushOpenNavigator: iOS 쉘에서 푸시를 눌러 앱을 열면 알림 목록과 같은 화면으로(Query 안이어야 함)
 // KeyboardViewport: 키보드가 떠 있는 동안 앱 틀을 보이는 높이로 줄이고 iOS가 올린 문서를 되돌림(헤더가 상태 바 뒤로 밀리지 않게)
@@ -45,8 +45,8 @@ const DESTINATIONS = {
 };
 // 로그인 확인 중에 스켈레톤을 그리는 탭 첫 화면(TabPendingSkeleton, #664)
 const TAB_SKELETON_PATHS: readonly string[] = Object.values(MAIN_TAB_PATHS);
-// 로그아웃·탈퇴·세션 만료 뒤 도착하는 로그인 전 화면
-const SIGNED_OUT_PATHS = [INTRO_PATH, LOGIN_PATH];
+// 탭 화면을 끝내고 첫 WebView로 돌아갈 화면: 로그아웃·탈퇴·세션 만료 뒤의 로그인 전 화면과 회원 이용 제한 화면(1.6.1, 다른 화면에 들어갈 수 없음)
+const TAB_EXIT_PATHS = [INTRO_PATH, LOGIN_PATH, SUSPENDED_PATH];
 
 export default function AppLayout({
   children,
@@ -78,7 +78,7 @@ export default function AppLayout({
             </AuthGate>
           </AppFrame>
         </AppOnlyGate>
-        <NativeTabBarVisibility exitPaths={SIGNED_OUT_PATHS} />
+        <NativeTabBarVisibility exitPaths={TAB_EXIT_PATHS} />
         <NativeTabSync />
         <PushOpenNavigator />
         <KeyboardViewport />

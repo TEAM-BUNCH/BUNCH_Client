@@ -2,6 +2,7 @@ import { advertisementHandlers } from './advertisements';
 import { blockHandlers } from './blocks';
 import { bunchHomeHandlers } from './bunchHome';
 import { bunchOnboardingHandlers } from './bunchOnboarding';
+import { bunchSearchHandlers } from './bunchSearch';
 import { bundleEditHandlers } from './bundleEdit';
 import { bundleExitHandlers } from './bundleExit';
 import { bundlePhotoHandlers } from './bundlePhotos';
@@ -23,9 +24,13 @@ import { pushPreferenceHandlers } from './pushPreferences';
 import { recommendationHandlers } from './recommendations';
 import { reportHandlers } from './reports';
 import { sessionHandlers } from './session';
+import { suspensionGuardHandler, suspensionHandlers } from './suspension';
 import { termHandlers } from './terms';
 
 export const handlers = [
+  // 이용 제한된 회원은 예외 경로 밖 요청을 모두 거절하므로 가장 먼저 둠
+  suspensionGuardHandler,
+  ...suspensionHandlers,
   ...sessionHandlers,
   ...memberHandlers,
   ...memberProfileHandlers,
@@ -36,6 +41,7 @@ export const handlers = [
   ...placeHandlers,
   ...recommendationHandlers,
   ...bunchOnboardingHandlers,
+  ...bunchSearchHandlers,
   ...invitationHandlers,
   // 번들 목록·현황은 `/bundles/:id`보다 먼저 맞아야 해서(먼저 맞는 handler 사용) 번들 handler 앞에 둠
   ...bunchHomeHandlers,

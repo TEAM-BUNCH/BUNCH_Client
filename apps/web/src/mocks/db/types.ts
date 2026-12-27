@@ -29,7 +29,11 @@ export type MockBunch = {
   profileVersion?: number;
   /** 멤버 구성 버전(역할 변경·내보내기·넘기기마다 1 올라감). 없으면 1 */
   membershipVersion?: number;
+  /** 번치 이용 제한(Swagger `BunchSuspensionNotice`) */
+  suspension?: MockBunchSuspension;
 };
+
+export type MockBunchSuspension = { endsAt?: string; permanent: boolean };
 
 export type MockMembership = {
   bunchId: number;
@@ -200,6 +204,12 @@ export type MockKok = {
 /** 번치 공동 좋아요(번치 명의, 같은 번치 멤버가 함께 씀) */
 export type MockLike = { bunchId: number; bundleId: number };
 
+/** BUNCH SPOT 좋아요(번치 명의, 한 번치가 광고 하나에 한 번, 6.1.5 로직 6) */
+export type MockAdLike = { bunchId: number; advertisementId: number };
+
+/** 번치 검색의 최근 검색(사용자 + 지금 번치 단위, 서버 PR TEAM-BUNCH/BUNCH_Server#336). 소속 번치가 없으면 저장하지 않음 */
+export type MockRecentSearch = { viewerBunchId: number; bunchId: number; usedAt: string };
+
 /** 발행 번들의 소셜 댓글·답글(참여 멤버 코멘트 `MockBundleComment`와 별개, 명세 014~017) */
 export type MockSocialComment = {
   id: number;
@@ -214,11 +224,21 @@ export type MockSocialComment = {
   deleted: boolean;
 };
 
+/** 내 회원 이용 제한(Swagger `GET /members/me/suspension` 모양). 시각은 UTC ISO-8601(Z), 기간제 endsAt은 N일째 23:59:59 KST, 영구는 null */
+export type MockSuspension = {
+  type: 'TEMPORARY' | 'PERMANENT';
+  reason: MockReport['reason'];
+  startedAt: string;
+  endsAt: string | null;
+};
+
 /** 이 브라우저의 로그인·가입 상태(`GET /members/me/onboarding`의 근거) */
 export type MockSession = {
   loggedIn: boolean;
   signupStatus: 'IN_PROGRESS' | 'COMPLETED';
   termsAccepted: boolean;
+  /** 이용 제한 중이면 그 정보. 없으면(옛 저장 DB 포함) 제한 아님 */
+  suspension?: MockSuspension | null;
 };
 
 export type MockDbState = {
@@ -237,8 +257,10 @@ export type MockDbState = {
   koks: MockKok[];
   /** 내가 숨긴 광고(사용자 단위) */
   hiddenAdIds: number[];
+  adLikes: MockAdLike[];
   /** 마지막에 준 콕 ID(지운 콕의 ID를 새 콕에 다시 주지 않게) */
   lastKokId: number;
   socialComments: MockSocialComment[];
   notifications: MockNotification[];
+  recentSearches: MockRecentSearch[];
 };

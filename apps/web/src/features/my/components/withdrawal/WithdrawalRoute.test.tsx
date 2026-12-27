@@ -4,8 +4,9 @@ import { configure, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MemberRole } from '@/mocks/db/types';
 import { mockDb } from '@/mocks/db';
-import { MOCK_MEMBER_IDS } from '@/mocks/db/seed';
+import { MOCK_MEMBER_IDS, MOCK_SUSPENDED_BUNCH_IDS } from '@/mocks/db/seed';
 import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
@@ -34,6 +35,8 @@ beforeEach(() => {
   vi.mocked(reloadTo).mockClear();
   vi.mocked(toast).mockClear();
   vi.mocked(authorizeApple).mockReset();
+  // 이 파일의 기본값은 메인 관리자인 번치가 없음(이용 제한 번치는 따로 확인)
+  setMyRoleInSuspendedBunches('MEMBER');
 });
 
 /** 가짜 DB에서 내가 시연 번치 두 곳의 메인 관리자가 되게 함(원래 메인 관리자는 공동 관리자로) */
@@ -51,11 +54,23 @@ const makeMeOwner = () =>
     ),
   }));
 
+/** 내 역할을 이용 제한 번치(시드: 큐시즘 밋업은 멤버 3명, 홍대 먹짱은 나 혼자, 둘 다 내가 메인 관리자)에서 바꿈 */
+const setMyRoleInSuspendedBunches = (role: MemberRole) =>
+  mockDb.update((state) => ({
+    ...state,
+    memberships: state.memberships.map((membership) =>
+      membership.memberId === MOCK_MEMBER_IDS.me &&
+      (membership.bunchId === MOCK_SUSPENDED_BUNCH_IDS.owner ||
+        membership.bunchId === MOCK_SUSPENDED_BUNCH_IDS.alone)
+        ? { ...membership, role }
+        : membership,
+    ),
+  }));
+
 // 탈퇴 뒤 BFF 로그아웃: ky afterResponse hook이 빈 본문 응답을 복제하면 happy-dom 스트림 오류(실제 브라우저는 무관), 본문 있는 200으로 대신
 const allowLogout = () => server.use(http.post('/api/auth/logout', () => HttpResponse.json({})));
 
 const renderScreen = (hasOwnedBunch = false) => {
-  // 가짜 DB 기본값은 메인 관리자인 번치가 없음
   if (hasOwnedBunch) makeMeOwner();
   return render(<WithdrawalRoute />, { wrapper: createQueryWrapper() });
 };
@@ -303,6 +318,17 @@ describe('WithdrawalRoute', () => {
 
     expect(push).toHaveBeenCalledWith('/my/withdrawal/transfer');
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  });
+
+  it('이용 제한된 번치라도 다른 멤버가 있는 번치의 메인 관리자면 권한 이전 안내를 띄운다', async () => {
+    setMyRoleInSuspendedBunches('OWNER');
+    renderScreen();
+
+    await agreeAndNext();
+
+    expect(
+      await screen.findByRole('alertdialog', { name: '관리자로 있는 번치가 있어요' }),
+    ).toBeInTheDocument();
   });
 
   it('Strict Mode에서도 「다음」을 누르면 창이 열린다', async () => {

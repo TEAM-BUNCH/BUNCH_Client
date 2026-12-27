@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import { useEffect, useRef, useState } from 'react';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import type { CardRenderer } from './cardRenderer';
 import {
   advanceDrift,

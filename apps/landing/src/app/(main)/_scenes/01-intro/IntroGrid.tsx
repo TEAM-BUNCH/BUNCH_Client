@@ -1,4 +1,4 @@
-import { stagePx, type StageLayout } from '@/lib/stage';
+import { stagePx, type StageLayout } from '@/lib/stageLayout';
 import { getGridCells, getGridLines, GRID } from './gridLayout';
 
 // 프로토타입이 선을 긋기 시작하고 끝내는 화면 밖 좌표. 화면 안에서 그려지는 속도가 이 길이로 정해짐

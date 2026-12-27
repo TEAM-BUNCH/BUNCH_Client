@@ -3,6 +3,7 @@ import { bffApi, requestData } from '@/shared/api/client/bffApi';
 import { requireWireId } from '@/shared/api/client/ids';
 import { advertisementSchema } from '../model/feed';
 import { kokSchema } from '../model/kok';
+import { adLikeResponseSchema } from '../model/like';
 
 /** BUNCH SPOT 상세(명세 024 광고 조회, 6.1.8). 노출이 끝났거나 숨긴 광고는 404 */
 export const getAd = (adId: string, signal?: AbortSignal) =>
@@ -20,6 +21,17 @@ export const pinAd = (adId: string) =>
     bffApi.put(`feed/advertisements/${requireWireId(adId, 'invalid advertisement')}/pin`),
     kokSchema,
     'pin advertisement',
+  );
+
+const adLikePath = (adId: string) =>
+  `feed/advertisements/${requireWireId(adId, 'invalid advertisement')}/like`;
+
+/** 지금 번치 명의로 광고 좋아요를 켜거나 끔(6.1.5 로직 6). 같은 요청을 반복해도 결과가 같음. 서버 API가 없어 가짜 서버 경로 */
+export const setAdLike = (adId: string, liked: boolean) =>
+  requestData(
+    liked ? bffApi.put(adLikePath(adId)) : bffApi.delete(adLikePath(adId)),
+    adLikeResponseSchema,
+    liked ? 'like advertisement' : 'unlike advertisement',
   );
 
 /** 광고 숨기기(명세 023, 사용자 단위). 숨긴 광고는 서버가 피드에서 뺌 */

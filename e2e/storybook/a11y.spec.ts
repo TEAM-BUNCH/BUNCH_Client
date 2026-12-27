@@ -169,6 +169,42 @@ for (const [title, ids] of byTitle) {
   });
 }
 
+// 검색창 포커스 테두리를 실제 CSS로 확인. Storybook엔 web `InputModality`가 없어 포인터 상태는 html 속성을 직접 붙임
+test.describe('SearchField 포커스 테두리', () => {
+  const form = (page: Page) => page.locator('form[role="search"]');
+  const outline = (page: Page) =>
+    form(page).evaluate((element) => {
+      const { outlineStyle, outlineWidth } = getComputedStyle(element);
+      return { outlineStyle, outlineWidth };
+    });
+
+  test.beforeEach(async ({ page }) => {
+    await page.goto('/iframe.html?id=components-searchfield--default&viewMode=story');
+    await expect(form(page)).toBeVisible();
+  });
+
+  test('키보드로 포커스하면 1px 테두리를 보인다', async ({ page }) => {
+    await page.keyboard.press('Tab');
+    await expect(form(page).locator('input')).toBeFocused();
+    expect(await outline(page)).toEqual({ outlineStyle: 'solid', outlineWidth: '1px' });
+  });
+
+  test('터치·마우스 상태로 포커스하면 테두리를 숨긴다', async ({ page }) => {
+    await page.evaluate(() => document.documentElement.setAttribute('data-input', 'pointer'));
+    await form(page).locator('input').click();
+    await expect(form(page).locator('input')).toBeFocused();
+    expect((await outline(page)).outlineStyle).toBe('none');
+  });
+
+  test('강제 색상 모드면 터치·마우스 상태여도 2px 테두리를 보인다', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await page.evaluate(() => document.documentElement.setAttribute('data-input', 'pointer'));
+    await form(page).locator('input').click();
+    await expect(form(page).locator('input')).toBeFocused();
+    expect(await outline(page)).toEqual({ outlineStyle: 'solid', outlineWidth: '2px' });
+  });
+});
+
 // 요소의 상자에 ::before가 밖으로 넓힌 만큼을 더한 짧은 변(px)
 const touchSize = (page: Page, target: unknown) =>
   page.locator((target as string[]).join(' ')).evaluate((element) => {

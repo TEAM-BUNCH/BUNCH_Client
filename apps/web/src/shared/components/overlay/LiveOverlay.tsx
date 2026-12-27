@@ -18,6 +18,8 @@ export function LiveOverlay({
   live: boolean;
   render: () => ReactNode;
 }) {
+  // React Compiler가 `render()` 결과를 `render`가 같으면 재사용해 열린 창이 갱신되지 않아 이 컴포넌트만 제외
+  'use no memo';
   useSyncExternalStore(live ? store.subscribe : ignore, live ? store.getVersion : fixedVersion);
   return render();
 }

@@ -53,11 +53,26 @@ export const kokOf = (
       kok.externalId === place.externalId,
   );
 
+/** 광고 좋아요 수(누른 번치 수, 모든 번치가 같은 수)와 지금 번치의 좋아요 여부(6.1.5 로직 6) */
+export const adLikeOf = (state: MockDbState, viewer: number | undefined, adId: number) => {
+  const likes = state.adLikes.filter((like) => like.advertisementId === adId);
+  return {
+    likeCount: likes.length,
+    likedByCurrentBunch: viewer !== undefined && likes.some((like) => like.bunchId === viewer),
+  };
+};
+
 /** 광고 응답(콕 여부는 지금 번치가 같은 장소를 콕했는지, 번들에서 콕한 것도) */
 export const adResponse = (state: MockDbState, ad: (typeof MOCK_ADS)[number]) => {
   const viewer = viewerBunchId(state);
   const kok = viewer === undefined ? undefined : kokOf(state, viewer, ad.place);
-  return { ...ad, pinned: kok !== undefined, pinId: kok?.id ?? null, canPin: viewer !== undefined };
+  return {
+    ...ad,
+    pinned: kok !== undefined,
+    pinId: kok?.id ?? null,
+    canPin: viewer !== undefined,
+    ...adLikeOf(state, viewer, ad.id),
+  };
 };
 
 type Cursor = { anchor: string; offset: number; context: string };

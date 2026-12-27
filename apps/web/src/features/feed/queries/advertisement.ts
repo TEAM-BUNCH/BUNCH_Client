@@ -1,13 +1,17 @@
 import type { z } from 'zod';
+import { isApiError } from '@app/api-core';
 import { toast } from '@app/design-system';
 import { type InfiniteData, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
 import { isWireId, toDomainId } from '@/shared/api/client/ids';
+import { readField } from '@/shared/lib/readField';
+import { sharedKeys } from '@/shared/query/keys';
 import type { advertisementSchema, FeedPage } from '../model/feed';
-import { hideAd, pinAd, recordAdClick, recordAdImpression } from '../api/advertisement';
+import { hideAd, pinAd, recordAdClick, recordAdImpression, setAdLike } from '../api/advertisement';
 import { unpinPlace } from '../api/kok';
 import { FEED_MESSAGES } from '../constants/messages';
 import { markAdHidden } from '../lib/hiddenAds';
+import { toggledLike, type LikeState } from '../lib/likeCache';
 import { feedKeys } from './keys';
 import { isAlreadyUnpinned, KOK_KEY, KOK_SCOPE, refreshKoksWhenIdle } from './kok';
 
@@ -19,28 +23,39 @@ export type AdKokVariables = { adId: string; viewerId: string | null } & (
 type AdKok = { pinned: boolean; pinId: number | null };
 type AdResponse = z.infer<typeof advertisementSchema>;
 
+type AdPatch = Partial<AdResponse> | ((_ad: AdResponse) => Partial<AdResponse>);
+const applyPatch = (ad: AdResponse, next: AdPatch) => ({
+  ...ad,
+  ...(typeof next === 'function' ? next(ad) : next),
+});
+
 // 같은 광고가 여러 자리에 와서 그 광고의 모든 자리를 함께 바꿈
-const patchAd = (data: InfiniteData<FeedPage> | undefined, adId: string, next: Partial<AdKok>) =>
+const patchAd = (data: InfiniteData<FeedPage> | undefined, adId: string, next: AdPatch) =>
   data && {
     ...data,
     pages: data.pages.map((page) => ({
       ...page,
       items: page.items.map((item) =>
         'advertisement' in item && toDomainId(item.advertisement.id) === adId
-          ? { ...item, advertisement: { ...item.advertisement, ...next } }
+          ? { ...item, advertisement: applyPatch(item.advertisement, next) }
           : item,
       ),
     })),
   };
 
-const readAd = (data: InfiniteData<FeedPage> | undefined, adId: string): AdKok | undefined =>
+const feedAdOf = (data: InfiniteData<FeedPage> | undefined, adId: string) =>
   data?.pages
     .flatMap((page) => page.items)
     .flatMap((item) =>
       'advertisement' in item && toDomainId(item.advertisement.id) === adId
-        ? [{ pinned: item.advertisement.pinned, pinId: item.advertisement.pinId ?? null }]
+        ? [item.advertisement]
         : [],
     )[0];
+
+const readAd = (data: InfiniteData<FeedPage> | undefined, adId: string): AdKok | undefined => {
+  const ad = feedAdOf(data, adId);
+  return ad && { pinned: ad.pinned, pinId: ad.pinId ?? null };
+};
 
 /**
  * 광고 장소 콕하기·콕 취소(명세 022·009). 누르면 피드 캐시와 BUNCH SPOT 상세 캐시의 그 광고를 함께 바로 바꾸고, 실패하면 각 캐시를 제 값으로 되돌리고 알림
@@ -123,6 +138,131 @@ export const useAdKokMutation = () => {
         });
       }
       return refreshKoksWhenIdle(queryClient, vars.viewerId);
+    },
+  });
+};
+
+/** viewerId: 누른 시점의 화면 명의(요청 중 명의가 바뀌어도 그 요청의 캐시만 다룸) */
+export type AdLikeVariables = { adId: string; liked: boolean; viewerId: string | null };
+// 캐시마다 되돌릴 값(피드 카드와 상세가 어긋나 있어도 각자 누르기 전 값으로)
+type AdLikeBase = { feed: LikeState | undefined; spot: LikeState | undefined };
+
+const AD_LIKE_KEY = ['ad-like'] as const;
+// 같은 scope의 요청은 순서대로 하나씩 보냄(연타해도 서버에 마지막 누른 값이 남음, 번들 좋아요와 같음)
+const AD_LIKE_SCOPE = { id: 'ad-like' };
+// 연달아 누르는 동안 되돌릴 기준(첫 요청 직전 값, 앞선 요청이 성공하면 그 응답)을 명의·광고마다 보관
+const confirmedAdLikes = new Map<string, AdLikeBase>();
+// 연달아 누른 요청 중 하나라도 상세를 받는 중에 멈췄으면, 마지막 요청이 끝난 뒤 한 번 다시 받음(앞 요청 끝에 받으면 뒤에 누른 값을 옛 값이 덮음)
+const refetchSpotAfterLikes = new Set<string>();
+
+const adLikeKey = ({ viewerId, adId }: AdLikeVariables) => `${viewerId ?? '-'}:${adId}`;
+const likeStateOf = (ad: AdResponse): LikeState => ({
+  likedByCurrentBunch: ad.likedByCurrentBunch ?? false,
+  likeCount: ad.likeCount ?? 0,
+});
+const likeOfAd = (ad: AdResponse | undefined) => ad && likeStateOf(ad);
+
+/**
+ * BUNCH SPOT 좋아요(지금 번치 명의, 6.1.5 상세 6·로직 6, 6.1.8 상세 동작 7). 누르면 피드 캐시(같은 광고의 모든 자리)와 상세 캐시를 함께 바로 바꾸고 서버에 보냄
+ * 마지막 요청이 실패하면 캐시마다 기준값으로 되돌리고 공통 토스트(`meta.errorMessage`), 앞선 결과는 뒤에 누른 값을 덮지 않음(번들 좋아요 useBundleLikeMutation과 같은 규칙)
+ * 응답 값으로 확정해 같은 번치의 다른 멤버가 그사이 누른 값에도 맞춤. 누를 때 받는 중이던 피드·상세는 멈추고, 피드는 다시 받지 않음. 상세는 누를 때 받던 중이었거나 마지막 요청이 끝날 때 받는 중이면(요청 중에 새로 시작한 받기는 멈추고) 마지막 요청 뒤 다시 받음
+ */
+export const useAdLikeMutation = () => {
+  const queryClient = useQueryClient();
+  const feedKey = (vars: AdLikeVariables) => feedKeys.list(vars.viewerId);
+  const spotKey = (vars: AdLikeVariables) => feedKeys.spot(vars.adId, vars.viewerId);
+  const writeFeed = (vars: AdLikeVariables, next: AdPatch) =>
+    queryClient.setQueryData<InfiniteData<FeedPage>>(feedKey(vars), (data) =>
+      patchAd(data, vars.adId, next),
+    );
+  const writeSpot = (vars: AdLikeVariables, next: AdPatch) =>
+    queryClient.setQueryData<AdResponse>(spotKey(vars), (data) => data && applyPatch(data, next));
+  const write = (vars: AdLikeVariables, next: AdPatch) => {
+    writeFeed(vars, next);
+    writeSpot(vars, next);
+  };
+  const read = (vars: AdLikeVariables): AdLikeBase => ({
+    feed: likeOfAd(
+      feedAdOf(queryClient.getQueryData<InfiniteData<FeedPage>>(feedKey(vars)), vars.adId),
+    ),
+    spot: likeOfAd(queryClient.getQueryData<AdResponse>(spotKey(vars))),
+  });
+  // 같은 명의·광고로 아직 끝나지 않은 요청 수(이 요청 포함)
+  const pendingFor = (vars: AdLikeVariables) =>
+    queryClient.isMutating({
+      mutationKey: AD_LIKE_KEY,
+      predicate: (mutation) => {
+        const other = mutation.state.variables;
+        return (
+          readField(other, 'adId') === vars.adId && readField(other, 'viewerId') === vars.viewerId
+        );
+      },
+    });
+  const invalidateViewer = (vars: AdLikeVariables) => {
+    void queryClient.invalidateQueries({ queryKey: sharedKeys.me() });
+    void queryClient.invalidateQueries({ queryKey: feedKeys.lists() });
+    void queryClient.invalidateQueries({ queryKey: feedKeys.spotAll(vars.adId) });
+  };
+
+  return useMutation({
+    mutationKey: AD_LIKE_KEY,
+    scope: AD_LIKE_SCOPE,
+    mutationFn: ({ adId, liked }: AdLikeVariables) => setAdLike(adId, liked),
+    meta: { errorMessage: FEED_MESSAGES.likeFailed },
+    onMutate: (vars) => {
+      // 누르기 전에 시작한 피드·상세 받기를 멈춤(늦게 온 옛 값이 바꾼 값을 덮지 않게, 번들 좋아요 useBundleLikeMutation과 같음)
+      // 멈춘 받기는 그 자리에서 이전 캐시로 돌아가 바로 아래 낙관적 값이 덮이지 않음. 다음 쪽 받기도 멈추며, 다시 스크롤 끝에 닿으면 받음
+      // 상세를 받는 중이었으면 마지막 요청이 끝난 뒤 다시 받음(사진·소개글 등 나머지가 옛 캐시로 남지 않게)
+      if (queryClient.isFetching({ queryKey: spotKey(vars), exact: true }) > 0) {
+        refetchSpotAfterLikes.add(adLikeKey(vars));
+      }
+      void queryClient.cancelQueries({ queryKey: feedKey(vars), exact: true });
+      void queryClient.cancelQueries({ queryKey: spotKey(vars), exact: true });
+      // 연달아 누른 첫 요청이면 누르기 전 값을 되돌릴 기준으로 남김
+      if (!confirmedAdLikes.has(adLikeKey(vars))) confirmedAdLikes.set(adLikeKey(vars), read(vars));
+      write(vars, (ad) => toggledLike(likeStateOf(ad), vars.liked));
+    },
+    onError: (error, vars) => {
+      if (pendingFor(vars) > 1) return;
+      const base = confirmedAdLikes.get(adLikeKey(vars));
+      confirmedAdLikes.delete(adLikeKey(vars));
+      if (base?.feed) writeFeed(vars, base.feed);
+      if (base?.spot) writeSpot(vars, base.spot);
+      // 노출 종료·숨김·번치 상태(403·404·409)는 화면의 전제가 낡은 것이라 명의·피드·상세를 다시 받음(상세는 「볼 수 없음」이면 떠남)
+      if (isApiError(error) && [403, 404, 409].includes(error.status ?? 0)) invalidateViewer(vars);
+    },
+    onSuccess: (saved, vars) => {
+      const pending = pendingFor(vars);
+      // 서버의 지금 번치가 화면 명의와 다르면(다른 기기에서 전환) 명의와 목록을 다시 받음
+      if (
+        (saved.currentBunchId == null ? null : toDomainId(saved.currentBunchId)) !==
+        (vars.viewerId && isWireId(vars.viewerId) ? vars.viewerId : null)
+      ) {
+        if (pending <= 1) confirmedAdLikes.delete(adLikeKey(vars));
+        invalidateViewer(vars);
+        return;
+      }
+      const like = { likedByCurrentBunch: saved.likedByCurrentBunch, likeCount: saved.likeCount };
+      // 뒤 요청이 남았으면 화면은 그대로 두고, 그 요청이 실패할 때 되돌릴 기준만 이 응답으로
+      if (pending > 1) {
+        confirmedAdLikes.set(adLikeKey(vars), { feed: like, spot: like });
+        return;
+      }
+      confirmedAdLikes.delete(adLikeKey(vars));
+      write(vars, like);
+    },
+    onSettled: (_data, _error, vars) => {
+      if (pendingFor(vars) > 1) return;
+      const stopped = refetchSpotAfterLikes.delete(adLikeKey(vars));
+      // 요청 중에 새로 시작한 상세 받기(누른 뒤 상세에 들어감, 카드에 닿아 미리 받기 등)는 좋아요 반영 전 값일 수 있어 멈추고 다시 받음
+      const fetchingNow = queryClient.isFetching({ queryKey: spotKey(vars), exact: true }) > 0;
+      if (!stopped && !fetchingNow) return;
+      // 상세 화면이 없는 미리 받기도 멈추고 다시 받음('all'). 들어갈 때는 받은 지 1초 안이면 다시 받지 않아 옛 값이 남을 수 있어서
+      void queryClient.invalidateQueries({
+        queryKey: spotKey(vars),
+        exact: true,
+        refetchType: 'all',
+      });
     },
   });
 };

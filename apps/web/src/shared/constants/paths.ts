@@ -6,6 +6,8 @@ export const APP_PATHS = {
   bunch: '/bunch',
   /** 번치 홈의 「작성 중인 번들」 탭 */
   bunchDrafts: '/bunch?tab=drafts',
+  /** 번치 검색(기능명세서 6.4). 피드 헤더의 검색 아이콘에서 들어감 */
+  bunchSearch: '/bunches/search',
   my: '/my',
   login: '/login',
   createBunch: '/onboarding/create',

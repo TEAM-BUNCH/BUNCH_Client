@@ -242,6 +242,42 @@ describe('Dialog', () => {
     // 내용의 버튼은 다이얼로그를 닫지 않음
     expect(screen.getByRole('alertdialog')).toBeTruthy();
   });
+
+  it('shows a link button below the actions without confirming or closing (Text Link)', async () => {
+    const onLink = vi.fn();
+    const onConfirm = vi.fn();
+    const onOpenChange = vi.fn();
+    render(
+      <ConfirmDialog
+        open
+        onOpenChange={onOpenChange}
+        title="이용이 제한된 번치예요"
+        cancelLabel="번치 나가기"
+        confirmLabel="확인"
+        onConfirm={onConfirm}
+        link={{ label: '문의하기', onClick: onLink }}
+      />,
+    );
+
+    const confirm = await screen.findByRole('button', { name: '확인' });
+    const link = screen.getByRole('button', { name: '문의하기' });
+    expect(confirm.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(link.className.split(' ')).toContain('underline');
+    fireEvent.click(link);
+    expect(onLink).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it('draws no link button unless one is given', async () => {
+    render(<Example />);
+    openDialog();
+    await screen.findByRole('alertdialog');
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      '취소',
+      '적용',
+    ]);
+  });
 });
 
 describe('ActionDialog', () => {

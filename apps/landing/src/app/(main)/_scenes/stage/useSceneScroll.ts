@@ -3,8 +3,8 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { useCallback, useRef, type RefObject } from 'react';
-import type { StageLayout } from '@/lib/stage';
-import { STAGE_QUERY } from '@/constants/stage';
+import type { StageLayout } from '@/lib/stageLayout';
+import { MEDIA_QUERY } from '@/constants/mediaQuery';
 import { getScrollSegments } from '@/lib/scrollPace';
 import { createIntroTimeline } from '../01-intro/introTimeline';
 import { createCarouselTimeline } from '../02-carousel/carouselTimeline';
@@ -14,13 +14,14 @@ import { createVideoTimeline } from '../05-video/videoTimeline';
 import { createFeatureTimeline } from '../06-features/featureTimeline';
 import { createBundleTimeline } from '../07-steps/bundleTimeline';
 import { createDailyTimeline } from '../08-daily/dailyTimeline';
+import { createPeopleTimeline } from '../09-people/peopleTimeline';
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 // Lenis만 쓰면 휠 한 칸마다 장면 속도가 튀므로 scrub으로 한 번 더 고르게 함
 // 멈추기까지의 시간은 프로토타입(남은 거리를 초당 4.5배 속도로 따라감)과 비슷한 값
 const WHEEL_LERP = 0.1;
-const SCRUB_SECONDS = 0.6;
+const SCRUB_SECONDS = 0.5;
 
 const startSmoothWheel = () => {
   const lenis = new Lenis({ lerp: WHEEL_LERP });
@@ -46,7 +47,7 @@ export function useSceneScroll(rootRef: RefObject<HTMLElement | null>, layout: S
       const root = rootRef.current;
       if (!root || !layout) return;
 
-      const isTouch = window.matchMedia(STAGE_QUERY.touch).matches;
+      const isTouch = window.matchMedia(MEDIA_QUERY.touch).matches;
       const scene = gsap
         .timeline({ paused: true })
         .add(createIntroTimeline(root, layout), 0)
@@ -56,7 +57,8 @@ export function useSceneScroll(rootRef: RefObject<HTMLElement | null>, layout: S
         .add(createVideoTimeline(root, layout), 0)
         .add(createFeatureTimeline(root, layout), 0)
         .add(createBundleTimeline(root, layout), 0)
-        .add(createDailyTimeline(root, layout), 0);
+        .add(createDailyTimeline(root, layout), 0)
+        .add(createPeopleTimeline(root, layout), 0);
       sceneRef.current = scene;
       const scroll = gsap.timeline({
         defaults: { ease: 'none', immediateRender: false },

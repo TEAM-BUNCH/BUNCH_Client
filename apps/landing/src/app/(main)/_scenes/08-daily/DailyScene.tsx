@@ -1,5 +1,5 @@
 import Image from 'next/image';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { DAILY_CARDS, DESKTOP_BAR_TURN } from './dailyLayout';
 
 // 폰 이미지 원본 크기. PC는 시안 2배, 모바일은 시안 3배

@@ -1,0 +1,306 @@
+name: Landing Deploy
+
+# 운영 랜딩 배포(docs/workflows/landing-deployment.md). 구조는 Admin Deploy와 같음(토큰 job은 저장소 코드를 실행하지 않고, 빌드 job에는 토큰을 주지 않음)
+# 블루그린: 새 버전을 운영 주소 없이 올려 확인한 뒤에만 운영 주소 전환(실패하면 방문자는 이전 버전을 계속 봄)
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/landing/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/actions/setup/**'
+      - '.github/workflows/landing-deploy.yml'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 배포할 커밋·태그·브랜치(main에 있던 커밋만)
+        required: true
+        default: main
+        type: string
+
+concurrency:
+  group: landing-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # 같은 커밋의 main CI(Frontend CI)가 성공해야 배포. 이유와 방식은 Web Deploy의 wait-ci와 같음
+  wait-ci:
+    name: CI 결과 확인
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      sha: ${{ steps.check.outputs.sha }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          SHA: ${{ github.sha }}
+          REF: ${{ inputs.ref }}
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            case "$REF" in
+              *[!A-Za-z0-9._/-]* | *..* | '') echo "ref 형식이 올바르지 않습니다: $REF"; exit 1 ;;
+            esac
+            SHA=$(gh api "repos/$GITHUB_REPOSITORY/commits/$REF" --jq .sha) || { echo "ref를 찾지 못했습니다: $REF"; exit 1; }
+          fi
+          # 빈 값이면 아래 조회가 커밋 필터 없이 돌아 다른 커밋의 CI로 통과할 수 있어 전체 SHA만 받음
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "커밋을 확인하지 못했습니다: $SHA"; exit 1; }
+          for _ in $(seq 1 70); do
+            result=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow 'Frontend CI' --commit "$SHA" --event push \
+              --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"' || echo 'retry')
+            case "$result" in
+              'completed success') echo "CI 성공: $SHA"; echo "sha=$SHA" >> "$GITHUB_OUTPUT"; exit 0 ;;
+              completed*) echo "CI가 성공하지 않아 배포하지 않습니다: $result"; exit 1 ;;
+              'null null')
+                if [ "$EVENT" = workflow_dispatch ]; then
+                  echo "이 커밋의 push CI 기록이 없어 배포하지 않습니다: $SHA"; exit 1
+                fi ;;
+            esac
+            sleep 30
+          done
+          echo "CI 결과를 기다리다 시간이 지났습니다."; exit 1
+
+  settings:
+    name: 프로젝트 확인
+    needs: wait-ci
+    if: ${{ !cancelled() && needs.wait-ci.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_LANDING_PROJECT_ID }}
+    steps:
+      - name: secret 확인
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          test -n "$VERCEL_ORG_ID" || { echo "VERCEL_ORG_ID secret이 없습니다."; exit 1; }
+          test -n "$VERCEL_PROJECT_ID" || { echo "VERCEL_LANDING_PROJECT_ID secret이 없습니다."; exit 1; }
+          test -n "$VERCEL_TOKEN" || { echo "VERCEL_TOKEN secret이 없습니다."; exit 1; }
+
+      # 다른 프로젝트 ID가 들어가도 그 프로젝트(예: web 운영, 랜딩 미리보기)에 올라가지 않게 이름으로 확인
+      - name: 운영 프로젝트 확인
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          EXPECTED_PROJECT_NAME: bunch-landing
+        run: |
+          node -e '
+            const { VERCEL_TOKEN, VERCEL_PROJECT_ID, VERCEL_ORG_ID, EXPECTED_PROJECT_NAME } = process.env;
+            fetch("https://api.vercel.com/v9/projects/" + VERCEL_PROJECT_ID + "?teamId=" + VERCEL_ORG_ID, {
+              headers: { Authorization: "Bearer " + VERCEL_TOKEN },
+            })
+              .then(async (res) => {
+                if (!res.ok) throw new Error("프로젝트 조회 실패(HTTP " + res.status + ")");
+                const { name } = await res.json();
+                if (name !== EXPECTED_PROJECT_NAME) throw new Error("운영 프로젝트가 아닙니다: " + name);
+              })
+              .catch((error) => { console.error(error.message); process.exit(1); });
+          '
+
+      # 저장소가 없는 폴더라 npm exec로 고정 버전 CLI만 실행. 환경 변수 파일은 넘기지 않음
+      - name: 프로젝트 설정 받기
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          npm exec --yes -- vercel@65.1.0 pull --yes --environment=production
+          find .vercel -type f ! -name project.json -delete
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vercel-project
+          path: .vercel/project.json
+          include-hidden-files: true
+          retention-days: 1
+
+  build:
+    name: 빌드
+    needs: [wait-ci, settings]
+    if: ${{ !cancelled() && needs.settings.result == 'success' && needs.wait-ci.outputs.sha != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.wait-ci.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      # 저장소 코드를 실행하기 전에 리뷰를 거쳐 main에 들어온 커밋인지 확인
+      - name: main 커밋 확인
+        run: |
+          git merge-base --is-ancestor HEAD origin/main || { echo "main에 없는 커밋입니다."; exit 1; }
+
+      - name: 변조 가드
+        run: node turbo/workflows/check-suspicious.mjs
+
+      - name: 의존성 설치
+        uses: ./.github/actions/setup
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: vercel-project
+          path: .vercel
+
+      # 검색 등록 확인 값은 선택(비우면 태그 없음). 넣었으면 영문·숫자·-·_만
+      - name: 공개 변수 확인
+        env:
+          GOOGLE_SITE_VERIFICATION: ${{ vars.LANDING_GOOGLE_SITE_VERIFICATION }}
+          NAVER_SITE_VERIFICATION: ${{ vars.LANDING_NAVER_SITE_VERIFICATION }}
+        run: |
+          for value in "$GOOGLE_SITE_VERIFICATION" "$NAVER_SITE_VERIFICATION"; do
+            [[ -z "$value" || "$value" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "검색 등록 확인 변수 형식이 올바르지 않습니다(GitHub environment production)."; exit 1; }
+          done
+
+      # --standalone: 배포 job에는 저장소가 없으므로 함수가 쓰는 파일을 결과물 안에 복사(랜딩 미리보기와 같음)
+      - name: 빌드
+        env:
+          # 운영 배포만 검색에 노출(src/constants/site.ts IS_INDEXABLE)
+          SITE_INDEXING: enabled
+          GOOGLE_SITE_VERIFICATION: ${{ vars.LANDING_GOOGLE_SITE_VERIFICATION }}
+          NAVER_SITE_VERIFICATION: ${{ vars.LANDING_NAVER_SITE_VERIFICATION }}
+          # 피드백 위젯은 미리보기 전용이라 운영 빌드에는 넣지 않음(docs/workflows/admin-feedback.md)
+          NEXT_PUBLIC_FEEDBACK_ENDPOINT: ''
+        run: pnpm dlx vercel@65.1.0 build --prod --standalone
+
+      - name: 결과물 구성 확인
+        run: |
+          test -d .vercel/output/static/_next || { echo "화면 결과물(_next)이 없습니다."; exit 1; }
+
+      - name: 결과물 묶기
+        run: tar -czf vercel-output.tgz -C .vercel output
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vercel-output
+          path: vercel-output.tgz
+          retention-days: 1
+
+  deploy:
+    name: 배포
+    needs: [wait-ci, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_LANDING_PROJECT_ID }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vercel-project
+          path: .vercel
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: vercel-output
+
+      # 빌드 job은 저장소 코드를 실행하므로 묶음을 믿지 않음. 검사 내용은 Web Deploy와 같음
+      - name: 결과물 검사 후 풀기
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, posixpath, tarfile
+          with tarfile.open('vercel-output.tgz') as tar:
+              members = tar.getmembers()
+              links = {m.name for m in members if m.issym()}
+              for m in members:
+                  parts = m.name.split('/')
+                  if m.name.startswith('/') or '..' in parts or parts[0] != 'output':
+                      raise SystemExit(f'예상 밖 경로: {m.name}')
+                  if not (m.isfile() or m.isdir() or m.issym()):
+                      raise SystemExit(f'허용하지 않는 종류: {m.name}')
+                  if any(m.name.startswith(link + '/') for link in links):
+                      raise SystemExit(f'링크를 거치는 경로: {m.name}')
+                  if m.issym():
+                      target = posixpath.normpath(posixpath.join(posixpath.dirname(m.name), m.linkname))
+                      if m.linkname.startswith('/') or not target.startswith('output/'):
+                          raise SystemExit(f'결과물 밖을 가리키는 링크: {m.name} -> {m.linkname}')
+              tar.extractall('.vercel', members=members, filter='data')
+          root = os.path.realpath('.vercel/output')
+          for path in pathlib.Path('.vercel/output').rglob('*'):
+              if path.is_symlink() and not os.path.realpath(path).startswith(root + os.sep):
+                  raise SystemExit(f'결과물 밖을 가리키는 링크: {path}')
+          for config in pathlib.Path('.vercel/output/functions').rglob('.vc-config.json'):
+              if 'filePathMap' in json.loads(config.read_text()):
+                  raise SystemExit(f'결과물 밖 파일을 가리키는 함수 설정: {config}')
+          PY
+
+      # 프로젝트 Root Directory(apps/landing)가 있는지 CLI가 확인하므로 빈 폴더만 만듦(저장소는 받지 않음)
+      - name: Root Directory 자리 만들기
+        run: mkdir -p apps/landing
+
+      # 그린: 새 버전을 올리되 운영 주소는 아직 연결하지 않음
+      - name: 새 버전 올리기
+        id: upload
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          out=$(npm exec --yes -- vercel@65.1.0 deploy --prebuilt --prod --skip-domain)
+          url=$(printf '%s\n' "$out" | tail -n 1)
+          [[ "$url" =~ ^https://[a-z0-9.-]+\.vercel\.app$ ]] || { echo "배포 URL 형식이 아닙니다: $url"; exit 1; }
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      # 새 버전에서 첫 화면이 열리고, 운영 빌드라 검색 수집이 열려 있는지 확인(미리보기 설정으로 빌드되면 검색에서 사라짐)
+      - name: 새 버전 확인
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          URL: ${{ steps.upload.outputs.url }}
+        run: |
+          npm exec --yes -- vercel@65.1.0 curl / --deployment "$URL" \
+            -- --fail --silent --show-error --output /dev/null --retry 3 --retry-all-errors
+          echo "통과: /"
+          robots=$(npm exec --yes -- vercel@65.1.0 curl /robots.txt --deployment "$URL" \
+            -- --fail --silent --show-error --retry 3 --retry-all-errors)
+          grep -qx 'Allow: /' <<< "$robots" || { echo "robots.txt가 수집을 막고 있습니다(SITE_INDEXING 확인)."; exit 1; }
+          echo "통과: /robots.txt"
+
+      - name: 운영 주소 전환
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          URL: ${{ steps.upload.outputs.url }}
+          REF: ${{ inputs.ref || github.ref_name }}
+          SHA: ${{ needs.wait-ci.outputs.sha }}
+        run: |
+          npm exec --yes -- vercel@65.1.0 promote "$URL" --yes
+          echo "운영 배포: $URL (ref: $REF, 커밋: $SHA)" >> "$GITHUB_STEP_SUMMARY"
+
+  # 배포할 때마다 네이버·Bing 등에 첫 페이지 재수집을 요청(IndexNow). 배포는 이미 끝났으므로 실패해도 경고만 남김
+  notify-search:
+    name: 검색 엔진 알림
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: IndexNow 보내기
+        env:
+          # 사이트에 공개하는 소유 확인 파일(apps/landing/public)이라 비밀값이 아님
+          INDEXNOW_FILE: bf5c37e47ac8e52ffd550691a1569a55.txt
+        run: |
+          id="${INDEXNOW_FILE%.txt}"
+          if [ "$(curl -fsS --max-time 20 --retry 3 --retry-all-errors "https://bunch.kr/$INDEXNOW_FILE")" != "$id" ]; then
+            echo "::warning::운영 주소에서 IndexNow 확인 파일을 읽지 못해 알리지 않았습니다."; exit 0
+          fi
+          body=$(jq -n --arg id "$id" --arg file "$INDEXNOW_FILE" \
+            '{host: "bunch.kr", key: $id, keyLocation: "https://bunch.kr/\($file)", urlList: ["https://bunch.kr/"]}')
+          for url in https://api.indexnow.org/indexnow https://searchadvisor.naver.com/indexnow; do
+            code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json; charset=utf-8' -d "$body" "$url") || true
+            case "$code" in
+              2*) echo "알림 성공: $url ($code)" ;;
+              *) echo "::warning::검색 엔진 알림 실패: $url ($code)" ;;
+            esac
+          done

@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
-import type { StageLayout } from '@/lib/stage';
+import type { StageLayout } from '@/lib/stageLayout';
 import { loadVideoFrames, type VideoFrames } from './videoFrames';
 import { getVideoTime, VIDEO_STEP } from './videoLayout';
 
