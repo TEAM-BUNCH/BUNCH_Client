@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 jobs:
-  # PR은 바뀐 경로로 돌릴 앱(admin·web)을 고름(옮긴 파일은 옛 경로도 보게 --no-renames). 공통 패키지·설정이 바뀌거나 push·수동 실행이면 둘 다(scripts/select-e2e-apps.mjs)
+  # PR은 바뀐 경로로 돌릴 앱(admin·web·landing)을 고름(옮긴 파일은 옛 경로도 보게 --no-renames). 공통 패키지·설정이 바뀌거나 push·수동 실행이면 admin·web, 랜딩은 자기 경로가 바뀐 PR만(scripts/select-e2e-apps.mjs)
   changes:
     name: E2E 대상 고르기
     runs-on: ubuntu-latest

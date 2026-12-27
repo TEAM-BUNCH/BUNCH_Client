@@ -20,6 +20,7 @@ import { StillPeopleScene } from '../09-people/PeopleScene';
 import { StillCtaScene } from '../10-cta/CtaScene';
 import { EdgeFade } from './EdgeFade';
 import { PhotoScenes } from './PhotoScenes';
+import { SceneOutline } from './SceneOutline';
 import { useSceneScroll } from './useSceneScroll';
 
 const SCROLL_LENGTH = {
@@ -91,6 +92,7 @@ export function Stage() {
           </div>
         </div>
       </div>
+      {!layout && <SceneOutline />}
       {/* 동작 줄이기에서는 장면을 스크롤로 잇지 않고 한 화면씩 차례로 놓음 */}
       {isStill &&
         layout &&
