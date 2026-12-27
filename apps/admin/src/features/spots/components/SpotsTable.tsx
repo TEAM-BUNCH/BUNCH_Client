@@ -100,10 +100,10 @@ export function SpotsTable({
           ))}
         </Table.Body>
       ) : rows === undefined || rows.length === 0 ? (
-        // 안내는 열 전체를 덮는 칸 하나(실패·0건 모두 명세 문구)
+        // grid-cols-1: 좁은 창에서 안내 행이 열 최소 폭만큼 표 밖으로 넘치는 것 방지
         <Table.Body>
-          <Table.Row variant="text">
-            <Table.Cell className="py-s16 gap-s2 col-span-full flex flex-col items-center text-center">
+          <Table.Row variant="text" className="grid-cols-1">
+            <Table.Cell className="py-s16 gap-s2 flex flex-col items-center text-center">
               {rows === undefined ? (
                 // 화면 읽기에는 화면의 상태 영역이 알려 여기 글자는 읽히지 않게
                 <ErrorRetry speech="hidden" onRetry={() => onRetry?.()} retrying={retrying} />
