@@ -24,3 +24,6 @@ export const SITE_OG_IMAGE = {
   height: 945,
   alt: `${SITE_NAME} ${SITE_SLOGAN}`,
 };
+
+/** 문의하기(7.5.1)로 여는 카카오톡 채널 */
+export const CONTACT_URL = 'https://pf.kakao.com/_QpxnxeX/friend';

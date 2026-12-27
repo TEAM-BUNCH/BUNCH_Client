@@ -29,7 +29,11 @@ export type MockBunch = {
   profileVersion?: number;
   /** 멤버 구성 버전(역할 변경·내보내기·넘기기마다 1 올라감). 없으면 1 */
   membershipVersion?: number;
+  /** 번치 이용 제한(Swagger `BunchSuspensionNotice`) */
+  suspension?: MockBunchSuspension;
 };
+
+export type MockBunchSuspension = { endsAt?: string; permanent: boolean };
 
 export type MockMembership = {
   bunchId: number;

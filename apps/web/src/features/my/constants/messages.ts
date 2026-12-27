@@ -17,14 +17,7 @@ export const MY_MESSAGES = {
     logout: '로그아웃',
     withdrawal: '탈퇴하기',
   },
-  // 문의하기·로그아웃 확인 창(화면 설계서 MY(4) 3·4번)
-  contact: {
-    title: "'카카오톡'에서 열기",
-    description: '오픈채팅 상담 채널로 이동해요.',
-    confirm: '열기',
-    // 기능명세서 7.5.1 예외 처리
-    failed: COMMON_MESSAGES.temporaryFailure,
-  },
+  // 로그아웃 확인 창(화면 설계서 MY(4) 4번). 문의하기는 공용(`COMMON_MESSAGES`)
   logout: {
     title: '로그아웃할까요?',
     confirm: '로그아웃',

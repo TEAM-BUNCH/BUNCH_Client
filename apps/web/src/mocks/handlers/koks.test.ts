@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mockDb } from '../db';
-import { MOCK_BUNCH_ID, MOCK_SECOND_BUNCH_ID } from '../db/seed';
+import { MOCK_BUNCH_ID, MOCK_MY_MEMBER_ID } from '../db/seed';
 // handler 변경 때 PR CI(`--changed`)가 이 테스트를 고르게 서버를 import
 import '@/mocks/server';
 
@@ -86,7 +86,8 @@ describe('가짜 서버 번들 장소 콕', () => {
     mockDb.update((state) => ({
       ...state,
       memberships: state.memberships.filter(
-        (item) => item.bunchId !== MOCK_BUNCH_ID && item.bunchId !== MOCK_SECOND_BUNCH_ID,
+        // 이용 제한된 번치까지 내 소속을 모두 지움
+        (item) => item.memberId !== MOCK_MY_MEMBER_ID,
       ),
     }));
     expect((await firstLocation()).canPin).toBe(false);

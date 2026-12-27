@@ -107,6 +107,7 @@ export const memberHandlers = [
             },
             unreadCount: unreadCountOf(state, bunch.id),
             lastUsedAt: membership.lastUsedAt,
+            ...(bunch.suspension ? { suspension: bunch.suspension } : {}),
           },
         ];
       }),

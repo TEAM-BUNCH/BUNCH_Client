@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-// 가짜 DB 시작 데이터: 나(큐시즘)는 관리자인 번치가 없어 바로 탈퇴할 수 있음
+// 가짜 서버의 시작 세션(apps/web/src/mocks/db/seed.ts `createSeedFor`): 관리자인 번치가 없어 바로 탈퇴할 수 있음
+test.beforeEach(({ page }) =>
+  page.addInitScript(
+    (value) => localStorage.setItem('bunch:mock-session', value),
+    'no-owned-bunch',
+  ),
+);
+
 test('안내를 확인하고 탈퇴하면 로그인 화면으로 가고 보호된 화면에 다시 들어가지 못한다', async ({
   page,
 }) => {

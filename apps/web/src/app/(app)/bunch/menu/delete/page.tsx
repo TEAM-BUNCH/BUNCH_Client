@@ -3,15 +3,22 @@ import { BunchDelete } from '@/features/bunch-home/components';
 import { BUNCH_HOME_PATHS } from '@/features/bunch-home/constants/paths';
 
 // 번치 관리 화면이라 검색에서 제외(메인 관리자 외 진입은 화면이 메뉴로 돌려보냄, 서버 판단은 API 연결 때)
+// `?bunch=`: 이용 제한 안내에서 온 번치(5.2.5)
 export const metadata: Metadata = { title: '번치 삭제', robots: { index: false } };
 
-export default function BunchDeletePage() {
+export default async function BunchDeletePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ bunch?: string | string[] }>;
+}) {
+  const { bunch } = await searchParams;
+  const targetId = typeof bunch === 'string' && bunch !== '' ? bunch : undefined;
   return (
     <div
       data-ssgoi-transition={BUNCH_HOME_PATHS.delete}
       className="bg-surface-primary flex h-full min-h-0 flex-1 flex-col"
     >
-      <BunchDelete step="info" />
+      <BunchDelete step="info" targetId={targetId} fromSwitcher={targetId !== undefined} />
     </div>
   );
 }

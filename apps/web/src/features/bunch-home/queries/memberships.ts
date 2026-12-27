@@ -1,5 +1,13 @@
-import { queryOptions, skipToken, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  skipToken,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { useCallback } from 'react';
+import type { MyBunches } from '@/shared/api/myBunches';
+import { toDomainId } from '@/shared/api/client/ids';
 import { useIdempotencyKeys } from '@/shared/hooks/useIdempotencyKeys';
 import { sharedKeys } from '@/shared/query/keys';
 import { myProfileQueryOptions } from '@/shared/query/myProfile';
@@ -37,6 +45,15 @@ export const usePrefetchMemberships = () => {
         ...membershipsQueryOptions(bunchId),
         staleTime: PREFETCH_FRESH_MS,
       }),
+    [queryClient],
+  );
+};
+
+/** 멤버 목록을 새로 받아 돌려주는 함수. 실패하면 reject */
+export const useFetchMemberships = () => {
+  const queryClient = useQueryClient();
+  return useCallback(
+    (bunchId: string) => queryClient.fetchQuery(membershipsQueryOptions(bunchId)),
     [queryClient],
   );
 };
@@ -84,13 +101,27 @@ export const useChangeMembershipMutation = (bunchId: string | undefined) => {
   });
 };
 
+/** 떠난 번치를 목록 캐시에서 빼고 다시 받음(다시 받기가 실패하거나 늦은 옛 응답이 와도 남지 않게 진행 중인 조회를 먼저 멈춤) */
+const dropFromMyBunches = async (queryClient: QueryClient, bunchId: string) => {
+  await queryClient.cancelQueries({ queryKey: sharedKeys.myBunches() });
+  queryClient.setQueryData<MyBunches>(sharedKeys.myBunches(), (current) => {
+    if (!current) return current;
+    const activeBunches = current.activeBunches.filter(
+      ({ bunch }) => toDomainId(bunch.id) !== bunchId,
+    );
+    const removed = current.activeBunches.length - activeBunches.length;
+    return { ...current, activeBunches, activeCount: current.activeCount - removed };
+  });
+  return queryClient.invalidateQueries({ queryKey: sharedKeys.myBunches() });
+};
+
 export type Departure =
   | { kind: 'leave'; successorMembershipId?: string | undefined }
   | { kind: 'delete'; confirmation: string };
 
 /**
  * 번치 나가기·삭제. 기본 번치가 바뀌므로 `members/me`를 다시 받은 뒤 끝냄(이동한 번치 탭이 새 기본 번치나 번치 없음을 바로 그림)
- * 떠난 번치의 캐시는 화면이 빠진 뒤 호출하는 쪽이 지움(빠지는 동안 그 번치를 그대로 그림)
+ * 떠난 번치의 홈·멤버 캐시는 화면이 빠진 뒤 호출하는 쪽이 지움(빠지는 동안 그 번치를 그대로 그림)
  */
 export const useDepartBunchMutation = (bunchId: string | undefined) => {
   const queryClient = useQueryClient();
@@ -115,7 +146,31 @@ export const useDepartBunchMutation = (bunchId: string | undefined) => {
         .fetchQuery({ ...myProfileQueryOptions(), staleTime: 0 })
         .catch(() => queryClient.removeQueries({ queryKey: sharedKeys.me() }));
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: sharedKeys.myBunches() }),
+    onSuccess: () => (bunchId === undefined ? undefined : dropFromMyBunches(queryClient, bunchId)),
+  });
+};
+
+/** 지금 번치가 아닌 번치 나가기(5.2.5). 지금 번치는 그대로라 전환 목록만 다시 받음 */
+export const useLeaveOtherBunchMutation = () => {
+  const queryClient = useQueryClient();
+  const idempotency = useIdempotencyKeys();
+  type Variables = { bunchId: string; base: MembershipChangeBase };
+  const signatureOf = ({ bunchId, base }: Variables) => JSON.stringify([bunchId, base]);
+  return useMutation({
+    mutationFn: (variables: Variables) =>
+      leaveBunch(
+        variables.bunchId,
+        variables.base,
+        undefined,
+        idempotency.keyFor(signatureOf(variables)),
+      ),
+    onError: (error, variables) => idempotency.settle(signatureOf(variables), error),
+    onSuccess: (_result, variables) => {
+      idempotency.settle(signatureOf(variables));
+      queryClient.removeQueries({ queryKey: sharedKeys.bunchHomeScope(variables.bunchId) });
+      queryClient.removeQueries({ queryKey: sharedKeys.bunchMembers(variables.bunchId) });
+      return dropFromMyBunches(queryClient, variables.bunchId);
+    },
   });
 };
 

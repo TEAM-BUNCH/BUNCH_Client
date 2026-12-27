@@ -34,8 +34,13 @@ export type BlockedBunch = {
   imageSrc?: string | undefined;
 };
 
-/** 번치 전환 목록의 상태. 삭제됐거나 내보내진 번치는 「접근 불가」로 남음 */
-export type BunchAccess = 'active' | 'deleted' | 'removed';
+/** 번치 전환 목록의 상태. active 밖은 「접근 불가」로 보임 */
+export type BunchAccess = 'active' | 'suspended' | 'deleted' | 'removed';
+
+/** 번치 이용 제한(5.2.5) */
+export type BunchSuspension =
+  | { permanent: true }
+  | { permanent: false; endsAt: string | undefined };
 
 /** 번치 전환 목록 한 줄 */
 export type BunchSummary = {
@@ -48,12 +53,13 @@ export type BunchSummary = {
   access: BunchAccess;
   /** 접근 불가 줄의 서버 안내 ID(「번치 목록에서 삭제」로 지울 대상). 소속 번치는 없음 */
   noticeId?: string | undefined;
+  suspension?: BunchSuspension | undefined;
 };
 
 /** 삭제·내보내진 번치 안내(접근 불가 안내 창에 쓰는 값) */
 export type BunchAccessNotice = Pick<BunchSummary, 'name'> & {
   noticeId: string;
-  access: Exclude<BunchAccess, 'active'>;
+  access: Extract<BunchAccess, 'deleted' | 'removed'>;
 };
 
 /** 완성된 번들(그리드 한 칸) */

@@ -7,8 +7,9 @@ import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fail } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
+import { openExternal } from '@/shared/lib/navigation/openExternal';
 import { createQueryWrapper } from '@/shared/query/testing';
-import { openExternal, reloadTo } from '../../lib/navigation';
+import { reloadTo } from '../../lib/navigation';
 import { useLogoutMutation } from '../../queries/session';
 import { MyScreen } from './MyScreen';
 
@@ -18,7 +19,8 @@ function ConnectedMyScreen(props: Omit<ComponentProps<typeof MyScreen>, 'onLogou
   return <MyScreen {...props} onLogout={(onError) => logout.mutate(undefined, { onError })} />;
 }
 
-vi.mock('../../lib/navigation', () => ({ openExternal: vi.fn(), reloadTo: vi.fn() }));
+vi.mock('../../lib/navigation', () => ({ reloadTo: vi.fn() }));
+vi.mock('@/shared/lib/navigation/openExternal', () => ({ openExternal: vi.fn() }));
 // 토스트 표시는 DS의 `toast()` 담당이라 호출만 차단
 vi.mock('@app/design-system', async (importOriginal) => ({
   ...(await importOriginal<typeof DesignSystem>()),
