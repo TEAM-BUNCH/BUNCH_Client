@@ -5,7 +5,7 @@ import { FollowButton } from '@app/design-system/web';
 import { type ReactNode, useRef, useState } from 'react';
 import { HeaderBackButton } from '@/shared/components/layout/HeaderBackButton';
 import { PageShell } from '@/shared/components/layout/PageShell';
-import { useScreenOverlay } from '@/shared/hooks/overlay/useScreenOverlay';
+import { useFollowCancelSheet } from '@/shared/hooks/overlay/useFollowCancelSheet';
 import { defaultBunchImage } from '@/shared/lib/profile/bunchProfile';
 import type { ListMoreQuery } from '../../lib/pages';
 import type { FollowStatus } from '../../lib/types';
@@ -18,7 +18,6 @@ import { BunchProfileImage } from '../BunchProfileImage';
 import { CompletedBundleGrid } from '../CompletedBundleGrid';
 import { ListMore } from '../ListMore';
 import { PrivateBunchNotice } from '../PrivateBunchNotice';
-import { FollowCancelSheet } from './FollowCancelSheet';
 
 type OtherBunchScreenProps = {
   bunch: OtherBunchProfile;
@@ -73,7 +72,7 @@ export function OtherBunchScreen({
   onPressBundle,
   bundlesMore,
 }: OtherBunchScreenProps) {
-  const openOverlay = useScreenOverlay();
+  const openCancel = useFollowCancelSheet();
   const gridRef = useRef<HTMLUListElement>(null);
   const background = BUNCH_BACKGROUNDS[bunch.characterType];
   // 버튼 이름만 바뀌면 스크린 리더가 결과를 놓칠 수 있어 상태 영역으로도 알림(서버 반영 뒤)
@@ -97,42 +96,20 @@ export function OtherBunchScreen({
     );
   };
 
-  // 시트를 연 때의 상태로 그려 취소한 뒤 닫히는 동안 문구가 바뀌지 않음
-  const openCancelSheet = (sheetFor: FollowStatus) =>
-    openOverlay((rootProps, close) => (
-      <FollowCancelSheet
-        {...rootProps}
-        bunchName={bunch.name}
-        bunchImageSrc={bunch.imageSrc ?? defaultBunchImage(bunch.characterType)}
-        status={
-          sheetFor === 'requested'
-            ? BUNCH_HOME_MESSAGES.requestPending
-            : bunch.isPrivate
-              ? BUNCH_HOME_MESSAGES.followingPrivate
-              : BUNCH_HOME_MESSAGES.followingPublic
-        }
-        question={
-          sheetFor === 'requested'
-            ? BUNCH_HOME_MESSAGES.cancelRequestQuestion
-            : BUNCH_HOME_MESSAGES.unfollowQuestion
-        }
-        confirmLabel={sheetFor === 'requested' ? '팔로우 요청 취소' : '팔로우 취소'}
-        onConfirm={() => {
-          close();
-          setAnnouncement('');
-          // 팔로우·요청 취소 결과는 화면 토스트(기능명세 5.10.3)
-          void onUnfollow().then(
-            () =>
-              toast(
-                sheetFor === 'requested'
-                  ? BUNCH_HOME_MESSAGES.requestCanceled
-                  : BUNCH_HOME_MESSAGES.unfollowed(bunch.name),
-              ),
-            () => {},
-          );
-        }}
-      />
-    ));
+  // 팔로우·요청 취소 결과는 화면 토스트(기능명세 5.10.3, 시트가 띄움)
+  const openCancelSheet = (sheetFor: Exclude<FollowStatus, 'none'>) =>
+    openCancel(
+      {
+        name: bunch.name,
+        imageSrc: bunch.imageSrc ?? defaultBunchImage(bunch.characterType),
+        isPrivate: bunch.isPrivate,
+      },
+      sheetFor,
+      () => {
+        setAnnouncement('');
+        return onUnfollow();
+      },
+    );
 
   return (
     <PageShell
