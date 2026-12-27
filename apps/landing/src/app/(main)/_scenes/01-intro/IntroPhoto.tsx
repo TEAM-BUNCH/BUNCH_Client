@@ -16,11 +16,12 @@ export function IntroPhoto({ layout }: { layout: StageLayout }) {
   const { cellRadius, photo } = GRID[layout];
   const size = stagePx(photo.end.size);
 
+  // 첫 화면부터 투명하게 가운데에 놓여 있어, 로고를 길게 눌러도 이 사진 미리보기가 뜨지 않게 누를 수 없게 둠
   return (
     <div
       data-intro="photo"
       aria-hidden="true"
-      className="absolute opacity-0"
+      className="pointer-events-none absolute opacity-0"
       style={
         {
           left: stagePx(photo.end.x),
