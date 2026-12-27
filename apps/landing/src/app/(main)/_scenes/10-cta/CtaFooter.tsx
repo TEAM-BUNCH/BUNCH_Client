@@ -23,8 +23,9 @@ function openMail(event: MouseEvent<HTMLAnchorElement>) {
 }
 
 /**
- * 10 CTA 맨 아래 푸터(시안 11). 모바일은 링크 아래에 저작권, PC는 저작권 왼쪽·링크 오른쪽.
- * 낮은 화면에서는 무대 아래가 화면 밖으로 넘쳐 무대가 아니라 주소창이 펼쳐진 화면(svh) 아래 끝에 붙임. 주소창이 접혀도 같은 자리라 아래 주소창 칸에 가리지 않음. PC 아래 여백은 시안 56 + 무대(900)와 시안(883) 차이의 절반
+ * 10 CTA 맨 아래 푸터(시안 11). 모바일은 링크 아래 저작권, PC는 저작권 왼쪽·링크 오른쪽.
+ * 주소창이 펼쳐진 화면(svh) 아래 끝에 붙여 주소창이 접혀도 가리지 않음
+ * PC 아래 여백 64.5 = 시안 56 + (무대 900 − 시안 883) / 2
  */
 export function CtaFooter({ className }: { className: string }) {
   return (
