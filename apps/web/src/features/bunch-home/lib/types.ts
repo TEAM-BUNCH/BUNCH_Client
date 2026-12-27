@@ -1,5 +1,6 @@
 import type { BundleCardMember } from '@app/design-system/web';
 import type { BunchRole } from '@/shared/lib/bunchRole';
+import type { FollowStatus } from '@/shared/lib/followStatus';
 import type { CharacterType } from '@/shared/lib/profile/bunchProfile';
 
 export type { BunchRole };
@@ -143,8 +144,8 @@ export type BunchNotification = {
   unread: boolean;
 };
 
-/** 내 번치(지금 번치)가 다른 번치를 팔로우하는 상태. 비공개 번치는 요청 뒤 승인까지 「요청됨」 */
-export type FollowStatus = 'none' | 'requested' | 'following';
+/** 내 번치(지금 번치)가 다른 번치를 팔로우하는 상태 */
+export type { FollowStatus };
 
 /** 다른 번치 프로필(기능명세 5.10). 팔로워 수는 팔로우 상태에 따라 화면이 다시 계산 */
 export type OtherBunch = Pick<

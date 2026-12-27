@@ -8,13 +8,13 @@ import {
 } from '@tanstack/react-query';
 import { getBunchMembers } from '@/shared/api/bunchMembers';
 import { toDomainId } from '@/shared/api/client/ids';
+import { expectedFollowState, type FollowChange } from '@/shared/lib/followStatus';
 import { sharedKeys } from '@/shared/query/keys';
 import type { Home } from '../model/bunchHome';
 import { getBunchHome, getPublishedBundles } from '../api/bunchHome';
 import { followBunch, unfollowBunch } from '../api/follows';
 import { BUNCH_HOME_MESSAGES } from '../constants/messages';
 import {
-  expectedFollowState,
   type FollowState,
   listFollowOf,
   listVisibilityOf,
@@ -70,9 +70,6 @@ export const otherBunchMembersQueryOptions = (
     select: toBunchMembers,
   });
 
-/** 취소의 `followId`는 홈 응답의 관계 ID. 없으면 팔로우 요청(같은 관계를 돌려줌)으로 먼저 얻음 */
-export type FollowChange = { kind: 'follow' } | { kind: 'unfollow'; followId: string | undefined };
-
 /**
  * 팔로우·요청·취소. 누르는 즉시 예상 상태(공개는 팔로잉, 비공개는 요청됨, 취소는 없음)를 그 번치 홈과 팔로워·팔로잉 목록에 반영
  * 성공하면 응답 상태로 확정하고 개수·열람 범위는 뒤에서 다시 받음(기다리지 않음). 실패하면 되돌리고 공통 토스트(meta)
@@ -117,7 +114,7 @@ export const useFollowBunchMutation = (viewerId: string | null | undefined) => {
         home?.bunch.visibility ??
         lists.map((data) => listVisibilityOf(data, targetId)).find(Boolean);
       if (change.kind === 'unfollow') apply(targetId, 'NONE', null);
-      else if (visibility) apply(targetId, expectedFollowState(visibility));
+      else if (visibility) apply(targetId, expectedFollowState(visibility === 'PRIVATE'));
       return before;
     },
     mutationFn: async ({ targetId, change }: { targetId: string; change: FollowChange }) => {

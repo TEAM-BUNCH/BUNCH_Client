@@ -3,9 +3,9 @@ import {
   useInfiniteQuery,
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
+import { FOLLOW_STATUS } from '@/shared/lib/followStatus';
 import { itemsOfPages } from '../lib/pages';
 import { type FollowListState, type RelationPage, toFollowRows } from '../model/follows';
-import { FOLLOW_STATUS } from '../model/otherBunch';
 import { followListQueryOptions } from '../queries/follows';
 import { useFollowBunchMutation } from '../queries/otherBunch';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expectedFollowState, listVisibilityOf, withListFollow } from './followCache';
+import { listVisibilityOf, withListFollow } from './followCache';
 
 const row = (id: number, visibility: 'PUBLIC' | 'PRIVATE') => ({
   bunch: { id, name: `번치 ${id}`, characterType: 'BLUE', visibility },
@@ -21,11 +21,6 @@ const pages = {
 };
 
 describe('followCache', () => {
-  it('공개 번치는 바로 팔로잉, 비공개 번치는 요청됨으로 예상한다', () => {
-    expect(expectedFollowState('PUBLIC')).toBe('FOLLOWING');
-    expect(expectedFollowState('PRIVATE')).toBe('REQUESTED');
-  });
-
   it('목록에서 그 번치 행만 바꾸고 다른 행은 그대로 둔다', () => {
     const next = withListFollow(pages, '4', 'REQUESTED') as typeof pages;
 

@@ -5,10 +5,6 @@ import type { RelationPage } from '../model/follows';
 
 export type FollowState = Home['followState'] & RelationPage['items'][number]['followState'];
 
-/** 팔로우를 누른 직후 예상 상태: 공개 번치는 바로 팔로잉, 비공개 번치는 요청됨 */
-export const expectedFollowState = (visibility: 'PUBLIC' | 'PRIVATE'): FollowState =>
-  visibility === 'PRIVATE' ? 'REQUESTED' : 'FOLLOWING';
-
 /** 다른 번치 홈 캐시의 팔로우 상태 바꾸기. followId를 모르면(undefined) 그대로 둠 */
 export const withHomeFollow = (
   home: Home | undefined,
