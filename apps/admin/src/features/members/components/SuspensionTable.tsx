@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { GroupBadge, Skeleton, type GroupBadgeColor } from '@app/design-system';
 import { Table } from '@app/design-system/admin';
 import type { Suspension, SuspensionStatus } from '@/api/types';
-import { ErrorRetry } from '@/components/common/ErrorRetry';
+import { TableNotice } from '@/components/common/TableNotice';
 import { formatDateTimeParts } from '@/lib/format';
 import { REPORT_REASON_LABEL, type SuspensionTab } from '../model';
 
@@ -157,19 +157,12 @@ export function SuspensionTable({
           ))}
         </Table.Body>
       ) : rows === undefined || rows.length === 0 ? (
-        // grid-cols-1: 좁은 창에서 안내 행이 열 최소 폭만큼 표 밖으로 넘치는 것 방지
-        <Table.Body>
-          <Table.Row variant="text" className="grid-cols-1">
-            <Table.Cell className="typography-body-2-regular text-text-tertiary py-s16 text-center">
-              {rows === undefined ? (
-                // 화면 읽기에는 화면의 상태 영역이 알려 여기 글자는 읽히지 않게
-                <ErrorRetry speech="hidden" onRetry={() => onRetry?.()} retrying={retrying} />
-              ) : (
-                EMPTY_TEXT[tab][status]
-              )}
-            </Table.Cell>
-          </Table.Row>
-        </Table.Body>
+        <TableNotice
+          failed={rows === undefined}
+          emptyText={{ title: EMPTY_TEXT[tab][status] }}
+          onRetry={onRetry}
+          retrying={retrying}
+        />
       ) : (
         <Table.Body>
           {rows.map((row) => {
