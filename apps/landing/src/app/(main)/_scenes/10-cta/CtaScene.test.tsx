@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import gsap from 'gsap';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FOOTER_LINKS, GMAIL_COMPOSE_URL, INSTAGRAM_URL, MAIL_URL } from '@/constants/footerLinks';
 import { APP_STORE_URL } from '@/constants/headerLinks';
-import { BLOCKS, CTA_STEP, CTA_TIME, CTA_TITLE, CONTACTS, REWIND_FROM } from './ctaLayout';
+import { BLOCKS, CTA_STEP, CTA_TIME, CTA_TITLE, REWIND_FROM } from './ctaLayout';
 import { CtaScene, StillCtaScene } from './CtaScene';
 import { createCtaTimeline } from './ctaTimeline';
 
@@ -23,8 +24,8 @@ describe.each(['desktop', 'mobile'] as const)('CTA(%s)', (layout) => {
         buttonScale: read('button', 'scale')[0],
         blocks: read('block', 'opacity'),
         drops: read('block', 'yPercent'),
-        contact: read('contact', 'opacity')[0],
-        pointer: ['button', 'contact'].map((name) =>
+        footer: read('footer', 'opacity')[0],
+        pointer: ['button', 'footer'].map((name) =>
           gsap.getProperty(container.querySelector(`[data-cta="${name}"]`), 'pointerEvents'),
         ),
       };
@@ -38,7 +39,7 @@ describe.each(['desktop', 'mobile'] as const)('CTA(%s)', (layout) => {
     expect(start.sub).toBe(0);
     expect(start.button).toBe(0);
     expect(start.blocks.every((opacity) => opacity === 0)).toBe(true);
-    expect(start.contact).toBe(0);
+    expect(start.footer).toBe(0);
     expect(start.pointer).toEqual(['none', 'none']);
 
     const end = getState(10);
@@ -48,7 +49,7 @@ describe.each(['desktop', 'mobile'] as const)('CTA(%s)', (layout) => {
     expect(end.blocks).toHaveLength(BLOCKS[layout].length);
     expect(end.blocks.every((opacity) => opacity === 1)).toBe(true);
     expect(end.drops.every((drop) => drop === 0)).toBe(true);
-    expect(end.contact).toBe(1);
+    expect(end.footer).toBe(1);
     expect(end.pointer).toEqual(['auto', 'auto']);
     // 되감으면 다시 누를 수 없음
     expect(getState(0).pointer).toEqual(['none', 'none']);
@@ -141,7 +142,7 @@ it('키보드로 버튼에 닿으면 재생을 건너뛰어 바로 보이고, �
   scrollTo.mockRestore();
 });
 
-it('동작 줄이기에서는 제목, 앱 받기 버튼, 연락처가 다 보인다', () => {
+it('동작 줄이기에서는 제목, 앱 받기 버튼, 푸터가 다 보인다', () => {
   render(<StillCtaScene layout="mobile" />);
 
   expect(screen.getByRole('heading', { level: 2, name: CTA_TITLE.join(' ') })).toBeTruthy();
@@ -153,5 +154,49 @@ it('동작 줄이기에서는 제목, 앱 받기 버튼, 연락처가 다 보인
       .getAllByRole('link')
       .slice(1)
       .map((link) => link.getAttribute('href')),
-  ).toEqual(CONTACTS.map(({ href }) => href));
+  ).toEqual([MAIL_URL, INSTAGRAM_URL, ...FOOTER_LINKS.map(({ href }) => href)]);
+});
+
+describe('푸터 메일 버튼', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const clickMail = (isMouse: boolean) => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: isMouse } as MediaQueryList);
+    const open = vi.spyOn(window, 'open').mockImplementation(() => null);
+    render(<StillCtaScene layout="desktop" />);
+    const mail = screen.getByRole('link', { name: /이메일/ });
+    // 기본 동작이 남았는지만 기록하고 실제 이동은 막음(테스트 창이 mailto로 넘어가지 않게)
+    let isDefaultKept = false;
+    const record = (event: Event) => {
+      isDefaultKept = !event.defaultPrevented;
+      event.preventDefault();
+    };
+    window.addEventListener('click', record);
+    fireEvent.click(mail);
+    window.removeEventListener('click', record);
+    return { open, isDefaultKept };
+  };
+
+  it('마우스로 보는 PC에서는 받는 사람이 채워진 Gmail 작성 화면을 새 탭으로 연다', () => {
+    const { open, isDefaultKept } = clickMail(true);
+    expect(isDefaultKept).toBe(false);
+    expect(open).toHaveBeenCalledWith(GMAIL_COMPOSE_URL, '_blank', 'noopener,noreferrer');
+  });
+
+  it('터치 기기에서는 기기의 메일 앱으로 연다', () => {
+    const { open, isDefaultKept } = clickMail(false);
+    expect(isDefaultKept).toBe(true);
+    expect(open).not.toHaveBeenCalled();
+  });
+});
+
+it('푸터는 시안 주석대로 3차 곡선으로 나타난다', () => {
+  const { container } = render(<StillCtaScene layout="desktop" />);
+  const timeline = createCtaTimeline(container, 'desktop');
+  const { footer } = CTA_TIME.desktop;
+  const footerEl = container.querySelector('[data-cta="footer"]');
+
+  // 3차 in-out은 4분의 1 지점에서 4 × 0.25³ = 0.0625
+  timeline.time(footer[0] + footer[1] / 4);
+  expect(Number(gsap.getProperty(footerEl, 'opacity'))).toBeCloseTo(0.0625, 2);
 });

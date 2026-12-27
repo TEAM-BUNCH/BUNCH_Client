@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import type { StageLayout } from '@/lib/stageLayout';
-import { PREPAINT } from '@/constants/prepaint';
+import { PREPAINT, PREPAINT_FROM } from '@/constants/prepaint';
 import { easeInOut, easeOut } from '@/lib/progress';
 import { PEOPLE_PHASE, peopleStep } from '../09-people/peopleLayout';
 import { DAILY_PHASE, DAILY_STEP, DESKTOP_BAR_TURN } from './dailyLayout';
@@ -79,8 +79,8 @@ export function createDailyTimeline(root: HTMLElement, layout: StageLayout) {
   const timeline = gsap
     .timeline({ defaults: { ease: 'none' } })
     // 숨길 때도 opacity만 써서 06·07처럼 보조기술은 늘 읽음. 폰이 처음 나타날 때 멈추지 않도록 화면이 멈춰 있는 구간에서 옅게 미리 그려 둠
-    .set(find('scene'), { opacity: PREPAINT.opacity, yPercent: 0 }, PREPAINT.from)
-    .set(find('phone'), { opacity: 1, yPercent: 0 }, PREPAINT.from)
+    .set(find('scene'), { opacity: PREPAINT.opacity, yPercent: 0 }, PREPAINT_FROM.steps)
+    .set(find('phone'), { opacity: 1, yPercent: 0 }, PREPAINT_FROM.steps)
     .set(find('scene'), { opacity: 0, yPercent: (rise / height) * 100 }, PREPAINT.until)
     .set(find('phone'), { opacity: 0, yPercent: phoneOffset }, PREPAINT.until)
     .set(find('scene'), { opacity: 1 }, enter)
