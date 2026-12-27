@@ -435,6 +435,25 @@ describe('전환 시트에서 온 이용 제한된 번치의 지정·삭제', ()
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it('삭제한 뒤 목록 다시 받기가 실패해도 삭제한 번치는 목록 캐시에 남지 않는다', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    enterFromSwitcher(2);
+    const { client } = renderWithQuery(
+      <BunchDelete step="confirm" targetId={ALONE} fromSwitcher />,
+    );
+
+    await user.type(await screen.findByRole('textbox', { name: '확인 문구 입력' }), '삭제하기');
+    server.use(http.get('/api/members/me/bunches', () => fail(500, 'COMMON_500')));
+    await user.click(screen.getByRole('button', { name: '삭제하기' }));
+
+    await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalled());
+    const names = client
+      .getQueryData<Awaited<ReturnType<typeof getMyBunches>>>(sharedKeys.myBunches())
+      ?.activeBunches.map(({ bunch }) => bunch.name);
+    expect(names).not.toContain('홍대 먹짱');
+  });
+
   it('메인 관리자가 아니면 들어온 화면으로 돌려보낸다', async () => {
     enterFromSwitcher(1);
     renderWithQuery(
