@@ -121,39 +121,36 @@ export function createPeopleTimeline(root: HTMLElement, layout: StageLayout) {
   }
 
   // 정해진 무작위 차례로 타일이 하나씩 55%→100% 크기로 차오름. 다 차면 사진을 내리고 10 CTA를 올림
-  return (
-    timeline
-      .fromTo(
-        sortedTiles,
-        { opacity: 0 },
-        { opacity: 1, duration: tileLength / 10, stagger: tileLength, immediateRender: false },
-        tileSpan.at,
-      )
-      .fromTo(
-        sortedTiles,
-        { scale: 0.55 },
-        {
-          scale: 1,
-          duration: tileLength,
-          stagger: tileLength,
-          ease: easeInOut,
-          immediateRender: false,
-        },
-        tileSpan.at,
-      )
-      .fromTo(
-        find('dim'),
-        { opacity: 0 },
-        { opacity: 1, duration: tileSpan.duration, ease: easeInOut, immediateRender: false },
-        tileSpan.at,
-      )
-      // 타일이 덮는 동안 제목도 함께 사라짐
-      .fromTo(
-        title ?? [],
-        { opacity: 1 },
-        { opacity: 0, duration: tileSpan.duration, ease: easeInOut, immediateRender: false },
-        tileSpan.at,
-      )
-      .set(find('scene'), { opacity: 0 }, tilesDone)
-  );
+  return timeline
+    .fromTo(
+      sortedTiles,
+      { opacity: 0 },
+      { opacity: 1, duration: tileLength / 10, stagger: tileLength, immediateRender: false },
+      tileSpan.at,
+    )
+    .fromTo(
+      sortedTiles,
+      { scale: 0.55 },
+      {
+        scale: 1,
+        duration: tileLength,
+        stagger: tileLength,
+        ease: easeInOut,
+        immediateRender: false,
+      },
+      tileSpan.at,
+    )
+    .fromTo(
+      find('dim'),
+      { opacity: 0 },
+      { opacity: 1, duration: tileSpan.duration, ease: easeInOut, immediateRender: false },
+      tileSpan.at,
+    )
+    .fromTo(
+      title ?? [],
+      { opacity: 1 },
+      { opacity: 0, duration: tileSpan.duration, ease: easeInOut, immediateRender: false },
+      tileSpan.at,
+    )
+    .set(find('scene'), { opacity: 0 }, tilesDone);
 }

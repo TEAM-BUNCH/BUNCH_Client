@@ -90,7 +90,7 @@ const DESKTOP_FIGMA = [
   { x: 1391, y: 265, width: 147, corner: 'rounded-r7' },
 ].map((block, slot) => ({ ...block, y: block.y + 8.5, slot }));
 
-// 1920 시안(697:4342)에서 무대 밖에 더 쌓은 기둥. 같은 줄의 1391 기둥 블록과 같은 순간에 떨어짐
+// 1920 시안(697:4342)의 무대 밖 기둥. 같은 줄 1391 블록과 같은 시각에 낙하
 const DESKTOP_SIDE_SLOT: Record<number, number> = { 745: 9, 585: 15, 425: 16, 265: 19, 105: 19 };
 const DESKTOP_SIDE = [
   [-208, 745],

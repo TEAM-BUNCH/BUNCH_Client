@@ -224,7 +224,6 @@ describe('블록 빛', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('처음에 마우스가 아니었어도, 나중에 마우스가 되면 빛이 나온다', () => {
-    // 개발자 도구 기기 모드를 끄면 화면이 넓어진 뒤에 마우스로 돌아옴
     let isMouse = false;
     vi.spyOn(window, 'matchMedia').mockImplementation(
       (query) =>

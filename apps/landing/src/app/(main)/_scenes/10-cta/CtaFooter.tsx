@@ -10,7 +10,7 @@ import {
 } from '@/constants/footerLinks';
 
 const NEW_TAB = { target: '_blank', rel: 'noopener noreferrer' } as const;
-// 테두리 색은 늘 흰색으로 둬서, 색 전환이 있는 버튼에서도 포커스 테두리가 어두운 색에서 시작하지 않음
+// transition-colors가 outline 색도 옮겨, 포커스 테두리가 어두운 색에서 시작하는 것 방지
 const FOCUS = 'outline-white focus-visible:outline-2 focus-visible:outline-offset-2';
 const SOCIAL_BUTTON = `desktop:size-40 desktop:border-primitive-gray-400 border-primitive-gray-700 flex size-36 items-center justify-center rounded-full border transition-colors duration-200 ease-out desktop:hover:border-primitive-gray-200 desktop:hover:bg-primitive-white-alpha-5 ${FOCUS}`;
 const SOCIAL_ICON = 'desktop:size-20 size-18';
@@ -24,8 +24,7 @@ function openMail(event: MouseEvent<HTMLAnchorElement>) {
 }
 
 /**
- * 10 CTA 맨 아래 푸터(시안 11). 모바일은 링크 아래 저작권, PC는 저작권 왼쪽·링크 오른쪽.
- * 주소창이 펼쳐진 화면(svh) 아래 끝에 붙여 주소창이 접혀도 가리지 않음. PC 위 선은 무대보다 넓은 창에서도 화면 끝까지
+ * 주소창이 펼쳐진 화면(svh) 아래 끝에 붙여 주소창이 접혀도 가리지 않음
  * PC 아래 여백 64.5 = 시안 56 + (무대 900 − 시안 883) / 2
  */
 export function CtaFooter({ className }: { className: string }) {

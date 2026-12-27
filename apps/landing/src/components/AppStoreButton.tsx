@@ -3,11 +3,10 @@ import Image from 'next/image';
 import { APP_STORE_URL } from '@/constants/headerLinks';
 
 type AppStoreButtonProps = Omit<ComponentProps<'a'>, 'href' | 'children'> & {
-  /** 모바일에서도 「에서 받기」까지 보임. 헤더는 좁아서 모바일에 「App Store」만 */
+  /** 헤더는 좁아 모바일에 「App Store」만 */
   isLabelFull?: boolean;
 };
 
-/** 헤더와 10 CTA가 같이 쓰는 App Store 버튼. 마우스로 올리면 PC에서만 바탕이 옅은 회색으로 바뀜(시안 Button / App Store) */
 export function AppStoreButton({
   isLabelFull = false,
   className = '',

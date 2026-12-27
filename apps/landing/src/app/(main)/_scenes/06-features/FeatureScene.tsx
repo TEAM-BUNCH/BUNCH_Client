@@ -56,7 +56,7 @@ function FeatureCards({ layout, rise }: { layout: StageLayout; rise: number }) {
                   <Lines lines={Array.isArray(text) ? text : text[layout]} />
                 </p>
               </div>
-              {/* 카드 마우스 효과는 카드 전체에 걸려 있어, 안의 그림은 길게 눌러도 사진 미리보기가 뜨지 않게 함 */}
+              {/* hover는 카드에 걸려 있어 그림만 막음. 길게 누를 때 사진 미리보기 방지 */}
               <div aria-hidden="true" className="pointer-events-none">
                 <Demo />
               </div>

@@ -43,7 +43,7 @@ export function useBlockGlow(
     () => {
       const root = rootRef.current;
       if (!root || !isDesktop) return;
-      // 개발자 도구 기기 모드를 끄면 화면이 넓어진 뒤에 마우스로 돌아오므로, 처음 한 번이 아니라 그릴 때마다 확인
+      // 기기 모드를 끄면 화면이 넓어진 뒤에 마우스로 돌아와, 처음 한 번이 아니라 매 프레임 확인
       const glowQuery = window.matchMedia(GLOW_QUERY);
       const reducedQuery = window.matchMedia(MEDIA_QUERY.reducedMotion);
 
@@ -75,7 +75,6 @@ export function useBlockGlow(
         // 창 크기가 바뀌어도 포인터를 움직이기 전에 배율이 맞도록 빛을 그리는 동안 다시 잼
         if (isActive) unit = root.getBoundingClientRect().width / STAGE_WIDTH || unit;
         follow.strength += ((isActive ? 1 : 0) - follow.strength) * Math.min(1, delta * 3);
-        // 동작 줄이기를 켜면 서서히 흐려지지 않고 바로 끔
         if ((follow.strength < 0.004 || reducedQuery.matches) && !isActive) {
           if (follow.strength > 0) glows.forEach((glow) => (glow.style.opacity = '0'));
           follow.strength = 0;

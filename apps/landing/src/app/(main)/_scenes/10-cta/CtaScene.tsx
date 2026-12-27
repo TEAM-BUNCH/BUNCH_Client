@@ -143,7 +143,7 @@ function CtaContent({ layout, isMoving }: { layout: StageLayout; isMoving: boole
         isTyped={isMoving && layout === 'desktop'}
         className={`typography-title-2-medium desktop:typography-display-1-medium desktop:top-332.5 absolute inset-x-0 top-349 text-center ${isMoving && layout === 'mobile' ? HIDDEN : ''}`}
       />
-      {/* 누르는 곳은 헤더처럼 위아래로 넓힘. pointer-events는 장면에서 물려받아 숨은 동안 눌리지 않음 */}
+      {/* pointer-events를 장면에서 물려받아, 숨은 동안 눌리는 것 방지 */}
       <AppStoreButton
         data-cta="button"
         isLabelFull
