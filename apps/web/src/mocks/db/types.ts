@@ -220,11 +220,21 @@ export type MockSocialComment = {
   deleted: boolean;
 };
 
+/** 내 회원 이용 제한(Swagger `GET /members/me/suspension` 모양). 시각은 UTC ISO-8601(Z), 기간제 endsAt은 N일째 23:59:59 KST, 영구는 null */
+export type MockSuspension = {
+  type: 'TEMPORARY' | 'PERMANENT';
+  reason: MockReport['reason'];
+  startedAt: string;
+  endsAt: string | null;
+};
+
 /** 이 브라우저의 로그인·가입 상태(`GET /members/me/onboarding`의 근거) */
 export type MockSession = {
   loggedIn: boolean;
   signupStatus: 'IN_PROGRESS' | 'COMPLETED';
   termsAccepted: boolean;
+  /** 이용 제한 중이면 그 정보. 없으면(옛 저장 DB 포함) 제한 아님 */
+  suspension?: MockSuspension | null;
 };
 
 export type MockDbState = {

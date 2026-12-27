@@ -13,6 +13,7 @@ import {
   LOGIN_PATH,
   SIGNUP_PATHS,
   SIGNUP_TRANSITION_IDS,
+  SUSPENDED_PATH,
 } from '@/features/auth/constants/paths';
 import { BUNCH_HOME_PATHS } from '@/features/bunch-home/constants/paths';
 import { BUNCH_SEARCH_PATHS } from '@/features/bunch-search/constants/paths';
@@ -512,6 +513,13 @@ const rules: SsgoiTransitionRule[] = [
   // 약관 및 개인정보 → 약관 원문 화면은 같은 미는 slide(화면설계서에 전환 정의 없음). 동적 route라 고정 id 사용
   {
     from: MY_PATHS.termsAndPrivacy,
+    to: MY_PATHS.transitionIds.terms,
+    bidirectional: true,
+    transition: pushSlide,
+  },
+  // 이용 제한 → 서비스 이용약관 원문도 MY에서 약관 원문으로 갈 때와 같은 미는 slide(화면설계서에 전환 정의 없음)
+  {
+    from: SUSPENDED_PATH,
     to: MY_PATHS.transitionIds.terms,
     bidirectional: true,
     transition: pushSlide,

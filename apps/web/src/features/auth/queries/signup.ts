@@ -10,6 +10,7 @@ import { saveTermsAgreements } from '../api/terms';
 import { LOGIN_PATH } from '../constants/paths';
 import { STATUS_CHECK_FAILURE_MESSAGE } from '../hooks/useSocialLogin';
 import { reloadTo } from '../lib/reloadTo';
+import { type SessionData, isOnboardingSession } from './session';
 
 /**
  * 약관 동의 저장. 실패 토스트는 공통 처리(meta.errorMessage)
@@ -24,8 +25,8 @@ export const useAgreeToTermsMutation = () => {
     meta: { errorMessage: STATUS_CHECK_FAILURE_MESSAGE },
     onSuccess: async () => {
       await queryClient.cancelQueries({ queryKey: sharedKeys.session(), exact: true });
-      const session = queryClient.getQueryData<OnboardingState | null>(sharedKeys.session());
-      if (session) {
+      const session = queryClient.getQueryData<SessionData>(sharedKeys.session());
+      if (isOnboardingSession(session)) {
         queryClient.setQueryData<OnboardingState>(sharedKeys.session(), {
           ...session,
           termsAccepted: true,
@@ -73,9 +74,12 @@ export const useRegisterMutation = () => {
         { queryKey: sharedKeys.session(), refetchType: 'all' },
         { throwOnError: true },
       );
-      const session = queryClient.getQueryData<OnboardingState | null>(sharedKeys.session());
+      const session = queryClient.getQueryData<SessionData>(sharedKeys.session());
       // 읽은 상태가 있을 때만 판단(구독하는 가드가 없으면 다시 읽지 않아 비어 있음)
-      if (session !== undefined && session?.signupStatus !== 'COMPLETED') {
+      if (
+        session !== undefined &&
+        !(isOnboardingSession(session) && session.signupStatus === 'COMPLETED')
+      ) {
         throw new Error('signup is not reflected yet');
       }
       captureProductEvent('signup_completed');

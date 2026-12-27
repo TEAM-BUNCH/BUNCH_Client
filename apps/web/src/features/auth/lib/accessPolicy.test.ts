@@ -152,4 +152,43 @@ describe('resolveAccess', () => {
       expect(resolveAccess('/onboarding/join/enter', member, DESTINATIONS, true, true)).toBeNull();
     });
   });
+
+  describe('이용 제한된 회원', () => {
+    const suspended: SessionState = { kind: 'suspended' };
+
+    it('이용 제한 화면과 서비스 이용약관 원문만 볼 수 있다', () => {
+      expect(access('/suspended', suspended)).toBeNull();
+      expect(access('/my/terms/service', suspended)).toBeNull();
+    });
+
+    it.each([
+      '/',
+      '/login',
+      '/intro',
+      '/bunch',
+      '/feed',
+      '/my',
+      '/my/terms',
+      '/my/terms/privacy',
+      '/signup/terms',
+    ])('%s에 들어가면 이용 제한 화면으로 보낸다', (pathname) => {
+      expect(access(pathname, suspended)).toBe('/suspended');
+    });
+
+    it('보관된 초대가 있어도 참여하지 않고 이용 제한 화면으로 보낸다', () => {
+      expect(resolveAccess('/onboarding/join/enter', suspended, DESTINATIONS, true, true)).toBe(
+        '/suspended',
+      );
+    });
+
+    it('제한이 풀려 가입 완료로 돌아오면 이용 제한 화면에서 도착 화면으로 보낸다', () => {
+      expect(access('/suspended', withBunch)).toBe('/bunch');
+      expect(access('/suspended', noBunch)).toBe('/onboarding');
+    });
+
+    it('가입 중 사용자가 이용 제한 화면에 오면 남은 가입 단계로 보낸다', () => {
+      expect(access('/suspended', noTerms)).toBe('/signup/terms');
+      expect(access('/suspended', anonymous)).toBe('/login');
+    });
+  });
 });
