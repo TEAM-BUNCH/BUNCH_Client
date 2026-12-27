@@ -7,7 +7,7 @@ type AppStoreButtonProps = Omit<ComponentProps<'a'>, 'href' | 'children'> & {
   isLabelFull?: boolean;
 };
 
-/** 헤더와 10 CTA가 같이 쓰는 App Store 버튼 */
+/** 헤더와 10 CTA가 같이 쓰는 App Store 버튼. 마우스로 올리면 PC에서만 바탕이 옅은 회색으로 바뀜(시안 Button / App Store) */
 export function AppStoreButton({
   isLabelFull = false,
   className = '',
@@ -17,7 +17,7 @@ export function AppStoreButton({
     <a
       href={APP_STORE_URL}
       aria-label="App Store에서 받기"
-      className={`bg-surface-primary text-primitive-gray-800 typography-label-3-medium desktop:typography-label-2-medium desktop:h-38 desktop:gap-6 desktop:pr-16 desktop:pl-12 flex h-34 items-center gap-4 rounded-full px-12 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${className}`}
+      className={`bg-surface-primary text-primitive-gray-800 typography-label-3-medium desktop:typography-label-2-medium desktop:h-38 desktop:gap-6 desktop:pr-16 desktop:pl-12 desktop:hover:bg-primitive-gray-100 flex h-34 items-center gap-4 rounded-full px-12 whitespace-nowrap outline-white transition-colors duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 ${className}`}
       {...props}
     >
       <Image
