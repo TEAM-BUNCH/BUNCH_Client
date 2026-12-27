@@ -2,11 +2,12 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FollowChange } from '@/shared/lib/followStatus';
 import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
-import { MemberProfile, type MemberFollowChange } from './MemberProfile';
+import { MemberProfile } from './MemberProfile';
 
 const push = vi.fn();
 const toast = vi.fn();
@@ -50,7 +51,7 @@ const serveProfile = () =>
   );
 
 // 번치 쪽 기능이 보내는 팔로우(route가 넘김). 서버 상태를 바꾸고 결과를 돌려줌
-const follow = vi.fn((targetId: string, change: MemberFollowChange) => {
+const follow = vi.fn((targetId: string, change: FollowChange) => {
   const id = Number(targetId);
   const isPrivate = BUNCHES.find((bunch) => bunch.id === id)?.visibility === 'PRIVATE';
   states[id] = change.kind === 'unfollow' ? 'NONE' : isPrivate ? 'REQUESTED' : 'FOLLOWING';

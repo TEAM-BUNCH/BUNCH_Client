@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { toDomainId } from '@/shared/api/client/ids';
 import { isSafeImageUrl } from '@/shared/lib/image/safeImageUrl';
 import { defaultBunchImage } from '@/shared/lib/profile/bunchProfile';
-import type { FollowStatus, OtherBunch } from '../lib/types';
+import type { OtherBunch } from '../lib/types';
 import type { Home, publishedBundlesPageSchema } from './bunchHome';
 
 const followStateSchema = z.enum(['NONE', 'REQUESTED', 'FOLLOWING']);
@@ -20,12 +20,6 @@ export const followCancellationSchema = z.object({
   followState: followStateSchema,
   cancelled: followStateSchema,
 }) satisfies z.ZodType<ApiContract<components['schemas']['FollowCancellationResult']>>;
-
-export const FOLLOW_STATUS: Readonly<Record<z.infer<typeof followStateSchema>, FollowStatus>> = {
-  NONE: 'none',
-  REQUESTED: 'requested',
-  FOLLOWING: 'following',
-};
 
 /** 다른 번치 프로필 화면이 쓰는 모양(멤버 명단·처음 팔로우 상태는 따로) */
 export type OtherBunchProfile = Omit<OtherBunch, 'followStatus'>;
