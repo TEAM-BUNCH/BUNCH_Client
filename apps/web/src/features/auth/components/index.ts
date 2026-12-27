@@ -4,5 +4,6 @@
 export { IntroScreen } from './intro/IntroScreen';
 export { LoginEntry } from './login/LoginEntry';
 export { ProfileSetup } from './signup/ProfileSetup';
+export { SuspensionScreen } from './suspension/SuspensionScreen';
 export { TermsAgreement } from './signup/TermsAgreement';
 export { TermsDocument } from './signup/TermsDocument';

@@ -17,6 +17,22 @@ type PageErrorStateProps = {
   retrying?: boolean | undefined;
 };
 
+type PageErrorContentProps = Pick<PageErrorStateProps, 'onRetry' | 'retrying'>;
+
+/** 불러오기 실패 안내와 다시 시도 버튼. 화면 틀(`PageShell`)을 직접 쓰는 화면이 본문에 둠(하단 고정 영역을 남겨야 할 때) */
+export function PageErrorContent({ onRetry, retrying }: PageErrorContentProps) {
+  return (
+    <div className="gap-s8 px-s8 flex h-full flex-col items-center justify-center">
+      <p role="alert" className="typography-body-3-semibold text-text-secondary text-center">
+        {COMMON_MESSAGES.temporaryFailure}
+      </p>
+      <Button variant="tertiary" size="md" aria-busy={retrying || undefined} onClick={onRetry}>
+        다시 시도
+      </Button>
+    </div>
+  );
+}
+
 /** 화면을 처음 불러오지 못했을 때의 화면 전체 안내와 다시 시도 버튼(Figma에 없는 상태) */
 export function PageErrorState({
   title,
@@ -34,14 +50,7 @@ export function PageErrorState({
       }
     >
       <h1 className="sr-only">{title}</h1>
-      <div className="gap-s8 px-s8 flex h-full flex-col items-center justify-center">
-        <p role="alert" className="typography-body-3-semibold text-text-secondary text-center">
-          {COMMON_MESSAGES.temporaryFailure}
-        </p>
-        <Button variant="tertiary" size="md" aria-busy={retrying || undefined} onClick={onRetry}>
-          다시 시도
-        </Button>
-      </div>
+      <PageErrorContent onRetry={onRetry} retrying={retrying} />
     </PageShell>
   );
 }

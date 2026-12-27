@@ -33,8 +33,9 @@ export function resolveWebUrl(
   return value;
 }
 
-// 로그인 전 첫 화면(웹 `LOGIN_PATH`·`INTRO_PATH`). 앞 기록이 로그인한 사용자 화면이라 뒤로 가면 가드가 다시 여기로 보내 반복됨
-const NO_BACK_PATHS = new Set(['/login', '/intro']);
+// 뒤로 가도 가드가 다시 여기로 보내 반복되는 화면: 로그인 전 첫 화면(웹 `LOGIN_PATH`·`INTRO_PATH`)과
+// 뒤로가기가 없는 회원 이용 제한 화면(웹 `SUSPENDED_PATH`, 기능명세서 1.6.1)
+const NO_BACK_PATHS = new Set(['/login', '/intro', '/suspended']);
 
 /** 뒤로 가기(iOS 스와이프·Android 뒤로 버튼)로 웹 기록을 되돌리지 않을 앱 화면인지 */
 export function blocksBackNavigation(value: string, appUrl: string) {
