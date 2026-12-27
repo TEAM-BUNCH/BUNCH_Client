@@ -24,7 +24,7 @@
 새 파일·hook·유틸을 만들기 전에 아래 순서로 확인하고, 먼저 해당하는 것에서 멈춘다.
 
 1. 필요한 동작인지 본다. 요청·명세에 없는 동작은 만들지 않는다.
-2. 저장소에 비슷한 코드가 있는지 검색한다. 있으면 그것을 쓴다.
+2. 저장소에 비슷한 코드가 있는지 검색한다. 동작과 바뀌는 이유가 같으면 그것을 쓰고, 겉모양만 비슷하면 합치지 않는다(`docs/code-quality/maintainability.md`). 다른 feature의 내부 파일이면 직접 import하지 않고 `docs/architecture/app-structure.md`를 따른다.
 3. 이미 설치한 라이브러리나 브라우저 기능으로 되는지 본다(`docs/conventions/libraries.md`). 예: 값에 따라 모양이 다른 응답은 zod `z.discriminatedUnion`, 랜딩의 시간 모션은 GSAP.
 4. 셋 다 아니면 직접 만든다.
 
