@@ -276,3 +276,31 @@ jobs:
         run: |
           npm exec --yes -- vercel@65.1.0 promote "$URL" --yes
           echo "운영 배포: $URL (ref: $REF, 커밋: $SHA)" >> "$GITHUB_STEP_SUMMARY"
+
+  # 배포할 때마다 네이버·Bing 등에 첫 페이지 재수집을 요청(IndexNow). 배포는 이미 끝났으므로 실패해도 경고만 남김
+  notify-search:
+    name: 검색 엔진 알림
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: IndexNow 보내기
+        env:
+          # 사이트에 공개하는 소유 확인 파일(apps/landing/public)이라 비밀값이 아님
+          INDEXNOW_FILE: bf5c37e47ac8e52ffd550691a1569a55.txt
+        run: |
+          id="${INDEXNOW_FILE%.txt}"
+          if [ "$(curl -fsS --max-time 20 --retry 3 --retry-all-errors "https://bunch.kr/$INDEXNOW_FILE")" != "$id" ]; then
+            echo "::warning::운영 주소에서 IndexNow 확인 파일을 읽지 못해 알리지 않았습니다."; exit 0
+          fi
+          body=$(jq -n --arg id "$id" --arg file "$INDEXNOW_FILE" \
+            '{host: "bunch.kr", key: $id, keyLocation: "https://bunch.kr/\($file)", urlList: ["https://bunch.kr/"]}')
+          for url in https://api.indexnow.org/indexnow https://searchadvisor.naver.com/indexnow; do
+            code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json; charset=utf-8' -d "$body" "$url") || true
+            case "$code" in
+              2*) echo "알림 성공: $url ($code)" ;;
+              *) echo "::warning::검색 엔진 알림 실패: $url ($code)" ;;
+            esac
+          done

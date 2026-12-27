@@ -12,12 +12,13 @@
 - **빌드 결과물 확인**: 화면 결과물(`.vercel/output/static/_next`)이 있어야 다음 단계로 넘어간다. 미리보기와 같이 `--standalone`으로 빌드한다.
 - **되돌리기**: 대시보드의 Instant Rollback(또는 이전 배포 promote).
 
-| job        | Vercel 토큰 | 저장소 코드 | 하는 일                                                                                                    |
-| ---------- | ----------- | ----------- | ---------------------------------------------------------------------------------------------------------- |
-| `wait-ci`  | 없음        | 없음        | 배포할 커밋의 main CI 성공 확인                                                                            |
-| `settings` | 있음        | 없음        | secret 확인 → 프로젝트 이름(`bunch-landing`) 확인 → `.vercel/project.json`만 다음 job에 넘김               |
-| `build`    | 없음        | 실행        | main 커밋 확인 → 변조 가드 → 설치 → 공개 변수 확인 → `vercel build --prod --standalone` → 결과물 확인·묶음 |
-| `deploy`   | 있음        | 없음        | 묶음 검사 후 풂 → 빈 `apps/landing` 폴더 → 새 버전 올리기 → `/`·`/robots.txt` 확인 → 운영 주소 전환        |
+| job             | Vercel 토큰 | 저장소 코드 | 하는 일                                                                                                    |
+| --------------- | ----------- | ----------- | ---------------------------------------------------------------------------------------------------------- |
+| `wait-ci`       | 없음        | 없음        | 배포할 커밋의 main CI 성공 확인                                                                            |
+| `settings`      | 있음        | 없음        | secret 확인 → 프로젝트 이름(`bunch-landing`) 확인 → `.vercel/project.json`만 다음 job에 넘김               |
+| `build`         | 없음        | 실행        | main 커밋 확인 → 변조 가드 → 설치 → 공개 변수 확인 → `vercel build --prod --standalone` → 결과물 확인·묶음 |
+| `deploy`        | 있음        | 없음        | 묶음 검사 후 풂 → 빈 `apps/landing` 폴더 → 새 버전 올리기 → `/`·`/robots.txt` 확인 → 운영 주소 전환        |
+| `notify-search` | 없음        | 없음        | 운영 주소의 확인 파일을 읽은 뒤 IndexNow로 네이버·Bing 등에 알림(실패해도 경고만)                          |
 
 ## Vercel 운영 프로젝트(계정에서 직접, 한 번만)
 
@@ -56,9 +57,19 @@ web·어드민과 같은 environment를 쓴다(Deployment branches는 `main`으�
 ## 검색 노출과 메타데이터
 
 - 운영 배포만 검색에 노출한다. 빌드 환경 변수 `SITE_INDEXING=enabled`일 때만 `robots.txt`가 수집을 열고, 그 밖(미리보기 `bunch-landing-dev.vercel.app`, 로컬 빌드)은 `robots.txt`가 전부 막고 페이지에 `noindex`를 넣는다(`src/constants/site.ts`의 `IS_INDEXABLE`). 수집을 막으면 로봇이 페이지의 `noindex`를 읽지 못해, 다른 곳에 링크된 미리보기 주소는 내용 없이 주소만 검색 결과에 남을 수 있다. 수집 차단은 색인 제외를 보장하지 않는다.
-- 제목은 「BUNCH - 함께한 순간이 모이는 곳」, 설명은 슬로건, canonical은 `https://bunch.kr/`이다. 공유 이미지·탭 아이콘은 web과 같은 파일(`public/images/og/default.png`, `src/app/favicon.ico`, `public/icons/`)이다. 상대 주소를 운영 주소로 바꾸는 기준은 `metadataBase`다(web의 [SEO](./seo.md) 「Metadata」와 같은 이유).
+- 제목은 「번치(BUNCH) - 함께한 순간이 모이는 곳」, 설명은 03 장면의 소개 문구(`SITE_DESCRIPTION`)다. 한글 이름으로도 찾고 무슨 서비스인지 읽히게 하려는 것이라 web 제목(`BUNCH`)과 다르다. canonical은 `https://bunch.kr/`이다. 공유 이미지·탭 아이콘은 web과 같은 파일(`public/images/og/default.png`, `src/app/favicon.ico`, `public/icons/`)이다. 상대 주소를 운영 주소로 바꾸는 기준은 `metadataBase`다(web의 [SEO](./seo.md) 「Metadata」와 같은 이유).
 - 03~10 장면 글은 화면 크기를 잰 뒤 그려져 서버 HTML에 없다. 스크립트를 덜 실행하는 검색 로봇(네이버 등)을 위해 `src/app/(main)/_scenes/stage/SceneOutline.tsx`가 배치를 모를 때(서버 HTML, hydration 전)만 같은 문구를 숨긴 글로 담고, 장면이 그려지면 뺀다. 장면 문구를 바꾸면 이 파일도 고치며, `page.test.tsx`가 숨긴 글이 장면에 모두 있는지 대조한다.
+- 첫 페이지는 구조화 데이터(JSON-LD)로 운영 주체, 사이트, iOS 앱을 알린다(`src/constants/structuredData.ts`). 무료 여부는 App Store 표시를 따르고, 평점처럼 확인되지 않은 값은 넣지 않는다.
+- `public/llms.txt`는 AI가 읽는 짧은 서비스 소개다. AI 답변에 주는 효과는 검증되지 않았다. 용어나 기능 설명이 바뀌면 같이 고친다.
+- 운영 주소로 전환한 뒤 `notify-search` job이 IndexNow로 네이버와 Bing 등에 첫 페이지를 다시 수집해 달라고 알린다. 내용이 바뀌었는지 비교하지 않고 운영 배포가 끝날 때마다 보낸다. 수집을 요청할 뿐 순위와는 관계없고, 실패해도 배포는 성공으로 두고 경고만 남긴다. 확인 파일은 `public/<32자리 값>.txt`이며 사이트에 공개하는 값이다. 바꾸면 workflow의 `INDEXNOW_FILE`도 고친다(`searchFiles.test.ts`가 대조).
+- 구글은 IndexNow를 지원하지 않는다. 첫 배포 뒤 아래 「검색 등록」을 한 번 한다.
 - `sitemap.xml`은 첫 페이지 하나다. 없는 주소는 404 화면(`src/app/not-found.tsx`)을 보여 주고 검색에서 뺀다.
+
+### 검색 등록(계정에서 직접, 한 번만)
+
+1. 네이버 서치어드바이저와 구글 서치 콘솔에 `https://bunch.kr`을 등록한다. HTML 태그 방식이면 content 값을 위 `production` variable에 넣고 다시 배포한 뒤 소유 확인을 누른다.
+2. 두 곳에 `https://bunch.kr/sitemap.xml`을 제출한다.
+3. Cloudflare 프록시를 켜 두었다면 AI 봇 차단 설정이 꺼져 있는지 확인한다. 켜져 있으면 `robots.txt`가 열려 있어도 AI 검색 로봇이 막힐 수 있다.
 
 ## 보안 헤더
 

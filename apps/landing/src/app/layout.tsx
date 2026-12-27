@@ -1,23 +1,30 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { FeedbackWidget } from '@app/feedback-widget';
-import { IS_INDEXABLE, SITE_NAME, SITE_OG_IMAGE, SITE_ORIGIN, SITE_SLOGAN } from '@/constants/site';
+import {
+  IS_INDEXABLE,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_OG_IMAGE,
+  SITE_ORIGIN,
+  SITE_TITLE,
+} from '@/constants/site';
 import { spoqaHanSansNeo } from './fonts/spoqaHanSansNeo';
 import './globals.css';
 
 export const metadata: Metadata = {
   // 상대 경로 공유 이미지·canonical을 운영 주소로 바꾸는 기준. 없으면 Actions 빌드에서 localhost가 됨
   metadataBase: new URL(SITE_ORIGIN),
-  title: `${SITE_NAME} - ${SITE_SLOGAN}`,
-  description: SITE_SLOGAN,
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
     siteName: SITE_NAME,
     locale: 'ko_KR',
     url: '/',
-    title: `${SITE_NAME} - ${SITE_SLOGAN}`,
-    description: SITE_SLOGAN,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     images: [SITE_OG_IMAGE],
   },
   twitter: { card: 'summary_large_image', images: [SITE_OG_IMAGE.url] },
