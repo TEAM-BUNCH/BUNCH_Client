@@ -38,7 +38,7 @@ export function FollowRowButton({
       aria-label={`${bunchName} ${LABELS[status]}${ACTIONS[status]}`}
       aria-haspopup={opensSheet && status !== 'none' ? 'dialog' : undefined}
       aria-busy={busy || undefined}
-      className={cn('transition-opacity', busy && 'opacity-60')}
+      className={cn(busy && 'opacity-60')}
       onClick={onClick}
     >
       {LABELS[status]}
