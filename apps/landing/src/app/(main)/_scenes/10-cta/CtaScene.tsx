@@ -5,10 +5,10 @@ import { useRef } from 'react';
 import { APP_STORE_URL } from '@/constants/headerLinks';
 import { stagePx, type StageLayout } from '@/lib/stageLayout';
 import { TypedTitle } from '../09-people/TypedTitle';
+import { CtaFooter } from './CtaFooter';
 import {
   BLOCK_SIZE,
   BLOCKS,
-  CONTACTS,
   CTA_STEP,
   CTA_SUB,
   CTA_TITLE,
@@ -152,34 +152,7 @@ function CtaContent({ layout, isMoving }: { layout: StageLayout; isMoving: boole
         <Image src="/icons/apple.svg" alt="" width={18} height={18} className="size-18" />
         App Store에서 받기
       </a>
-      <Contact className={hidden} />
+      <CtaFooter className={hidden} />
     </>
-  );
-}
-
-function Contact({ className }: { className: string }) {
-  return (
-    <div
-      data-cta="contact"
-      className={`desktop:top-767.5 desktop:left-58 desktop:items-start desktop:gap-6 desktop:right-auto absolute inset-x-0 top-662 flex flex-col items-center gap-6 ${className}`}
-    >
-      <h3 className="typography-caption-2-regular text-primitive-gray-400">Contact us</h3>
-      <ul className="desktop:items-start desktop:gap-2 flex flex-col items-center">
-        {CONTACTS.map(({ label, href, icon, kind }) => (
-          <li key={href}>
-            <a
-              href={href}
-              {...(href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-              className="typography-body-3-regular desktop:typography-body-2-regular desktop:gap-8 text-primitive-gray-400 flex items-center gap-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <Image src={icon} alt="" width={20} height={20} className="desktop:size-20 size-16" />
-              <span className="sr-only">{kind} </span>
-              {label}
-              {href.startsWith('http') && <span className="sr-only">(새 창)</span>}
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
