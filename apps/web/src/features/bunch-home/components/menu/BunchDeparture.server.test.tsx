@@ -21,7 +21,6 @@ import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import { BUNCH_HOME_MESSAGES } from '../../constants/messages';
 import { BUNCH_HOME_PATHS } from '../../constants/paths';
-import { requestSwitcherReturn, takeSwitcherReturn } from '../../lib/switcherReturn';
 import { bunchHomeQueryOptions } from '../../queries/bunchHome';
 import { membershipsQueryOptions } from '../../queries/memberships';
 import { BunchHome } from '../home/BunchHome';
@@ -367,16 +366,10 @@ describe('BunchDelete 서버 삭제', () => {
 describe('전환 시트에서 온 이용 제한된 번치의 지정·삭제', () => {
   const OWNED = String(MOCK_SUSPENDED_BUNCH_IDS.owner);
   const ALONE = String(MOCK_SUSPENDED_BUNCH_IDS.alone);
-  beforeEach(() => {
-    takeSwitcherReturn();
-  });
-  /** 전환 시트를 연 화면(기록 `steps`칸)에서 안내를 거쳐 들어옴: 떠난 화면에 돌아올 표시를 남김 */
-  const enterFromSwitcher = (steps: number) => {
-    stackHistory(steps);
-    requestSwitcherReturn();
-  };
+  /** 전환 시트를 연 화면(기록 `steps`칸)에서 안내를 거쳐 들어옴 */
+  const enterFromSwitcher = (steps: number) => stackHistory(steps);
 
-  it('관리자 지정 화면은 그 번치의 멤버를 후보로 보이고, 뒤로 가면 시트로 돌아간다', async () => {
+  it('관리자 지정 화면은 그 번치의 멤버를 후보로 보이고, 뒤로 가면 시트 없이 들어온 화면으로 돌아간다', async () => {
     enterFromSwitcher(1);
     renderWithQuery(<BunchLeave targetId={OWNED} />);
 
@@ -387,11 +380,9 @@ describe('전환 시트에서 온 이용 제한된 번치의 지정·삭제', ()
     await userEvent.click(screen.getByRole('button', { name: '뒤로 가기' }));
 
     expect(back).toHaveBeenCalledTimes(1);
-    // 들어온 화면이 다시 그려지면 시트를 엶
-    expect(takeSwitcherReturn()).toBe(true);
   });
 
-  it('지정하고 나가면 들어온 화면으로 한 칸 돌아가 토스트를 띄우고, 시트는 다시 열지 않으며 지금 번치는 그대로다', async () => {
+  it('지정하고 나가면 들어온 화면으로 한 칸 돌아가 토스트를 띄우고, 지금 번치는 그대로다', async () => {
     const user = userEvent.setup();
     enterFromSwitcher(1);
     const { client } = renderWithQuery(<BunchLeave targetId={OWNED} />);
@@ -406,7 +397,6 @@ describe('전환 시트에서 온 이용 제한된 번치의 지정·삭제', ()
     expect(toastAfterNavigation).toHaveBeenCalledWith(
       BUNCH_HOME_MESSAGES.transferredAndLeft('수인'),
     );
-    expect(takeSwitcherReturn()).toBe(false);
     expect(myMembership(MOCK_SUSPENDED_BUNCH_IDS.owner)).toBeUndefined();
     await waitFor(() =>
       expect(
@@ -427,7 +417,7 @@ describe('전환 시트에서 온 이용 제한된 번치의 지정·삭제', ()
     );
   });
 
-  it('확인 문구를 넣고 삭제하면 두 칸 뒤(시트를 연 화면)로 돌아가 토스트를 띄우고 시트는 다시 열지 않는다', async () => {
+  it('확인 문구를 넣고 삭제하면 두 칸 뒤(시트를 연 화면)로 돌아가 토스트를 띄운다', async () => {
     const user = userEvent.setup();
     const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
     enterFromSwitcher(2);
@@ -438,7 +428,6 @@ describe('전환 시트에서 온 이용 제한된 번치의 지정·삭제', ()
 
     await waitFor(() => expect(go).toHaveBeenCalledWith(-2));
     expect(toastAfterNavigation).toHaveBeenCalledWith(BUNCH_HOME_MESSAGES.deleted('홍대 먹짱'));
-    expect(takeSwitcherReturn()).toBe(false);
     expect(mockDb.get().bunches.some((bunch) => bunch.id === MOCK_SUSPENDED_BUNCH_IDS.alone)).toBe(
       false,
     );
@@ -446,7 +435,7 @@ describe('전환 시트에서 온 이용 제한된 번치의 지정·삭제', ()
     expect(replace).not.toHaveBeenCalled();
   });
 
-  it('메인 관리자가 아니면 들어온 화면(시트)으로 돌려보낸다', async () => {
+  it('메인 관리자가 아니면 들어온 화면으로 돌려보낸다', async () => {
     enterFromSwitcher(1);
     renderWithQuery(
       <BunchDelete step="info" targetId={String(MOCK_SUSPENDED_BUNCH_IDS.member)} fromSwitcher />,
@@ -454,7 +443,6 @@ describe('전환 시트에서 온 이용 제한된 번치의 지정·삭제', ()
 
     await waitFor(() => expect(back).toHaveBeenCalledTimes(1));
     expect(replace).not.toHaveBeenCalled();
-    expect(takeSwitcherReturn()).toBe(true);
   });
 
   it('주소의 번치가 이용 제한된 번치가 아니면(소속인 보통 번치) 들어온 화면으로 돌려보낸다', async () => {

@@ -2,13 +2,12 @@
 
 import { toast } from '@app/design-system';
 import { BunchSwitchSheet, type BunchSwitchItem } from '@app/design-system/web';
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { usePreservedCallback } from 'react-simplikit';
 import { useScreenOverlay } from '@/shared/hooks/overlay/useScreenOverlay';
 import type { BunchSummary } from '../lib/types';
 import { BUNCH_HOME_MESSAGES } from '../constants/messages';
 import { switchStatus } from '../lib/bunchSwitch';
-import { takeSwitcherReturn } from '../lib/switcherReturn';
 import { useRefreshMyBunches } from '../queries/memberships';
 import { useAccessNoticeDialog } from './useAccessNoticeDialog';
 import { useSuspensionNoticeDialog } from './useSuspensionNoticeDialog';
@@ -30,7 +29,8 @@ type UseBunchSwitchSheetOptions = {
 
 /**
  * 번치 전환 시트와 접근 불가 번치 안내를 여는 동작(번치 탭·사진함 헤더의 번치 이름 공통, 기능명세 5.2)
- * 삭제·내보내진 번치와 이용 제한된 번치는 전환하지 않고 시트 위에 안내를 띄우고, 전환 중에 다른 번치를 또 누르면 무시함
+ * 삭제·내보내진 번치는 전환하지 않고 시트 위에 안내, 이용 제한된 번치는 시트를 닫은 뒤 화면 위에 안내(5.2.5)
+ * 전환 중에 다른 번치를 또 누르면 무시함
  */
 export function useBunchSwitchSheet({
   currentId,
@@ -53,9 +53,11 @@ export function useBunchSwitchSheet({
   const findBunch = (id: string) => bunches.find((bunch) => bunch.id === id);
 
   const openNotice = useAccessNoticeDialog();
-  const sheetOpen = usePreservedCallback(() => switcherOpen);
-  const openSuspended = useSuspensionNoticeDialog(sheetOpen);
-  // 삭제·내보내진 번치와 이용 제한된 번치는 전환하지 않고 시트 위에 안내를 띄움(닫힘 모션 동안 문구는 열 때 값으로 유지)
+  // 시트를 연 횟수(이용 제한 안내가 기다리는 사이 시트를 다시 열었는지 비교)
+  const openCount = useRef(0);
+  const sheetOpenCount = usePreservedCallback(() => openCount.current);
+  const openSuspended = useSuspensionNoticeDialog(sheetOpenCount);
+  // 전환하지 않는 번치의 안내(닫힘 모션 동안 문구는 열 때 값으로 유지)
   // 시트가 열린 사이 목록이 갱신돼도(사진함은 전환 목록을 따로 받음) 고른 번치를 최신 목록에서 찾도록 열 때가 아니라 부를 때의 값을 씀
   const openUnavailable = usePreservedCallback((id: string) => {
     const bunch = findBunch(id);
@@ -81,6 +83,10 @@ export function useBunchSwitchSheet({
   });
 
   const isSwitchable = usePreservedCallback((id: string) => findBunch(id)?.access === 'active');
+  const isSuspended = usePreservedCallback((id: string) => {
+    const bunch = findBunch(id);
+    return bunch?.access === 'suspended' && bunch.suspension !== undefined;
+  });
 
   const selectBunch = usePreservedCallback((id: string) => {
     const bunch = findBunch(id);
@@ -111,8 +117,20 @@ export function useBunchSwitchSheet({
   const openSwitcher = () => {
     // 열 때마다 목록을 다시 받음(열린 시트는 live로 갱신)
     refreshMyBunches();
+    openCount.current += 1;
     // 「새로운 번치 추가하기」: 시트가 다 내려간 뒤 이동(화면설계서 7-1)
     let addAfterClose = false;
+    // 이용 제한된 번치: 시트가 다 내려간 뒤 시트를 연 화면 위에 안내(5.2.5)
+    let suspendedAfterClose: string | null = null;
+    const selectUnavailable = (id: string, close: () => void) => {
+      if (!isSuspended(id)) {
+        openUnavailable(id);
+        return;
+      }
+      suspendedAfterClose = id;
+      setSwitcherOpen(false);
+      close();
+    };
     setSwitcherOpen(true);
     openOverlay(
       (rootProps, close) => (
@@ -124,16 +142,16 @@ export function useBunchSwitchSheet({
           }}
           bunches={switchItems()}
           onSelect={(id) => {
-            // 시트를 연 사이 이용 제한된 번치면 시트를 둔 채 안내(5.2.2 예외)
+            // 시트를 연 사이 접근 불가·이용 제한된 번치가 되면 전환하지 않고 안내(5.2.2 예외)
             if (!isSwitchable(id)) {
-              openUnavailable(id);
+              selectUnavailable(id, close);
               return;
             }
             setSwitcherOpen(false);
             close();
             selectBunch(id);
           }}
-          onUnavailableSelect={openUnavailable}
+          onUnavailableSelect={(id) => selectUnavailable(id, close)}
           onAdd={() => {
             addAfterClose = true;
             setSwitcherOpen(false);
@@ -143,21 +161,15 @@ export function useBunchSwitchSheet({
       ),
       () => {
         if (addAfterClose) addBunch();
+        else if (suspendedAfterClose !== null) {
+          const id = suspendedAfterClose;
+          // 시트가 초점을 헤더 번치 이름에 돌려준 뒤 열어, 안내를 닫으면 초점이 그곳으로 돌아감
+          window.setTimeout(() => openUnavailable(id));
+        }
       },
       { live: true },
     );
   };
-
-  const ready = currentId !== '';
-  const reopenSwitcher = usePreservedCallback(() => openSwitcher());
-  // 지정·삭제 화면에서 돌아오면 시트를 다시 엶. Strict Mode 재실행에 닫히지 않게 마지막 실행에서만 꺼냄
-  useEffect(() => {
-    if (!ready) return;
-    const timer = window.setTimeout(() => {
-      if (takeSwitcherReturn()) reopenSwitcher();
-    });
-    return () => window.clearTimeout(timer);
-  }, [ready, reopenSwitcher]);
 
   // switchTo: 시트 없이 바로 전환(번치 탭 두 번 누르기). 토스트·실패 처리는 시트에서 고를 때와 같음
   return { openSwitcher, switcherOpen, switchTo: selectBunch };

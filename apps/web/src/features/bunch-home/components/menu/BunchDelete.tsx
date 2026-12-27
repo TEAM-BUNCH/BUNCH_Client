@@ -8,14 +8,13 @@ import { toastAfterNavigation } from '@/shared/lib/navigation/toastAfterNavigati
 import { BUNCH_HOME_MESSAGES } from '../../constants/messages';
 import { BUNCH_HOME_PATHS } from '../../constants/paths';
 import { useMyBunchMemberships } from '../../hooks/useMyBunchMemberships';
-import { cancelSwitcherReturn, touchSwitcherReturn } from '../../lib/switcherReturn';
 import { BunchHomeError } from '../home/BunchHomeError';
 import { BunchDeleteScreen } from './BunchDeleteScreen';
 
 /**
  * `/bunch/menu/delete`(안내)·`/bunch/menu/delete/confirm`(문구 입력) 메인 관리자의 번치 삭제
  * 대상 번치는 안내에서 정해 확인 화면 주소(`?bunch=`)로 넘김. 지금 번치와 다르면(그사이 전환·삭제 뒤 앞으로 가기) 안내로
- * `fromSwitcher`: 이용 제한 안내에서 온 번치(`targetId`). 뒤로 가면 시트로, 삭제하면 들어온 화면으로(5.2.5)
+ * `fromSwitcher`: 이용 제한 안내에서 온 번치(`targetId`). 뒤로 가면 시트 없이 들어온 화면으로, 삭제해도 들어온 화면으로(5.2.5)
  */
 export function BunchDelete({
   step,
@@ -30,9 +29,6 @@ export function BunchDelete({
   const router = useRouter();
   const backOr = useBackOr();
   const target = fromSwitcher ? targetId : undefined;
-  useEffect(() => {
-    if (fromSwitcher) touchSwitcherReturn();
-  }, [fromSwitcher]);
   // 삭제하는 동안에는 삭제한 번치가 고정돼, 화면이 빠질 때까지 다음 번치가 아니라 그 번치를 그림
   const { bunchId, bunchName, managed, targetUnavailable, failed, retry, depart } =
     useMyBunchMemberships(target);
@@ -82,7 +78,6 @@ export function BunchDelete({
         depart({ kind: 'delete', confirmation: BUNCH_HOME_MESSAGES.deleteConfirmPhrase }, () => {
           // 들어온 길을 되돌아가 삭제한 번치 화면을 뒤로 가기 대상에서 뺌(메뉴에서 세 칸, 시트에서 두 칸). 기록이 모자라면 replace
           const steps = fromSwitcher ? 2 : 3;
-          if (fromSwitcher) cancelSwitcherReturn();
           if (window.history.length > steps) window.history.go(-steps);
           else router.replace(BUNCH_HOME_PATHS.home);
           if (bunchName) toastAfterNavigation(BUNCH_HOME_MESSAGES.deleted(bunchName));

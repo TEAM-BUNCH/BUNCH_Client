@@ -10,7 +10,6 @@ import { useMountedRef } from '@/shared/hooks/useMountedRef';
 import type { BunchSummary, BunchSuspension } from '../lib/types';
 import { BUNCH_HOME_MESSAGES } from '../constants/messages';
 import { BUNCH_HOME_PATHS } from '../constants/paths';
-import { requestSwitcherReturn } from '../lib/switcherReturn';
 import { toManagedMemberships } from '../model/memberships';
 import {
   useFetchMemberships,
@@ -21,17 +20,14 @@ import {
 
 export type SuspendedBunch = Pick<BunchSummary, 'id' | 'name'> & { suspension: BunchSuspension };
 
-// 나간 줄이 사라지면 초점을 열린 전환 시트로
-const focusOpenSheet = () =>
-  document.querySelector<HTMLElement>('[data-bottom-sheet]:not([data-ending-style])')?.focus();
-
 /**
- * 전환 시트의 이용 제한 안내(5.2.5). 「확인」은 목록 다시 받기, 「문의하기」는 안내를 닫고 문의 창(닫으면 안내로),
+ * 이용 제한 안내(5.2.5). 전환 시트를 닫은 뒤 시트를 연 화면 위에 띄우고, 이후 창·토스트도 그 화면 위
+ * 「확인」은 목록 다시 받기, 「문의하기」는 안내를 닫고 문의 창(닫으면 안내로),
  * 「번치 나가기」는 멤버 목록으로 흐름 선택
  * (일반 멤버 나가기 확인, 메인 관리자 지정 화면, 혼자면 삭제 안내)
- * `isSheetOpen`: 전환 시트가 열려 있는지(닫거나 다른 번치로 바꾸면 거짓)
+ * `sheetOpenCount`: 전환 시트를 연 횟수(멤버 목록을 기다리는 사이 다시 열었는지 비교)
  */
-export function useSuspensionNoticeDialog(isSheetOpen: () => boolean) {
+export function useSuspensionNoticeDialog(sheetOpenCount: () => number) {
   const router = useRouter();
   const fetchMemberships = useFetchMemberships();
   const openOverlay = useScreenOverlay();
@@ -43,11 +39,6 @@ export function useSuspensionNoticeDialog(isSheetOpen: () => boolean) {
   const busy = useRef(false);
   const mounted = useMountedRef();
 
-  const goWithReturn = (path: string) => {
-    requestSwitcherReturn();
-    router.push(path);
-  };
-
   const sendLeave = (
     bunch: SuspendedBunch,
     base: Parameters<typeof leaveMutation.mutate>[0]['base'],
@@ -56,10 +47,7 @@ export function useSuspensionNoticeDialog(isSheetOpen: () => boolean) {
     leaveMutation.mutate(
       { bunchId: bunch.id, base },
       {
-        onSuccess: () => {
-          focusOpenSheet();
-          toast(BUNCH_HOME_MESSAGES.left(bunch.name));
-        },
+        onSuccess: () => toast(BUNCH_HOME_MESSAGES.left(bunch.name)),
         // 목록은 그대로 둠(5.2.5 예외 처리)
         onError: () => toast(BUNCH_HOME_MESSAGES.leaveFailed),
         onSettled: () => {
@@ -109,7 +97,7 @@ export function useSuspensionNoticeDialog(isSheetOpen: () => boolean) {
         />
       ),
       () => {
-        if (confirmed) goWithReturn(BUNCH_HOME_PATHS.deleteOf(bunch.id));
+        if (confirmed) router.push(BUNCH_HOME_PATHS.deleteOf(bunch.id));
       },
     );
   };
@@ -117,14 +105,16 @@ export function useSuspensionNoticeDialog(isSheetOpen: () => boolean) {
   const startLeave = (bunch: SuspendedBunch) => {
     if (busy.current) return;
     busy.current = true;
+    const openCountAtStart = sheetOpenCount();
+    // 기다리는 사이 화면을 떠났거나 시트를 다시 열었으면(닫았거나 다른 번치로 바꿔도) 창·이동을 하지 않음
+    const stale = () => !mounted.current || sheetOpenCount() !== openCountAtStart;
     void fetchMemberships(bunch.id)
       .then((data) => {
         busy.current = false;
-        // 기다리는 사이 화면을 떠났거나 시트를 닫았으면(다른 번치 전환 포함) 창·이동을 하지 않음
-        if (!mounted.current || !isSheetOpen()) return;
+        if (stale()) return;
         const managed = toManagedMemberships(data);
         if (managed.members.length <= 1) openAlone(bunch);
-        else if (managed.myRole === 'owner') goWithReturn(BUNCH_HOME_PATHS.leaveOf(bunch.id));
+        else if (managed.myRole === 'owner') router.push(BUNCH_HOME_PATHS.leaveOf(bunch.id));
         else
           openLeaveConfirm(bunch, {
             actorMembershipId: managed.myMembershipId,
@@ -133,7 +123,7 @@ export function useSuspensionNoticeDialog(isSheetOpen: () => boolean) {
       })
       .catch(() => {
         busy.current = false;
-        if (!mounted.current || !isSheetOpen()) return;
+        if (stale()) return;
         toast(BUNCH_HOME_MESSAGES.leaveFailed);
       });
   };
