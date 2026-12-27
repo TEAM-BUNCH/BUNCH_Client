@@ -2,11 +2,11 @@ import type { ApiContract } from '@app/api-core';
 import type { components } from '@app/api-core/generated';
 import { z } from 'zod';
 import { toDomainId } from '@/shared/api/client/ids';
+import { FOLLOW_STATUS } from '@/shared/lib/followStatus';
 import { isSafeImageUrl } from '@/shared/lib/image/safeImageUrl';
 import { CHARACTER_TYPES, defaultBunchImage } from '@/shared/lib/profile/bunchProfile';
 import type { ListMoreQuery } from '../lib/pages';
 import type { FollowBunch } from '../lib/types';
-import { FOLLOW_STATUS } from './otherBunch';
 
 type Schemas = components['schemas'];
 

@@ -6,5 +6,4 @@ export { BundleDetail } from './bundles/BundleDetail';
 export { BundleVisibility } from './bundles/BundleVisibility';
 export { Feed } from './Feed';
 export { FeedTabSkeleton } from './FeedTabSkeleton';
-export type { MemberFollowChange } from './members/MemberProfile';
 export { MemberProfile } from './members/MemberProfile';

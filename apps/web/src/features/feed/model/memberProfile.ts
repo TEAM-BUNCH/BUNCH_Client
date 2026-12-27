@@ -2,8 +2,9 @@ import type { ApiContract } from '@app/api-core';
 import type { components } from '@app/api-core/generated';
 import { z } from 'zod';
 import { toDomainId } from '@/shared/api/client/ids';
+import { FOLLOW_STATUS } from '@/shared/lib/followStatus';
 import { defaultBunchImage, DEFAULT_PROFILE_IMAGE } from '@/shared/lib/profile/bunchProfile';
-import type { FeedFollowStatus, FeedMemberProfile } from '../lib/types';
+import type { FeedMemberProfile } from '../lib/types';
 import { imageOrUndefined } from './feed';
 
 /** `GET /members/{memberId}/social-profile` 응답(명세 020, Swagger `MemberSocialProfileResponse`) */
@@ -29,12 +30,6 @@ export const memberSocialProfileSchema = z.object({
   ),
 }) satisfies z.ZodType<ApiContract<components['schemas']['MemberSocialProfileResponse']>>;
 export type MemberSocialProfile = z.infer<typeof memberSocialProfileSchema>;
-
-const FOLLOW_STATUS: Record<'NONE' | 'REQUESTED' | 'FOLLOWING', FeedFollowStatus> = {
-  NONE: 'none',
-  REQUESTED: 'requested',
-  FOLLOWING: 'following',
-};
 
 export const toFeedMemberProfile = (profile: MemberSocialProfile): FeedMemberProfile => ({
   id: toDomainId(profile.memberId),

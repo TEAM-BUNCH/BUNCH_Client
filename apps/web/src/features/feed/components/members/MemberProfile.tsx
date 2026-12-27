@@ -4,6 +4,7 @@ import { toast } from '@app/design-system';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import type { FollowChange, FollowState } from '@/shared/lib/followStatus';
 import { isUnavailableTarget } from '@/shared/api/client/errorStatus';
 import { openTabPath } from '@/shared/bridge/client';
 import { useBackOr } from '@/shared/hooks/useBackOr';
@@ -15,28 +16,16 @@ import { memberBunchFollowStatus } from '../../lib/memberBunches';
 import { memberProfileQueryOptions, useRefreshMemberProfile } from '../../queries/memberProfile';
 import { MemberProfileScreen, type MemberProfileState } from './MemberProfileScreen';
 
-/** 팔로우 바꾸기. 취소의 `followId`는 응답의 관계 ID */
-export type MemberFollowChange =
-  | { kind: 'follow' }
-  | { kind: 'unfollow'; followId: string | undefined };
-
 type MemberProfileProps = {
   memberId: string;
   /** 다른 기능의 화면 주소(route가 조합) */
   links: { bunchHome: string; otherBunch: (_bunchId: string) => string };
   /** 팔로우 요청은 번치 쪽 기능이 보냄(route가 조합). 실패 안내도 그쪽이 띄움. 결과는 서버의 관계 상태 */
-  follow: (
-    _targetId: string,
-    _change: MemberFollowChange,
-  ) => Promise<'NONE' | 'REQUESTED' | 'FOLLOWING'>;
+  follow: (_targetId: string, _change: FollowChange) => Promise<FollowState>;
 };
 
 // 안내는 서버 결과로 고름(누르기 전 상태는 취소였는지 요청 취소였는지만 가림)
-const followToast = (
-  bunch: FeedMemberBunch,
-  before: FeedFollowStatus,
-  result: 'NONE' | 'REQUESTED' | 'FOLLOWING',
-) => {
+const followToast = (bunch: FeedMemberBunch, before: FeedFollowStatus, result: FollowState) => {
   if (result === 'FOLLOWING') return text.followed(bunch.name);
   // 비공개 번치 요청은 토스트 없이 버튼만 바뀜(기능명세 6.3.3 → 5.10.3)
   if (result === 'REQUESTED') return undefined;
