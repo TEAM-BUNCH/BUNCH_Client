@@ -9,7 +9,7 @@ import { server } from '@/mocks/server';
 import { createQueryWrapper } from '@/shared/query/testing';
 import { SIGNUP_PATHS } from '../../constants/paths';
 import { TermsAgreementProvider } from '../../contexts/TermsAgreementProvider';
-import { sessionQueryOptions } from '../../queries/session';
+import { isOnboardingSession, sessionQueryOptions } from '../../queries/session';
 import { TermsAgreement } from './TermsAgreement';
 import { TermsDocument } from './TermsDocument';
 
@@ -365,7 +365,8 @@ describe('TermsAgreement', () => {
     );
     // 가입 상태 캐시의 약관 동의 값을 화면에 그려 확인
     function SessionObserver() {
-      const accepted = useQuery(sessionQueryOptions()).data?.termsAccepted;
+      const { data } = useQuery(sessionQueryOptions());
+      const accepted = isOnboardingSession(data) ? data.termsAccepted : undefined;
       return <output aria-label="약관 동의 캐시">{String(accepted)}</output>;
     }
     render(
