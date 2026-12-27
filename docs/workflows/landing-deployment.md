@@ -57,6 +57,7 @@ web·어드민과 같은 environment를 쓴다(Deployment branches는 `main`으�
 
 - 운영 배포만 검색에 노출한다. 빌드 환경 변수 `SITE_INDEXING=enabled`일 때만 `robots.txt`가 수집을 열고, 그 밖(미리보기 `bunch-landing-dev.vercel.app`, 로컬 빌드)은 `robots.txt`가 전부 막고 페이지에 `noindex`를 넣는다(`src/constants/site.ts`의 `IS_INDEXABLE`).
 - 제목은 「BUNCH - 함께한 순간이 모이는 곳」, 설명은 슬로건, canonical은 `https://bunch.kr/`이다. 공유 이미지·탭 아이콘은 web과 같은 파일(`public/images/og/default.png`, `src/app/favicon.ico`, `public/icons/`)이다. 상대 주소를 운영 주소로 바꾸는 기준은 `metadataBase`다(web의 [SEO](./seo.md) 「Metadata」와 같은 이유).
+- 03~10 장면 글은 화면 크기를 잰 뒤 그려져 서버 HTML에 없다. 스크립트를 덜 실행하는 검색 로봇(네이버 등)을 위해 `src/app/(main)/_scenes/stage/SceneOutline.tsx`가 배치를 모를 때(서버 HTML, hydration 전)만 같은 문구를 숨긴 글로 담고, 장면이 그려지면 뺀다. 장면 문구를 바꾸면 이 파일도 고치며, `page.test.tsx`가 숨긴 글이 장면에 모두 있는지 대조한다.
 - `sitemap.xml`은 첫 페이지 하나다. 없는 주소는 404 화면(`src/app/not-found.tsx`)을 보여 주고 검색에서 뺀다.
 
 ## 보안 헤더
