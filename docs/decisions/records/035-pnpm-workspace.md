@@ -17,7 +17,7 @@
 
 ## 결정
 
-- 루트 `package.json`의 `packageManager`를 `pnpm@11.24.0`(쉘과 같은 버전)으로 두고, workspace·`catalog`·`packageExtensions`·`patchedDependencies`·`allowBuilds`는 `pnpm-workspace.yaml`에 둔다. Yarn lock의 버전은 `pnpm import`로 그대로 옮겼다.
+- 루트 `package.json`의 `packageManager`를 `pnpm@11.28.0`(쉘과 같은 버전, [환경 변수 노출 취약점 패치](https://github.com/pnpm/pnpm/security/advisories/GHSA-288g-9q44-phgg))으로 두고, workspace·`catalog`·`packageExtensions`·`patchedDependencies`·`allowBuilds`는 `pnpm-workspace.yaml`에 둔다. Yarn lock의 버전은 `pnpm import`로 그대로 옮겼다.
 - 설치 때 스크립트를 돌리는 패키지는 `allowBuilds`에 `true`로 적은 것만 허용한다(지금은 `esbuild`, 쉘은 `@sentry/cli`). 변조 가드(`check-suspicious`)가 허용 목록 밖의 `true`, `pnpmfile`·`configDependencies`·`overrides` 같은 최상위 키, `.pnpmfile.cjs`·`.npmrc`를 막는다.
 - Yarn `constraints`(catalog 강제)는 `turbo/workflows/check-catalog.mjs`가 대신한다.
 - 모바일 쉘은 루트 `packages`에서 제외한 자체 pnpm workspace로 둔다. `packages/bridge`는 지금처럼 `file:`로 참조한다. 합치지 않는 이유는 셋이다.
