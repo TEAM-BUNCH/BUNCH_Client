@@ -1,6 +1,3 @@
-/** 이용 제한된 회원의 요청을 서버가 거절할 때의 코드(403, 제한 정보 조회·로그아웃·탈퇴 등 예외 경로 밖 모든 요청) */
-export const MEMBER_SUSPENDED_CODE = 'USER_008';
-
 /** 처리 사유(서버 enum, 신고 사유와 같은 5종) → 제한 사유 문구(기능명세서 1.6.1) */
 export const SUSPENSION_REASON_TEXT = {
   SPAM: '스팸성 댓글을 반복적으로 작성했어요.',
@@ -32,4 +29,8 @@ export const SUSPENSION_MESSAGES = {
   withdraw: '탈퇴하기',
   actionsLabel: '계정',
   loading: '이용 제한 정보를 불러오는 중이에요',
+  // 앱을 쓰는 중 제한됐을 때의 안내 창(1.6.1)
+  noticeTitle: '서비스 이용이 제한되었어요',
+  noticeDescription: '운영정책 위반으로 서비스 이용이 제한되었어요. 자세한 내용을 확인해 주세요.',
+  noticeConfirm: '확인',
 } as const;

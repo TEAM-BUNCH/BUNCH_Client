@@ -1,16 +1,32 @@
 import { focusManager } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
-import { afterEach, describe, expect, it } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as BridgeClient from '@/shared/bridge/client';
 import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
+import { reloadTo } from '@/shared/lib/navigation/reloadTo';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import type { MemberSuspension } from '../../api/suspension';
 import { describeSuspension } from '../../lib/suspensionPeriod';
 import { sessionQueryOptions } from '../../queries/session';
 import { SuspensionScreen } from './SuspensionScreen';
+
+const push = vi.hoisted(() => vi.fn<(_href: string) => void>());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+vi.mock('@/shared/lib/navigation/reloadTo', () => ({ reloadTo: vi.fn() }));
+// iOS 쉘의 탭 화면 여부와 덮기 요청만 바꿈
+const shell = vi.hoisted(() => ({ tab: null as string | null, covered: vi.fn() }));
+vi.mock('@/shared/bridge/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof BridgeClient>()),
+  nativeShellTab: () => shell.tab,
+  coverContextSwitch: () => {
+    shell.covered();
+    return Promise.resolve();
+  },
+}));
 
 const respondWith = (data: unknown) =>
   server.use(http.get('/api/members/me/suspension', () => ok(data as never)));
@@ -36,6 +52,66 @@ const actions = () => within(screen.getByRole('group', { name: '계정' })).getA
 describe('SuspensionScreen', () => {
   // 포커스 테스트가 중간에 실패해도 다음 테스트에 포커스 상태가 남지 않게 되돌림
   afterEach(() => focusManager.setFocused(undefined));
+  beforeEach(() => {
+    push.mockClear();
+    vi.mocked(reloadTo).mockClear();
+    shell.tab = null;
+    shell.covered.mockClear();
+  });
+
+  describe('하단 버튼(1.6.2)', () => {
+    const PERMANENT: MemberSuspension = {
+      type: 'PERMANENT',
+      reason: 'SPAM',
+      startedAt: '2026-12-01T05:00:00Z',
+      endsAt: null,
+    };
+    const button = (name: string) =>
+      within(screen.getByRole('group', { name: '계정' })).getByRole('button', { name });
+
+    it('문의하기는 마이페이지와 같은 문의 확인 창을 연다', async () => {
+      respondWith(PERMANENT);
+      renderScreen();
+      await screen.findByRole('heading', { level: 1 });
+
+      await userEvent.click(button('문의하기'));
+
+      expect(await screen.findByRole('alertdialog', { name: "'카카오톡'에서 열기" })).toBeTruthy();
+    });
+
+    it.each([
+      ['첫 화면 WebView(이용 제한 화면의 자리)라 덮지 않고', null, 0],
+      ['탭 화면이면 덮은 뒤', 'my', 1],
+    ])(
+      '로그아웃은 마이페이지와 같은 확인 창을 거쳐 로그아웃하고, %s 로그인 화면을 새로 연다',
+      async (_case, tab, covers) => {
+        shell.tab = tab;
+        // 빈 본문(204) 응답은 happy-dom 스트림 오류가 나서(실제 브라우저는 무관, MyScreen.test와 같음) 본문 있는 200으로 대신
+        server.use(http.post('/api/auth/logout', () => HttpResponse.json({})));
+        respondWith(PERMANENT);
+        renderScreen();
+        await screen.findByRole('heading', { level: 1 });
+
+        await userEvent.click(button('로그아웃'));
+        const dialog = await screen.findByRole('alertdialog', { name: '로그아웃할까요?' });
+        await userEvent.click(within(dialog).getByRole('button', { name: '로그아웃' }));
+
+        await waitFor(() => expect(reloadTo).toHaveBeenCalledWith('/login'));
+        // 첫 화면에서 덮으면 화면 맥락이 바뀌지 않아 쉘이 걷지 못함(6초 상한까지 남음)
+        expect(shell.covered).toHaveBeenCalledTimes(covers);
+      },
+    );
+
+    it('탈퇴하기는 탈퇴 안내로 이동한다(뒤로가기는 기록을 되돌려 이 화면으로)', async () => {
+      respondWith(PERMANENT);
+      renderScreen();
+      await screen.findByRole('heading', { level: 1 });
+
+      await userEvent.click(button('탈퇴하기'));
+
+      expect(push).toHaveBeenCalledWith('/my/withdrawal');
+    });
+  });
 
   // 날짜·문구 계산은 lib/suspensionPeriod.test.ts가 확인. 여기는 화면 배치만
   it('기간제 제한은 제목·상세 칸·약관 링크·하단 버튼을 보여 준다', async () => {

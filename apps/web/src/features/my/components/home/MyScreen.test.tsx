@@ -1,5 +1,4 @@
 import type * as DesignSystem from '@app/design-system';
-import type { ComponentProps } from 'react';
 import { toast } from '@app/design-system';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,18 +7,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fail } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { openExternal } from '@/shared/lib/navigation/openExternal';
+import { reloadTo } from '@/shared/lib/navigation/reloadTo';
 import { createQueryWrapper } from '@/shared/query/testing';
-import { reloadTo } from '../../lib/navigation';
-import { useLogoutMutation } from '../../queries/session';
 import { MyScreen } from './MyScreen';
 
-// 로그아웃은 컨테이너(MyRoute)처럼 실제 mutation으로 연결(가짜 서버까지 확인)
-function ConnectedMyScreen(props: Omit<ComponentProps<typeof MyScreen>, 'onLogout'>) {
-  const logout = useLogoutMutation();
-  return <MyScreen {...props} onLogout={(onError) => logout.mutate(undefined, { onError })} />;
-}
-
-vi.mock('../../lib/navigation', () => ({ reloadTo: vi.fn() }));
+vi.mock('@/shared/lib/navigation/reloadTo', () => ({ reloadTo: vi.fn() }));
 vi.mock('@/shared/lib/navigation/openExternal', () => ({ openExternal: vi.fn() }));
 // 토스트 표시는 DS의 `toast()` 담당이라 호출만 차단
 vi.mock('@app/design-system', async (importOriginal) => ({
@@ -36,7 +28,7 @@ beforeEach(() => {
 const CONTACT_URL = 'https://open.kakao.example/o/channel';
 
 const renderScreen = (contactUrl?: string) =>
-  render(<ConnectedMyScreen profile={{ nickname: '으누' }} contactUrl={contactUrl} />, {
+  render(<MyScreen profile={{ nickname: '으누' }} contactUrl={contactUrl} />, {
     wrapper: createQueryWrapper(),
   });
 
@@ -52,7 +44,7 @@ describe('MyScreen', () => {
 
   it('프로필 사진이 있으면 장식 이미지로 보여 준다', () => {
     const { container } = render(
-      <ConnectedMyScreen profile={{ nickname: '으누', imageSrc: 'https://cdn.example/me.jpg' }} />,
+      <MyScreen profile={{ nickname: '으누', imageSrc: 'https://cdn.example/me.jpg' }} />,
       { wrapper: createQueryWrapper() },
     );
 

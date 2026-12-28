@@ -4,35 +4,43 @@ import { TextButton } from '@app/design-system';
 import { TextButtonUnderline } from '@app/design-system/web';
 import Image, { type StaticImageData } from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import blockedGraphic from '@/shared/assets/images/empty/blocked-bunch.svg';
 import { PageErrorContent } from '@/shared/components/layout/PageErrorState';
 import { PageShell } from '@/shared/components/layout/PageShell';
 import { LATE_OVERLAY_MS, PageLoading } from '@/shared/components/loading/PageLoading';
-import { SERVICE_TERMS_PATH } from '../../constants/paths';
+import { CONTACT_URL } from '@/shared/constants/site';
+import { useContactDialog } from '@/shared/hooks/useContactDialog';
+import { useLogoutDialog } from '@/shared/hooks/useLogoutDialog';
+import { SERVICE_TERMS_PATH, WITHDRAWAL_PATH } from '../../constants/paths';
 import { SUSPENSION_MESSAGES } from '../../constants/suspension';
 import { type SuspensionView, describeSuspension } from '../../lib/suspensionPeriod';
 import { useMySuspension } from '../../queries/suspension';
 
-// ponytail: 동작 연결(문의하기 7.5.1·로그아웃 7.5.2·탈퇴 안내 7.6.1)은 #916. 지금은 배치만
-const ACTIONS = [
-  SUSPENSION_MESSAGES.inquiry,
-  SUSPENSION_MESSAGES.logout,
-  SUSPENSION_MESSAGES.withdraw,
-] as const;
-
-/** 하단 고정 「문의하기 | 로그아웃 | 탈퇴하기」(Figma 13521:55803: 글자 버튼 사이 8, 세로선 1×16) */
+/**
+ * 하단 고정 「문의하기 | 로그아웃 | 탈퇴하기」(Figma 13521:55803: 글자 버튼 사이 8, 세로선 1×16)
+ * 문의하기·로그아웃은 마이페이지와 같은 확인 창(7.5.1·7.5.2), 탈퇴하기는 탈퇴 안내(7.6.1)로. 탈퇴 안내의 뒤로가기는 기록을 되돌려 이 화면으로(1.6.2)
+ */
 function SuspensionActions() {
+  const router = useRouter();
+  const openContact = useContactDialog();
+  const openLogout = useLogoutDialog();
+  const actions = [
+    { label: SUSPENSION_MESSAGES.inquiry, onClick: () => openContact(CONTACT_URL) },
+    { label: SUSPENSION_MESSAGES.logout, onClick: openLogout },
+    { label: SUSPENSION_MESSAGES.withdraw, onClick: () => router.push(WITHDRAWAL_PATH) },
+  ];
   return (
     <div
       role="group"
       aria-label={SUSPENSION_MESSAGES.actionsLabel}
       className="gap-s4 pt-s4 pb-s4 flex items-center justify-center"
     >
-      {ACTIONS.map((label, index) => (
+      {actions.map(({ label, onClick }, index) => (
         <Fragment key={label}>
           {index > 0 ? <span aria-hidden="true" className="bg-border-secondary h-4 w-px" /> : null}
-          <TextButton size="sm" className="text-text-quaternary">
+          <TextButton size="sm" className="text-text-quaternary" onClick={onClick}>
             {label}
           </TextButton>
         </Fragment>

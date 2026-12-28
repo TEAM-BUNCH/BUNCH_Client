@@ -21,6 +21,44 @@ describe('createBrowserApi', () => {
     expect(request.headers.get('Authorization')).toBeNull();
   });
 
+  it('403 USER_008이면 이용 제한을 알리고 오류는 그대로 던진다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(json({ data: null, error: { code: 'USER_008' } }, 403)),
+    );
+    const onMemberSuspended = vi.fn();
+    const api = createBrowserApi({ baseUrl: 'https://app.example.com/api/', onMemberSuspended });
+
+    const error = await api.get('users').json().catch(normalizeError);
+
+    expect(error).toMatchObject({ status: 403, code: 'USER_008' });
+    expect(onMemberSuspended).toHaveBeenCalledTimes(1);
+  });
+
+  it('BFF 오류 응답 모양(업로드·실시간 토큰 route의 { message, code })의 403 USER_008도 알린다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(json({ message: 'x', code: 'USER_008' }, 403)),
+    );
+    const onMemberSuspended = vi.fn();
+    const api = createBrowserApi({ baseUrl: 'https://app.example.com/api/', onMemberSuspended });
+
+    await expect(api.post('auth/ws-token').json()).rejects.toThrow();
+    expect(onMemberSuspended).toHaveBeenCalledTimes(1);
+  });
+
+  it('다른 403은 이용 제한으로 알리지 않는다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(json({ data: null, error: { code: 'BUNCH_403' } }, 403)),
+    );
+    const onMemberSuspended = vi.fn();
+    const api = createBrowserApi({ baseUrl: 'https://app.example.com/api/', onMemberSuspended });
+
+    await expect(api.get('users').json()).rejects.toThrow();
+    expect(onMemberSuspended).not.toHaveBeenCalled();
+  });
+
   it('401이면 세션을 한 번 재발급하고 다시 요청한다', async () => {
     const fetchMock = vi
       .fn()
