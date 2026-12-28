@@ -99,6 +99,9 @@ describe('AuthGate 앱을 쓰는 중 이용 제한 안내(1.6.1)', () => {
     ).toBeTruthy();
     await userEvent.keyboard('{Escape}');
     expect(notice()).not.toBeNull();
+    // 바깥(창 뒤의 지금 화면)을 눌러도 닫히지 않음. 덮인 화면은 눌리지 않아 포인터 검사를 끔
+    await userEvent.click(screen.getByText('보호된 화면'), { pointerEventsCheck: 0 });
+    expect(notice()).not.toBeNull();
     expect(screen.getByText('보호된 화면')).toBeTruthy();
     expect(replace).not.toHaveBeenCalled();
   });
