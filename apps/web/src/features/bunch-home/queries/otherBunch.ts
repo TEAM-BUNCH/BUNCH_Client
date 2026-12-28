@@ -9,6 +9,7 @@ import {
 import { getBunchMembers } from '@/shared/api/bunchMembers';
 import { toDomainId } from '@/shared/api/client/ids';
 import { expectedFollowState, type FollowChange } from '@/shared/lib/followStatus';
+import { DiscardedResponseError } from '@/shared/lib/reportApiError';
 import { sharedKeys } from '@/shared/query/keys';
 import type { Home } from '../model/bunchHome';
 import { getBunchHome, getPublishedBundles } from '../api/bunchHome';
@@ -128,7 +129,13 @@ export const useFollowBunchMutation = (viewerId: string | null | undefined) => {
           ));
         if (!id) throw new Error('팔로우 ID가 없습니다.');
         try {
-          return await unfollowBunch(viewerId, targetId, id);
+          const response = await unfollowBunch(viewerId, targetId, id);
+          // 관계 ID가 지금 관계와 다르면 서버가 지우지 않고 200으로 지금 관계를 돌려줘, 남아 있으면 실패로 봄
+          // 코드 결함이 아니라 다시 받기로 맞춰지는 경쟁이라 오류 보고에서 제외
+          if (response.cancelled === 'NONE' && response.followState !== 'NONE') {
+            throw new DiscardedResponseError('follow cancel relation mismatch');
+          }
+          return response;
         } catch (error) {
           if (!isApiError(error) || error.status !== 404) throw error;
           // 404는 이미 해제됐거나 오래된 ID라 다시 받아 관계가 없을 때만 성공으로 봄
@@ -145,10 +152,13 @@ export const useFollowBunchMutation = (viewerId: string | null | undefined) => {
           ? await followBunch(viewerId, targetId)
           : await unfollow(change.followId);
       // 팔로우 응답에 관계 ID가 없으면 아는 값을 유지(지우면 다음 취소가 ID를 다시 얻으려 PUT을 보냄), 취소는 관계가 없어짐
-      apply(
-        targetId,
-        result.followState,
-        change.kind === 'unfollow' ? null : 'followId' in result ? result.followId : undefined,
+      const followId =
+        change.kind === 'unfollow' ? null : 'followId' in result ? result.followId : undefined;
+      apply(targetId, result.followState, followId);
+      // 번치 검색 결과는 다시 받지 않는 캐시라 확정값만 그 행에 씀(요청 중에 검색으로 돌아와 이미 마운트된 경우, 순서·스크롤 유지)
+      queryClient.setQueriesData(
+        { queryKey: sharedKeys.bunchSearchResults(viewerId) },
+        (data: unknown) => withListFollow(data, targetId, result.followState, followId),
       );
       return result.followState;
     },
@@ -177,6 +187,12 @@ export const useFollowBunchMutation = (viewerId: string | null | undefined) => {
         ...(viewerId
           ? [queryClient.invalidateQueries({ queryKey: sharedKeys.bunchHome(viewerId) })]
           : []),
+        // 번치 검색 결과는 돌아왔을 때 결과·스크롤을 두려고 다시 받지 않는 캐시라, 오래됨으로만 표시해 돌아오면 뒤에서 다시 받게 함
+        // 검색 화면에 있는 동안은 다시 받지 않음(그 화면의 팔로우는 버튼 상태를 따로 두고 떠날 때 캐시에 씀, 목록이 밀리지 않게)
+        queryClient.invalidateQueries({
+          queryKey: sharedKeys.bunchSearchResults(viewerId ?? null),
+          refetchType: 'none',
+        }),
       ]);
     },
   });

@@ -11,6 +11,9 @@ export const sharedKeys = {
   bunchInvitation: (bunchId: string | undefined) => ['bunch-invitation', bunchId] as const,
   // 그 번치의 번들 상세 전체: 사진이 지워지면 서버가 작성 중인 번들에서도 사진을 빼므로 사진함이 번들 상세를 다시 받게 함(번들 feature의 `bundleKeys.detailsOf`와 같은 key)
   bundleDetailsOf: (bunchId: string | undefined) => ['bundle', 'detail', bunchId] as const,
+  // 그 명의의 번치 검색 결과 전체(검색어별, 번치 검색 feature의 `bunchSearchKeys.allResults`와 같은 key)
+  // 다른 화면(번치 프로필 등)에서 팔로우를 바꾸면 무효화해 검색으로 돌아왔을 때 버튼 상태를 다시 받게 함
+  bunchSearchResults: (viewerId: string | null) => ['bunch-search', viewerId, 'results'] as const,
   // 번치 홈 데이터 전체: 번들 발행 뒤 한 번에 무효화해 번치 홈의 개수·목록이 함께 갱신되게 함
   bunchHomeScope: (bunchId: string | undefined) => ['bunch-home', bunchId] as const,
   bunchHome: (bunchId: string | undefined) =>

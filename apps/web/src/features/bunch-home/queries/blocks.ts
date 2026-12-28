@@ -48,6 +48,11 @@ export const useBlockBunchMutation = (viewerId: string | null | undefined) => {
     }) => {
       if (!viewerId) throw new Error('차단할 내 번치가 없습니다.');
       await blockBunch(viewerId, targetId);
+      // 번치 검색 결과는 돌아왔을 때 결과·스크롤을 두려고 다시 받지 않는 캐시라 오래됨으로만 표시(돌아오면 차단한 번치가 빠짐)
+      void queryClient.invalidateQueries({
+        queryKey: sharedKeys.bunchSearchResults(viewerId),
+        refetchType: 'none',
+      });
       if (followId) await unfollowBunch(viewerId, targetId, followId).catch(() => {});
       await queryClient.invalidateQueries({ queryKey: bunchHomeKeys.blocks(viewerId) });
       void queryClient.invalidateQueries({ queryKey: bunchHomeKeys.otherBunch(targetId) });
