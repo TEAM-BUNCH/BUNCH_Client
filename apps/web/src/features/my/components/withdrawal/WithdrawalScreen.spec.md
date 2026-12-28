@@ -25,8 +25,8 @@
 
 ## Route와 접근
 
-- Path·params·search: `/my/withdrawal`, 없음. 입구는 MY 메뉴 「탈퇴하기」(`MY_PATHS.withdrawal`).
-- 접근 권한·guard: `(app)` 그룹 기준을 따른다. 추가한 guard는 없다.
+- Path·params·search: `/my/withdrawal`, 없음. 입구는 MY 메뉴 「탈퇴하기」(`MY_PATHS.withdrawal`)와 회원 이용 제한 화면의 「탈퇴하기」(1.6.2, #916).
+- 접근 권한·guard: `(app)` 그룹 기준을 따른다. 이용 제한된 회원도 이 화면과 관리자 권한 넘기기(`/my/withdrawal` 아래)는 열 수 있다(`accessPolicy`, 1.6.2). 그때 뒤로 가기는 기록을 되돌려 이용 제한 화면으로 간다.
 - Layout·navigation: `(main)` 밖이라 하단 탭이 없다. page가 전환 경계(`data-ssgoi-transition="/my/withdrawal"`)를 두고 MY와 다른 하위 화면과 같은 미는 slide(`pushSlide`)로 오간다. 뒤로 가기는 `useBackOr(MY_PATHS.home)`.
 
 ## 상태와 흐름
