@@ -475,34 +475,16 @@ describe('번치 검색: 결과·추천에서 팔로우(6.4.5)', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('차단 관계가 되어 403이면 되돌리고 그 번치 프로필(접근 제한 화면)로 간다', async () => {
-    follow.mockRejectedValue(
-      new ApiError({ status: 403, code: 'AUTH_002', category: 'forbidden', message: '' }),
-    );
-    const { user } = renderSearch('캠핑');
-    await user.click(await screen.findByRole('button', { name: '캠핑러버 팔로우' }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/bunches/3'));
-    expect(screen.getByRole('button', { name: '캠핑러버 팔로우' })).toBeInTheDocument();
-  });
-
-  it('이용 제한처럼 차단이 아닌 이유가 알려진 403은 프로필로 보내지 않는다', async () => {
-    follow.mockRejectedValue(
-      new ApiError({ status: 403, code: 'BUNCH_012', category: 'forbidden', message: '' }),
-    );
+  it.each([
+    [404, 'BUNCH_009'],
+    [403, 'AUTH_002'],
+  ])('%i(%s)도 다른 실패처럼 되돌리기만 하고 화면·결과는 그대로 둔다', async (status, code) => {
+    follow.mockRejectedValue(new ApiError({ status, code, category: 'validation', message: '' }));
     const { user } = renderSearch('캠핑');
     await user.click(await screen.findByRole('button', { name: '캠핑러버 팔로우' }));
     expect(await screen.findByRole('button', { name: '캠핑러버 팔로우' })).toBeInTheDocument();
-    expect(push).not.toHaveBeenCalled();
-  });
-
-  it('응답 전에 화면을 떠났으면 403이어도 다른 화면을 바꾸지 않는다', async () => {
-    let reject: (_error: unknown) => void = () => {};
-    follow.mockImplementation(() => new Promise((_resolve, fail) => (reject = fail)));
-    const { user, unmount } = renderSearch('캠핑');
-    await user.click(await screen.findByRole('button', { name: '캠핑러버 팔로우' }));
-    unmount();
-    reject(new ApiError({ status: 403, code: 'AUTH_002', category: 'forbidden', message: '' }));
     await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(searched).toEqual(['캠핑']);
     expect(push).not.toHaveBeenCalled();
   });
 

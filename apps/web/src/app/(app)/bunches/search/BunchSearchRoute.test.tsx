@@ -77,7 +77,7 @@ describe('BunchSearchRoute 팔로우(가짜 서버)', () => {
     expect(myFollowOf(4)).toBeUndefined();
   });
 
-  it('그사이 차단 관계가 됐으면 되돌리고 오류 토스트 뒤 그 번치 프로필로 간다', async () => {
+  it('그사이 차단 관계가 돼 팔로우가 404면 되돌리고 오류 토스트만 띄운다', async () => {
     const user = renderRoute('캠핑');
     const button = await screen.findByRole('button', { name: '캠핑러버 팔로우' });
     // 결과를 받은 뒤 상대가 나를 차단
@@ -94,9 +94,11 @@ describe('BunchSearchRoute 팔로우(가짜 서버)', () => {
       ],
     }));
     await user.click(button);
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/bunches/3'));
-    expect(toast).toHaveBeenCalledWith('일시적인 오류가 발생했어요. 다시 시도해 주세요');
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith('일시적인 오류가 발생했어요. 다시 시도해 주세요'),
+    );
     expect(screen.getByRole('button', { name: '캠핑러버 팔로우' })).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
     expect(myFollowOf(3)).toBeUndefined();
   });
 

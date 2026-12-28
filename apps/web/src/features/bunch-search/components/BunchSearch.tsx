@@ -86,15 +86,7 @@ export function BunchSearch({ initialQuery, links, follow }: BunchSearchProps) {
   const deleteRecent = useDeleteRecentSearchMutation(viewerId);
   const clearRecent = useClearRecentSearchesMutation(viewerId);
   const saveRecent = useSaveRecentSearchMutation(viewerId);
-  const followControls = useBunchSearchFollow({
-    viewerId,
-    send: follow,
-    // 차단 관계면 그 번치 프로필이 접근 제한 화면을 보임. 기다리던 검색어가 반영되지 않게 취소하고 감
-    onBlocked: (bunchId) => {
-      debouncedSetQuery.cancel();
-      router.push(links.otherBunch(bunchId));
-    },
-  });
+  const followControls = useBunchSearchFollow({ viewerId, send: follow });
 
   // Next 이동 없이 주소와 history 항목에 지금 검색어를 적음(같은 항목이라 스크롤 저장도 이어짐)
   useEffect(() => {

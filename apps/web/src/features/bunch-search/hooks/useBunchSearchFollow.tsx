@@ -2,7 +2,6 @@
 
 import { ConfirmDialog, toast } from '@app/design-system';
 import { useRef, useState } from 'react';
-import { apiErrorCode, apiErrorStatus } from '@/shared/api/client/errorStatus';
 import { useFollowCancelSheet } from '@/shared/hooks/overlay/useFollowCancelSheet';
 import { useScreenOverlay } from '@/shared/hooks/overlay/useScreenOverlay';
 import { useMountedRef } from '@/shared/hooks/useMountedRef';
@@ -17,12 +16,6 @@ import type { FollowableBunch } from '../lib/types';
 import { BUNCH_SEARCH_MESSAGES as text } from '../constants/messages';
 import { type SearchFollowChange, useSaveSearchFollow } from '../queries/bunchSearch';
 
-// 차단이 아닌 이유가 알려진 403: 회원 이용 제한(인증 기능이 이용 제한 화면으로 보냄), 지금 번치 이용 제한 중 쓰기 거절
-const NOT_BLOCKED_FORBIDDEN = new Set(['USER_008', 'BUNCH_012']);
-// ponytail: 팔로우의 차단 관계 응답은 명세에 없어 번치 프로필과 같이 그 밖의 403을 차단으로 봄. 다른 이유면 프로필이 다시 시도를 보임
-const isBlockedRejection = (error: unknown) =>
-  apiErrorStatus(error) === 403 && !NOT_BLOCKED_FORBIDDEN.has(apiErrorCode(error) ?? '');
-
 const STATE_OF = {
   none: 'NONE',
   requested: 'REQUESTED',
@@ -36,12 +29,10 @@ export type SendFollow = (_targetId: string, _change: FollowChange) => Promise<F
 export function useBunchSearchFollow({
   viewerId,
   send,
-  onBlocked,
 }: {
   /** 받기 전 undefined, 소속 번치 없음 null */
   viewerId: string | null | undefined;
   send: SendFollow;
-  onBlocked: (_bunchId: string) => void;
 }) {
   const openOverlay = useScreenOverlay();
   const openCancelSheet = useFollowCancelSheet();
@@ -67,7 +58,6 @@ export function useBunchSearchFollow({
     const change = changeOf(bunch);
     return change ? FOLLOW_STATUS[change.followState] : bunch.followStatus;
   };
-  // 응답 전에 떠난 화면이면 차단 화면으로 옮기지 않음(지금 보는 화면 유지)
   const mounted = useMountedRef();
 
   const isPending = (bunch: FollowableBunch) =>
@@ -99,7 +89,8 @@ export function useBunchSearchFollow({
     } catch (error) {
       setChangedOf(viewer, bunch.id, before);
       saveIfLeft(before ?? STATE_OF[bunch.followStatus]);
-      if (isBlockedRejection(error) && mounted.current) onBlocked(bunch.id);
+      // ponytail: 차단(BUNCH_009)과 삭제가 지금 서버에서 같은 404라 명세의 차단 화면(6.4.5) 대신 다른 실패와 같게 둠
+      // 서버 #350 배포로 둘이 나뉘면 후속 이슈에서 처리
       throw error;
     } finally {
       setPendingOf(key, false);
