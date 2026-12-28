@@ -76,7 +76,26 @@ GitHub 공식 action은 런타임이 Node 24인 메이저를 쓴다(2026-11-24, 
 
 ## 필수 체크
 
-`Verify`(`Frontend CI`, `ci.yml`)가 branch protection의 required check다. 이 체크를 넣은 ruleset의 대상은 `develop`·`main`만 둔다. 모든 브랜치를 대상으로 하면 이슈 자동화가 `develop` 최신 커밋으로 작업 브랜치를 만들 때, 그 커밋의 `Verify`가 아직 돌고 있으면 push가 거절된다. `Secret scan`(`Security`)과 `Metadata`(`PR Metadata`)도 필수 체크로 두면 시크릿이 든 PR과 타입을 읽을 수 없는 일반 작업 PR은 머지되지 않는다. `develop` → `main` 릴리스 PR은 타입 검사를 생략한다(필수 체크 지정은 저장소 관리자가 GitHub에서 설정한다). `E2E Result`(`E2E`)는 `develop`·`main` ruleset의 필수 체크로 둘 수 있게 만들었다(2026-11-30 #626, 지정은 저장소 관리자가 GitHub에서 한다). E2E workflow는 PR마다 경로와 관계없이 돌고, 문서·쉘만 바뀐 PR은 `E2E 대상 고르기`가 대상 없음으로 판정해 E2E job을 건너뛰고 `E2E Result`는 통과한다. 그래서 체크가 오지 않아 PR이 막히는 일이 없다. 새 커밋으로 취소된 이전 run의 `E2E Result`는 실패로 남지만 새 커밋의 판정에는 영향이 없다. 보안 정적 분석은 status check가 아니라 `develop`·`main` ruleset의 **Require code scanning results** 규칙으로 막는다(#708, 지정은 저장소 관리자가 GitHub에서 한다). 도구는 CodeQL, 보안 경고 기준은 High 이상, 일반 경고 기준은 Errors로 둔다. PR이 새로 만든 경고만 막고 기존 경고로는 막지 않는다. `codeql.yml`이 두 브랜치 대상 PR마다 경로와 관계없이 돌아 결과가 오지 않아 막히는 일은 없다. CodeQL run이 취소·실패해 결과가 없으면 PR은 막힌 채 기다리고, CodeQL을 다시 실행하면 풀린다. 경고는 write 권한자면 누구나 닫을 수 있어 우회 경로가 되므로, 오탐은 PR 작성자가 아닌 리뷰어가 확인하고 Security 탭에서 사유를 골라 닫는다. 닫은 기록은 dismissed 목록으로 점검한다. ruleset의 bypass 대상은 이 규칙도 건너뛴다. `Validate Source Branch`(`Branch Protection`)는 **`main`의 ruleset에만** 필수 체크로 지정한다. 이 workflow는 `main` 대상 PR에서만 돌아서, `develop` 대상 PR까지 필수로 걸면 체크가 오지 않아 모든 PR이 대기 상태로 막힌다. 같은 PR·브랜치에 새 commit이 push되면 이전 CI run은 concurrency 설정으로 취소된다.
+`develop`·`main`은 같은 ruleset(`protection`)을 쓴다. 아래는 2026-12-28 GitHub API로 확인한 실제 설정이다. 지정은 저장소 관리자가 GitHub에서 한다.
+
+| 체크                                          | 필수   | 막는 것                                                      |
+| --------------------------------------------- | ------ | ------------------------------------------------------------ |
+| `Verify`(`Frontend CI`)                       | 예     | lint·타입·테스트·빌드 실패                                   |
+| `Secret scan`(`Security`)                     | 예     | 시크릿이 든 PR                                               |
+| `CodeQL`(code scanning 결과)                  | 예     | PR이 새로 만든 경고                                          |
+| `E2E Result`(`E2E`)                           | 아니요 | 실패해도 머지할 수 있다. 리뷰어가 결과를 직접 본다           |
+| `Metadata`(`PR Metadata`)                     | 아니요 | 타입을 읽을 수 없는 PR 제목이면 실패하지만 머지할 수 있다    |
+| `Validate Source Branch`(`Branch Protection`) | 아니요 | `main` 대상 PR의 출발 브랜치가 틀리면 실패하지만 막지 않는다 |
+
+- `main`에는 이전 방식의 branch protection도 따로 켜져 있다(승인 1명, 필수 체크 없음).
+- 머지 전에 PR 브랜치가 대상 브랜치의 최신 커밋을 포함해야 한다(「Require branches to be up to date」 켜짐). 승인 조건은 [ci-security.md](./ci-security.md) 「리뷰 강제와 계정 보안」을 본다.
+- ruleset의 대상은 `develop`·`main`만 둔다. 모든 브랜치를 대상으로 하면 이슈 자동화의 작업 브랜치 push가 거절된다. `develop` 최신 커밋의 `Verify`가 아직 돌고 있을 수 있기 때문이다.
+- `E2E Result`는 필수로 지정할 수 있게 만들어 뒀다(#626). E2E workflow는 PR마다 돌고, 문서·쉘만 바뀐 PR은 E2E job을 건너뛰고 통과한다. 그래서 체크가 오지 않아 막히는 PR이 없다.
+- `Metadata`도 필수로 지정할 수 있다. `develop` → `main` 릴리스 PR은 타입 검사를 생략한다.
+- `Validate Source Branch`를 필수로 지정하려면 `main` 전용 ruleset을 따로 만든다. 이 workflow는 `main` 대상 PR에서만 돌아서, 지금 ruleset에 넣으면 `develop` 대상 PR이 모두 대기 상태로 막힌다.
+- CodeQL은 「Require code scanning results」 규칙이 아니라 필수 체크 `CodeQL`로 막는다. `codeql.yml`이 두 브랜치 대상 PR마다 돌고, 실행이 취소·실패해 결과가 없으면 PR이 기다린다. CodeQL을 다시 실행하면 풀린다. 어느 등급부터 막는지는 저장소의 code scanning 설정이 정하며 값은 확인하지 못했다(2026-12-28).
+- CodeQL 경고는 write 권한자면 누구나 닫을 수 있다. 오탐은 PR 작성자가 아닌 리뷰어가 확인하고 Security 탭에서 사유를 골라 닫는다.
+- 같은 PR·브랜치에 새 commit이 push되면 concurrency 설정이 이전 CI run을 취소한다.
 
 ### 릴리스 PR 검사 범위
 
