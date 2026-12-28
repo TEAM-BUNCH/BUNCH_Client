@@ -1,6 +1,8 @@
 import { renderHook } from '@testing-library/react';
 import { http } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { mockDb } from '@/mocks/db';
+import { createSeedFor } from '@/mocks/db/seed';
 import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { clearPendingInvitation, savePendingInvitation } from '@/shared/lib/pendingInvitation';
@@ -86,6 +88,17 @@ describe('usePostLoginPath', () => {
         fail(403, 'USER_008', { reason: 'SPAM', endsAt: null }),
       ),
     );
+    const { client, resolve } = setup();
+
+    await expect(resolve()).resolves.toEqual({ path: '/suspended', replace: true });
+    expect(client.getQueryData(sharedKeys.session())).toBe(SUSPENDED_SESSION);
+  });
+
+  it('이용 제한 화면에서 로그아웃한 뒤 같은 계정으로 다시 로그인하면 이용 제한 화면으로 다시 간다(1.6.2)', async () => {
+    mockDb.update(() => createSeedFor('suspended-temporary'));
+    await fetch('/api/auth/logout', { method: 'POST' });
+    // 가짜 서버에는 소셜 로그인이 없어 같은 계정의 로그인 상태만 되돌림(제한 정보는 계정에 남음)
+    mockDb.update((state) => ({ ...state, session: { ...state.session, loggedIn: true } }));
     const { client, resolve } = setup();
 
     await expect(resolve()).resolves.toEqual({ path: '/suspended', replace: true });
