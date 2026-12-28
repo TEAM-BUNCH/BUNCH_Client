@@ -75,7 +75,7 @@
 - 위젯은 쿠키와 입력란을 직접 읽지 않고, 참여 토큰은 가린다. 서버도 `cookies`·`jwtClaims`가 오면 빼고 저장한다. 다만 주소의 검색어(어드민 회원 검색 등)와 앱이 콘솔에 남긴 값은 들어갈 수 있다. 토큰·비밀번호는 알려진 형식만 가린다. 스크린샷에는 화면에 보이는 입력란 글자가 나올 수 있다.
 - 초대 화면에서 남긴 피드백은 `/invite/{토큰}` 경로가 그대로 저장되고 Discord 카드에도 나온다. 공개 이슈로 옮길 때만 토큰을 가린다. 지금 웹 미리보기는 가짜 API라 실제 초대로 이어지지 않는다. 실제 API를 쓰는 웹에 위젯을 붙이려면 경로의 토큰부터 가려야 한다.
 - 브라우저 요청은 등록한 사이트(미리보기 `bunch-admin-dev.vercel.app`·`bunch-landing-dev.vercel.app`·`bunch-web-dev.vercel.app`, 로컬 `localhost`)에서 온 것만 받는다. 랜딩 미리보기 주소는 봇 저장소에 등록해야 받는다(#858). 운영 `admin.bunch.kr`은 등록하지 않아, 운영 빌드에 값이 들어가도 위젯을 받지 못한다. 이 확인은 브라우저 밖에서 꾸밀 수 있어 보안 장치로 보지 않는다.
-- 웹 미리보기는 서버 주소가 설정된 가짜 API 빌드에서만 CSP에 위젯 실행과 연결에 필요한 출처를 추가한다. 랜딩 CSP는 피드백 서버 주소가 있는 빌드에서만 `script-src`에 `blob:`, `connect-src`·`img-src`에 피드백 서버 출처를 더한다(`apps/landing/src/lib/securityHeaders.mjs`). 첨부 사진을 다른 출처에서 받으면 `img-src`에 그 출처도 더해야 한다. 어드민에 CSP를 넣을 때도 같은 출처를 허용해야 위젯이 뜬다.
+- 웹 미리보기는 서버 주소가 설정된 가짜 API 빌드에서만 CSP에 위젯 실행과 연결에 필요한 출처를 추가한다. 랜딩 CSP는 피드백 서버 주소가 있는 빌드에서만 `script-src`에 `blob:`, `connect-src`·`img-src`에 피드백 서버 출처를 더한다(`apps/landing/src/lib/securityHeaders.mjs`). 랜딩의 `img-src`에는 이때만 Supabase 피드백 프로젝트의 서명 경로(`/storage/v1/object/sign/feedback/landing/`)도 허용한다. 어드민에 CSP를 넣을 때도 같은 출처를 허용해야 위젯이 뜬다.
 - 급히 막아야 하면 Render 서비스를 멈춘다. 로더까지 없애려면 GitHub environment `preview`의 `ADMIN_FEEDBACK_ENDPOINT`·`LANDING_FEEDBACK_ENDPOINT`·`WEB_FEEDBACK_ENDPOINT`를 비우고 미리보기를 다시 배포한다.
 
 ## 로컬에서 확인
