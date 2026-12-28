@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MemberRole } from '@/mocks/db/types';
+import type * as BridgeClient from '@/shared/bridge/client';
 import { mockDb } from '@/mocks/db';
 import { MOCK_MEMBER_IDS, MOCK_SUSPENDED_BUNCH_IDS } from '@/mocks/db/seed';
 import { fail, ok } from '@/mocks/lib/envelope';
@@ -22,6 +23,16 @@ const replace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, back, replace }) }));
 vi.mock('@/shared/lib/navigation/reloadTo', () => ({ reloadTo: vi.fn() }));
 vi.mock('../../lib/appleAuthorization', () => ({ authorizeApple: vi.fn() }));
+// iOS 쉘의 탭 화면 여부와 덮기 요청만 바꿈
+const shell = vi.hoisted(() => ({ tab: null as string | null, covered: vi.fn() }));
+vi.mock('@/shared/bridge/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof BridgeClient>()),
+  nativeShellTab: () => shell.tab,
+  coverContextSwitch: () => {
+    shell.covered();
+    return Promise.resolve();
+  },
+}));
 // 토스트 표시는 DS의 `toast()` 담당이라 호출만 차단
 vi.mock('@app/design-system', async (importOriginal) => ({
   ...(await importOriginal<typeof DesignSystem>()),
@@ -35,6 +46,8 @@ beforeEach(() => {
   vi.mocked(reloadTo).mockClear();
   vi.mocked(toast).mockClear();
   vi.mocked(authorizeApple).mockReset();
+  shell.tab = null;
+  shell.covered.mockClear();
   // 이 파일의 기본값은 메인 관리자인 번치가 없음(이용 제한 번치는 따로 확인)
   setMyRoleInSuspendedBunches('MEMBER');
 });
@@ -137,6 +150,29 @@ describe('WithdrawalRoute', () => {
     // 탈퇴 뒤 이 기기의 인증 쿠키를 지움
     expect(withdrawn).toHaveBeenCalledTimes(1);
     expect(loggedOut).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['MY(탭 화면)에서는 덮은 뒤', 'my', 1],
+    ['이용 제한 화면에서 온 탈퇴(첫 화면 WebView)는 덮지 않고', null, 0],
+  ])('탈퇴에 성공하면 %s 로그인 화면을 새로 연다', async (_case, tab, covers) => {
+    shell.tab = tab;
+    server.use(
+      http.get('/api/members/me/withdrawal/check', () => ok({ ownerBunches: [], provider: null })),
+      http.post('/api/members/me/withdrawal', () =>
+        HttpResponse.json({ success: true, data: null }),
+      ),
+    );
+    allowLogout();
+    renderScreen();
+
+    await agreeAndNext();
+    const dialog = await screen.findByRole('alertdialog', { name: '정말 탈퇴하시겠어요?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: '탈퇴하기' }));
+
+    await waitFor(() => expect(reloadTo).toHaveBeenCalledWith('/login'));
+    // 첫 화면에서 덮으면 화면 맥락이 바뀌지 않아 쉘이 걷지 못함(6초 상한까지 남음)
+    expect(shell.covered).toHaveBeenCalledTimes(covers);
   });
 
   it('가입한 서비스를 서버가 null로 주면 재인증 없이 본문 없이 탈퇴한다', async () => {

@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getMemberships, transferOwner } from '@/shared/api/bunchMemberships';
 import { toDomainId } from '@/shared/api/client/ids';
-import { coverContextSwitch } from '@/shared/bridge/client';
+import { coverContextSwitch, nativeShellTab } from '@/shared/bridge/client';
 import { useIdempotencyKeys } from '@/shared/hooks/useIdempotencyKeys';
 import { isSafeImageUrl } from '@/shared/lib/image/safeImageUrl';
 import { reloadTo } from '@/shared/lib/navigation/reloadTo';
@@ -159,7 +159,8 @@ export const useWithdrawMutation = () =>
     onSuccess: (result) => {
       if (result === 'cancelled') return;
       clearPersistedQueryStorage();
-      // 앱은 지금 화면을 덮은 채 로그인으로 바꾸고 다 그리면 걷음(#611)
-      void coverContextSwitch().then(() => reloadTo(MY_PATHS.login));
+      // 앱은 지금 화면을 덮은 채 로그인으로 바꾸고 다 그리면 걷음(#611). 이용 제한 화면에서 온 탈퇴는 첫 화면 WebView라 덮지 않음(걷을 신호가 없음)
+      const cover = nativeShellTab() !== null ? coverContextSwitch() : Promise.resolve();
+      void cover.then(() => reloadTo(MY_PATHS.login));
     },
   });
