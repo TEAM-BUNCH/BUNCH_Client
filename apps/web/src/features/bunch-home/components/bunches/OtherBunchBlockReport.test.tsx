@@ -225,19 +225,9 @@ describe('다른 번치 차단(가짜 서버)', () => {
     expect(screen.queryByRole('button', { name: '더보기' })).toBeNull();
   });
 
-  it('상대가 나를 차단해 서버가 403을 주면 접근 제한 화면이다', async () => {
-    mockDb.update((state) => ({
-      ...state,
-      blocks: [
-        ...state.blocks,
-        {
-          id: 99,
-          blockerBunchId: 3,
-          targetBunchId: MOCK_BUNCH_ID,
-          createdAt: '2026-10-20T09:00:00.000Z',
-        },
-      ],
-    }));
+  // 상대가 나를 차단하면 실서버는 홈을 404 BUNCH_009로 줌(가짜 서버도 같음), 이 화면의 404 처리는 후속 이슈
+  it('홈이 403이면 접근 제한 화면이다', async () => {
+    server.use(http.get('/api/bunches/3/home', () => fail(403, 'AUTH_002')));
     renderOther('3');
     expect(await blockedTitle()).toBeInTheDocument();
     // 서버 응답으로만 판단해 다른 이유의 403일 수 있어 다시 시도를 둠

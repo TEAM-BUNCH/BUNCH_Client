@@ -51,7 +51,7 @@ const pair = (params: Record<string, string | readonly string[] | undefined>) =>
   if (viewerId === undefined || targetId === undefined) return { error: fail(400, 'COMMON_001') };
   const state = mockDb.get();
   const target = state.bunches.find((bunch) => bunch.id === targetId);
-  if (!target) return { error: fail(404, 'RESOURCE_001') };
+  if (!target) return { error: fail(404, 'BUNCH_009') };
   if (!isMine(state, viewerId)) return { error: fail(403, 'AUTH_002') };
   if (viewerId === targetId) return { error: fail(400, 'COMMON_001') };
   return { viewerId, targetId, target, state };
@@ -200,8 +200,8 @@ export const followHandlers = [
     const found = pair(params);
     if ('error' in found) return found.error;
     const { viewerId, targetId, target, state } = found;
-    // ponytail: 차단 관계의 팔로우 응답은 명세에 없어 프로필 조회와 같은 403으로 둠(화면은 접근 제한), 실서버 확인 필요
-    if (isBlockedBetween(state, viewerId, targetId)) return fail(403, 'AUTH_002');
+    // 어느 쪽이든 차단이면 404 BUNCH_009(백엔드 확인, 지금 dev는 삭제·없는 번치와 같은 코드)
+    if (isBlockedBetween(state, viewerId, targetId)) return fail(404, 'BUNCH_009');
     const existing = followOf(state, viewerId, targetId);
     if (existing) return ok({ followState: existing.status, followId: existing.id });
     const follow: MockFollow = {
@@ -215,14 +215,21 @@ export const followHandlers = [
     return ok({ followState: follow.status, followId: follow.id });
   }),
 
-  // DELETE /api/v1/bunches/{viewerId}/following/{targetId}?followId=: 언팔로우·요청 취소. 다른 관계의 ID면 404
+  // DELETE /api/v1/bunches/{viewerId}/following/{targetId}?followId=: 언팔로우·요청 취소
+  // ID가 맞지 않거나 관계가 없으면 지우지 않고 200, 지금 관계(없으면 NONE·null)와 cancelled NONE(백엔드 확인)
   http.delete('/api/bunches/:viewerId/following/:targetId', ({ params, request }) => {
     const found = pair(params);
     if ('error' in found) return found.error;
     const followId = toWireId(new URL(request.url).searchParams.get('followId') ?? undefined);
     if (followId === undefined) return fail(400, 'COMMON_001');
     const existing = followOf(found.state, found.viewerId, found.targetId);
-    if (!existing || existing.id !== followId) return fail(404, 'RESOURCE_001');
+    if (!existing || existing.id !== followId) {
+      return ok({
+        followState: existing?.status ?? 'NONE',
+        followId: existing?.id ?? null,
+        cancelled: 'NONE',
+      });
+    }
     mockDb.update((current) => ({
       ...current,
       follows: current.follows.filter((item) => item !== existing),
