@@ -4,7 +4,7 @@ import { http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockDb } from '@/mocks/db';
 import { MOCK_BUNCH_ID, MOCK_EXTERNAL_BUNCH_IDS } from '@/mocks/db/seed';
-import { fail } from '@/mocks/lib/envelope';
+import { fail, ok } from '@/mocks/lib/envelope';
 // 가짜 서버 응답에 기대므로 직접 연결(PR의 `--changed`가 handler 변경 때 이 테스트를 고르게)
 import { server } from '@/mocks/server';
 import { sharedKeys } from '@/shared/query/keys';
@@ -159,6 +159,51 @@ describe('useFollowBunchMutation', () => {
       ),
     ).rejects.toThrow();
     expect(toast).toHaveBeenCalledWith(BUNCH_HOME_MESSAGES.followFailed);
+  });
+
+  it('관계 ID가 지금 관계와 달라 취소되지 않으면(200, cancelled NONE) 되돌리고 안내한다', async () => {
+    followed();
+    const { client, result } = setup();
+    client.setQueryData(bunchHomeKeys.otherBunchHome(target, viewer), {
+      followState: 'FOLLOWING',
+      followId: 1,
+      bunch: { visibility: 'PUBLIC' },
+    });
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({
+          targetId: target,
+          change: { kind: 'unfollow', followId: '99' },
+        }),
+      ).rejects.toThrow();
+    });
+    expect(myExternalFollows()).toHaveLength(1);
+    // 누르기 전 값으로 되돌림(취소 예상값이 지운 관계 ID까지)
+    expect(client.getQueryData(bunchHomeKeys.otherBunchHome(target, viewer))).toMatchObject({
+      followState: 'FOLLOWING',
+      followId: 1,
+    });
+    expect(toast).toHaveBeenCalledWith(BUNCH_HOME_MESSAGES.followFailed);
+  });
+
+  it('이미 관계가 없어 취소되지 않은 응답(followState NONE)은 성공으로 본다', async () => {
+    server.use(
+      http.delete('/api/bunches/:viewerId/following/:targetId', () =>
+        ok({ followState: 'NONE', followId: null, cancelled: 'NONE' }),
+      ),
+    );
+    const { result } = setup();
+
+    await expect(
+      act(() =>
+        result.current.mutateAsync({
+          targetId: target,
+          change: { kind: 'unfollow', followId: '1' },
+        }),
+      ),
+    ).resolves.toBe('NONE');
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it('관계 ID 없이 취소하면 팔로우 요청으로 같은 관계의 ID를 얻어 해제한다', async () => {

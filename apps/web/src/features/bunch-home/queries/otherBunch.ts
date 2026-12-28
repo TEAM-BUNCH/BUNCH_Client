@@ -9,6 +9,7 @@ import {
 import { getBunchMembers } from '@/shared/api/bunchMembers';
 import { toDomainId } from '@/shared/api/client/ids';
 import { expectedFollowState, type FollowChange } from '@/shared/lib/followStatus';
+import { DiscardedResponseError } from '@/shared/lib/reportApiError';
 import { sharedKeys } from '@/shared/query/keys';
 import type { Home } from '../model/bunchHome';
 import { getBunchHome, getPublishedBundles } from '../api/bunchHome';
@@ -128,7 +129,13 @@ export const useFollowBunchMutation = (viewerId: string | null | undefined) => {
           ));
         if (!id) throw new Error('팔로우 ID가 없습니다.');
         try {
-          return await unfollowBunch(viewerId, targetId, id);
+          const response = await unfollowBunch(viewerId, targetId, id);
+          // 관계 ID가 지금 관계와 다르면 서버가 지우지 않고 200으로 지금 관계를 돌려줘, 남아 있으면 실패로 봄
+          // 코드 결함이 아니라 다시 받기로 맞춰지는 경쟁이라 오류 보고에서 제외
+          if (response.cancelled === 'NONE' && response.followState !== 'NONE') {
+            throw new DiscardedResponseError('follow cancel relation mismatch');
+          }
+          return response;
         } catch (error) {
           if (!isApiError(error) || error.status !== 404) throw error;
           // 404는 이미 해제됐거나 오래된 ID라 다시 받아 관계가 없을 때만 성공으로 봄

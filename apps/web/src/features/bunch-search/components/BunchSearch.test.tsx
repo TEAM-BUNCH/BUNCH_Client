@@ -517,6 +517,31 @@ describe('번치 검색: 결과·추천에서 팔로우(6.4.5)', () => {
     expect(screen.getByRole('button', { name: /책방산책 요청됨/ })).toBeInTheDocument();
   });
 
+  it('취소가 실패하면 「팔로잉」으로 되돌리고, 다시 취소할 때는 옛 관계 ID를 쓰지 않는다', async () => {
+    follow.mockRejectedValueOnce(new Error('relation mismatch'));
+    const { user } = renderSearch('주말');
+    const cancel = async () => {
+      await user.click(
+        await screen.findByRole('button', { name: '주말등산 팔로잉, 누르면 팔로우 취소' }),
+      );
+      const sheet = await screen.findByRole('dialog');
+      await user.click(within(sheet).getByRole('button', { name: '팔로우 취소' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+
+    await cancel();
+    expect(
+      await screen.findByRole('button', { name: '주말등산 팔로잉, 누르면 팔로우 취소' }),
+    ).not.toHaveAttribute('aria-busy');
+    // 처음 취소는 검색 결과의 관계 ID로 보냄
+    expect(follow.mock.lastCall?.[1]).toMatchObject({ kind: 'unfollow' });
+    expect(follow.mock.lastCall?.[1]).not.toEqual({ kind: 'unfollow', followId: undefined });
+
+    await cancel();
+    expect(follow).toHaveBeenLastCalledWith('6', { kind: 'unfollow', followId: undefined });
+    expect(await screen.findByRole('button', { name: '주말등산 팔로우' })).toBeInTheDocument();
+  });
+
   it('취소 시트를 연 뒤 명의가 바뀌면 확인해도 취소를 보내지 않는다', async () => {
     const { user, client } = renderSearch('캠핑');
     await user.click(await screen.findByRole('button', { name: '캠핑러버 팔로우' }));

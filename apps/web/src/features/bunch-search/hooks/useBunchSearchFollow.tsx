@@ -92,8 +92,10 @@ export function useBunchSearchFollow({
       saveIfLeft(result);
       return result;
     } catch (error) {
-      setChangedOf(viewer, bunch.id, before);
-      saveIfLeft(before ?? STATE_OF[bunch.followStatus]);
+      const restored = before ?? STATE_OF[bunch.followStatus];
+      // 취소 실패는 캐시의 관계 ID가 옛 값일 수 있어 화면 상태로 남김(다음 취소는 관계 ID를 다시 얻음)
+      setChangedOf(viewer, bunch.id, change.kind === 'unfollow' ? restored : before);
+      saveIfLeft(restored);
       // ponytail: 차단(BUNCH_009)과 삭제가 지금 서버에서 같은 404라 명세의 차단 화면(6.4.5) 대신 다른 실패와 같게 둠
       // 서버 #350 배포로 둘이 나뉘면 후속 이슈에서 처리
       throw error;
