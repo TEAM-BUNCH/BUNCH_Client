@@ -4,6 +4,7 @@ import { toDomainId } from '@/shared/api/client/ids';
 import { coverContextSwitch } from '@/shared/bridge/client';
 import { useIdempotencyKeys } from '@/shared/hooks/useIdempotencyKeys';
 import { isSafeImageUrl } from '@/shared/lib/image/safeImageUrl';
+import { reloadTo } from '@/shared/lib/navigation/reloadTo';
 import { DEFAULT_PROFILE_IMAGE, defaultBunchImage } from '@/shared/lib/profile/bunchProfile';
 import { sharedKeys } from '@/shared/query/keys';
 import { myBunchesQueryOptions } from '@/shared/query/myBunches';
@@ -13,7 +14,6 @@ import { getWithdrawalCheck, withdraw } from '../api/withdrawal';
 import { MY_MESSAGES } from '../constants/messages';
 import { MY_PATHS } from '../constants/paths';
 import { authorizeApple } from '../lib/appleAuthorization';
-import { reloadTo } from '../lib/navigation';
 import { myKeys } from './keys';
 
 const safeImage = (url: string | null | undefined) =>

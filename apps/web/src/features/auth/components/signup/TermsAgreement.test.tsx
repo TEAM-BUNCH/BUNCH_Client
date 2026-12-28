@@ -24,7 +24,7 @@ vi.mock('../../hooks/usePermissionRequests', () => ({ usePermissionRequests: () 
 const logout = vi.hoisted(() => vi.fn<() => Promise<void>>());
 vi.mock('@/shared/api/logout', () => ({ logout }));
 const reloadTo = vi.hoisted(() => vi.fn<(_path: string) => void>());
-vi.mock('../../lib/reloadTo', () => ({ reloadTo }));
+vi.mock('@/shared/lib/navigation/reloadTo', () => ({ reloadTo }));
 
 const all = () => screen.getByRole('checkbox', { name: '전체 동의하기' });
 const service = () => screen.getByRole('checkbox', { name: '[필수] 서비스 이용 약관' });

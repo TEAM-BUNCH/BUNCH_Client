@@ -9,9 +9,9 @@ import { mockDb } from '@/mocks/db';
 import { MOCK_MEMBER_IDS, MOCK_SUSPENDED_BUNCH_IDS } from '@/mocks/db/seed';
 import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
+import { reloadTo } from '@/shared/lib/navigation/reloadTo';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import { authorizeApple } from '../../lib/appleAuthorization';
-import { reloadTo } from '../../lib/navigation';
 import { markKeepAgreed } from '../../lib/withdrawalFlow';
 import { myKeys } from '../../queries/keys';
 import { WithdrawalRoute } from './WithdrawalRoute';
@@ -20,7 +20,7 @@ const push = vi.fn();
 const back = vi.fn();
 const replace = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, back, replace }) }));
-vi.mock('../../lib/navigation', () => ({ openExternal: vi.fn(), reloadTo: vi.fn() }));
+vi.mock('@/shared/lib/navigation/reloadTo', () => ({ reloadTo: vi.fn() }));
 vi.mock('../../lib/appleAuthorization', () => ({ authorizeApple: vi.fn() }));
 // 토스트 표시는 DS의 `toast()` 담당이라 호출만 차단
 vi.mock('@app/design-system', async (importOriginal) => ({

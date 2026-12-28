@@ -49,7 +49,7 @@
 ## 데이터 의존성
 
 - Query와 enabled 조건: `MyRoute`가 `useMyProfile`(`sharedKeys.me()`, 들어올 때마다 다시 받음)로 내 프로필을 받고, 메뉴를 그리면 알림 설정을 미리 받는다(`usePrefetchNotificationSettings`). 화면은 `profile`(`nickname`, `imageSrc?`)과 `contactUrl?`을 prop으로 받는다.
-- Mutation: `useLogoutMutation`(`queries/session.ts`) → `logout`(`@/shared/api/logout`). 캐시 무효화 없이 문서를 새로 연다. 이동은 mutation 정의의 `onSuccess`가 맡아, 요청 중 화면이 사라져도 성공하면 로그인 화면으로 간다.
+- Mutation: 로그아웃 확인 창은 `useLogoutDialog`(`shared/hooks`, 회원 이용 제한 화면과 함께 씀)이고, 요청은 `useLogoutMutation`(`shared/query/logout.ts`) → `logout`(`@/shared/api/logout`). 캐시 무효화 없이 문서를 새로 연다. 이동은 mutation 정의의 `onSuccess`가 맡아, 요청 중 화면이 사라져도 성공하면 로그인 화면으로 간다.
 - API 계약 확인 항목: `MemberResponse`의 `nickname`은 계약상 선택이다. 가입을 마친 회원에게 늘 있는지 연결할 때 확인한다.
 
 ## UI와 접근성
