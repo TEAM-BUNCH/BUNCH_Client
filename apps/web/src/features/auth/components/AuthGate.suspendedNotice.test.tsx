@@ -135,8 +135,9 @@ describe('AuthGate 앱을 쓰는 중 이용 제한 안내(1.6.1)', () => {
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/suspended'));
     expect(shell.covered).toHaveBeenCalledTimes(1);
-    // 덮은 뒤에 세션을 바꿈(덮기 전에 화면이 바뀌지 않게)
+    // 덮은 뒤에 세션을 바꾸고 창을 닫음(덮기 전에 화면이 바뀌거나 뒤 화면이 비치지 않게)
     expect(sessionWhenCovered).not.toEqual({ suspended: true });
+    await waitFor(() => expect(notice()).toBeNull());
   });
 
   it.each(['/my/withdrawal', '/my/terms/service'])(
@@ -191,7 +192,9 @@ describe('AuthGate 앱을 쓰는 중 이용 제한 안내(1.6.1)', () => {
     server.use(http.get('/api/members/me', () => fail(403, 'USER_008')));
     // 거절 응답까지 받은 뒤 확인
     await bffApi.get('members/me').catch(() => undefined);
-    await waitFor(() => expect(notice()).toBeNull());
+    // 덮개가 잡힐 때까지 창은 그대로 두고 「확인」만 잠금(하나만)
+    expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: '확인' })).toHaveProperty('disabled', true);
     expect(replace).not.toHaveBeenCalled();
     expect(screen.getByText('보호된 화면')).toBeTruthy();
 
@@ -217,7 +220,8 @@ describe('AuthGate 앱을 쓰는 중 이용 제한 안내(1.6.1)', () => {
 
     // 세션은 아직 회원(덮기 전). 거절 응답까지 받은 뒤 확인
     await bffApi.get('members/me').catch(() => undefined);
-    await waitFor(() => expect(notice()).toBeNull());
+    expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: '확인' })).toHaveProperty('disabled', true);
     expect(replace).not.toHaveBeenCalled();
 
     finishCover();

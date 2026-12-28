@@ -39,11 +39,13 @@ export function useMemberSuspendedNotice(session: SessionState | undefined, path
   const [leaving, setLeaving] = useState(false);
   if (leaving && pathname === SUSPENDED_PATH) setLeaving(false);
 
-  // 「확인」을 누른 뒤 덮기·세션 변경을 마칠 때까지. 신호는 그 뒤에 지워 그사이 다시 거절돼도 안내가 또 열리지 않음
+  // 「확인」을 누른 뒤 덮기·세션 변경을 마칠 때까지(버튼 잠금). 신호는 그 뒤에 지워 그사이 다시 거절돼도 안내가 또 열리지 않음
   const [confirming, setConfirming] = useState(false);
   const confirmingRef = useRef(false);
+  // 창은 덮개가 잡힌 뒤에 닫음(먼저 닫으면 덮이기 전 뒤 화면이 잠깐 비침)
+  const [closed, setClosed] = useState(false);
   const noticePending = notified && sawMember;
-  const open = noticePending && !confirming;
+  const open = noticePending && !closed;
   // 쓰던 중이 아닌 거절은 지움(상태가 정해진 뒤에만. 모르는 동안은 회원으로 확인되면 띄우도록 둠)
   const stale = notified && !sawMember && session !== undefined && session.kind !== 'member';
   useEffect(() => {
@@ -61,10 +63,12 @@ export function useMemberSuspendedNotice(session: SessionState | undefined, path
     setLeaving(true);
     // 탭 화면 WebView만 덮음(첫 화면에서 덮으면 화면 맥락이 바뀌지 않아 걷을 신호가 없음)
     if (nativeShellTab() !== null) await coverContextSwitch();
+    setClosed(true);
     await markSuspended();
     memberSuspension.clear();
     confirmingRef.current = false;
     setConfirming(false);
+    setClosed(false);
   };
 
   const notice = (
@@ -74,7 +78,7 @@ export function useMemberSuspendedNotice(session: SessionState | undefined, path
         <Dialog.Title>{SUSPENSION_MESSAGES.noticeTitle}</Dialog.Title>
         <Dialog.Description>{SUSPENSION_MESSAGES.noticeDescription}</Dialog.Description>
         <Dialog.Footer>
-          <Dialog.Confirm onClick={() => void confirm()}>
+          <Dialog.Confirm disabled={confirming} onClick={() => void confirm()}>
             {SUSPENSION_MESSAGES.noticeConfirm}
           </Dialog.Confirm>
         </Dialog.Footer>
