@@ -1,5 +1,6 @@
 import { clearFeedbackSession } from '@app/feedback-widget';
 import { createRouter } from '@tanstack/react-router';
+import { RouteError } from './components/common/RouteError';
 import { RoutePending } from './components/common/RoutePending';
 import { createQueryClient } from './providers/queryClient';
 import { routeTree } from './routeTree.gen';
@@ -24,6 +25,7 @@ export const router = createRouter({
   routeTree,
   context: { queryClient },
   defaultPreload: 'intent',
+  defaultErrorComponent: RouteError,
   // 0.1초 안에 끝나면 받는 중 자리를 띄우지 않고, 띄웠으면 0.3초 유지(깜빡임 방지)
   defaultPendingComponent: RoutePending,
   defaultPendingMs: 100,
