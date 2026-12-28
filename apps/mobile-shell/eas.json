@@ -7,7 +7,7 @@
       "developmentClient": true,
       "distribution": "internal",
       "environment": "development",
-      "pnpm": "11.24.0",
+      "pnpm": "11.28.0",
       "env": {
         "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "development",
         "NO_LIVE_ACTIVITY": "1"
@@ -22,7 +22,7 @@
     "preview": {
       "distribution": "internal",
       "environment": "preview",
-      "pnpm": "11.24.0",
+      "pnpm": "11.28.0",
       "env": {
         "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "preview"
       }
@@ -36,7 +36,7 @@
     "production": {
       "distribution": "store",
       "environment": "production",
-      "pnpm": "11.24.0",
+      "pnpm": "11.28.0",
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_SENTRY_ENVIRONMENT": "production"
