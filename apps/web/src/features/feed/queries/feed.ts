@@ -22,6 +22,42 @@ import { feedKeys } from './keys';
 type FeedData = InfiniteData<FeedPage, string | undefined>;
 type JustUploaded = ReturnType<typeof justUploadedOf>[number];
 const releaseVersions = new WeakMap<Query, number>();
+const pendingRemovals = new WeakMap<QueryClient, Set<Set<string>>>();
+
+const withoutRemovedBundles = (page: FeedPage, removed: ReadonlySet<string>) =>
+  removed.size === 0
+    ? page
+    : {
+        ...page,
+        items: page.items.filter(
+          (item) => !('bundle' in item && removed.has(toDomainId(item.bundle.id))),
+        ),
+      };
+
+/** 지운·멤버 공개·신고한 카드를 받은 페이지와 아직 도착하지 않은 첫 응답에서 뺌 */
+export const dropFromFeed = (client: QueryClient, bundleId: string) => {
+  for (const removed of pendingRemovals.get(client) ?? []) removed.add(bundleId);
+  const removed = new Set([bundleId]);
+  client.setQueriesData<FeedData>(
+    { queryKey: feedKeys.lists() },
+    (data) =>
+      data && { ...data, pages: data.pages.map((page) => withoutRemovedBundles(page, removed)) },
+  );
+};
+
+const trackFirstPageRemovals = (client: QueryClient) => {
+  const pending = pendingRemovals.get(client) ?? new Set<Set<string>>();
+  pendingRemovals.set(client, pending);
+  const removed = new Set<string>();
+  pending.add(removed);
+  return {
+    removed,
+    stop: () => {
+      pending.delete(removed);
+      if (pending.size === 0) pendingRemovals.delete(client);
+    },
+  };
+};
 
 const patchFirstPage = (data: FeedData | undefined, patch: (_page: FeedPage) => FeedPage) =>
   data && { ...data, pages: data.pages.map((page, index) => (index === 0 ? patch(page) : page)) };
@@ -56,12 +92,20 @@ const getFirstPage = async (client: QueryClient, viewerId: string | null) => {
   const query = cache.find({ queryKey: key });
   const releaseVersion = query && releaseVersions.get(query);
   const wasReleased = () => query && releaseVersions.get(query) !== releaseVersion;
-  const page = await getFeedPage(undefined);
+  const tracking = trackFirstPageRemovals(client);
+  let page: FeedPage;
+  try {
+    page = withoutRemovedBundles(await getFeedPage(undefined), tracking.removed);
+  } finally {
+    tracking.stop();
+  }
   if (cache.find({ queryKey: key }) !== query || wasReleased()) return withoutJustUploaded(page);
   const fresh = justUploadedOf(page);
   if (fresh.length > 0) {
     client.setQueryData<FeedData>(key, (data) =>
-      patchFirstPage(data, (first) => keepJustUploaded(first, fresh)),
+      data
+        ? patchFirstPage(data, (first) => keepJustUploaded(first, fresh))
+        : { pages: [page], pageParams: [undefined] },
     );
   }
   const freshIds = new Set(fresh.map((item) => item.bundle.id));
@@ -70,7 +114,7 @@ const getFirstPage = async (client: QueryClient, viewerId: string | null) => {
   );
   if (kept.length === 0) return page;
   const latest = await Promise.all(kept.map(refreshKept));
-  if (wasReleased()) return withoutJustUploaded(page);
+  if (cache.find({ queryKey: key }) !== query || wasReleased()) return withoutJustUploaded(page);
   const refreshed = new Map(kept.map((item, index) => [item.bundle.id, latest[index]]));
   // 상세를 기다리는 사이 추가되거나 제거된 카드는 지금 캐시를 기준으로 삼음
   const stillKept = justUploadedOf(client.getQueryData<FeedData>(key)?.pages[0])

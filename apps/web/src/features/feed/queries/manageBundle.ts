@@ -1,5 +1,4 @@
 import {
-  type InfiniteData,
   type QueryClient,
   queryOptions,
   skipToken,
@@ -7,16 +6,15 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import { toDomainId } from '@/shared/api/client/ids';
 import { sharedKeys } from '@/shared/query/keys';
 import type { BundleDetailResponse } from '../model/bundleDetail';
-import type { FeedPage } from '../model/feed';
 import type { ManagedBundle } from '../model/manageBundle';
 import {
   deletePublishedBundle,
   getManagedBundle,
   savePublishedVisibility,
 } from '../api/manageBundle';
+import { dropFromFeed } from './feed';
 import { feedKeys } from './keys';
 
 type Target = { bunchId: string; bundleId: string; viewerId: string | null };
@@ -34,22 +32,6 @@ export const managedBundleQueryOptions = (
         ? skipToken
         : ({ signal }) => getManagedBundle(bunchId, bundleId, signal),
   });
-
-/** 받아 둔 피드 쪽에서 그 번들 카드를 뺌(돌아가는 동안 지운·멤버 공개·신고한 카드가 보이지 않게, 피드는 진입마다 다시 받음) */
-export const dropFromFeed = (client: QueryClient, bundleId: string) =>
-  client.setQueriesData<InfiniteData<FeedPage>>({ queryKey: feedKeys.lists() }, (data) =>
-    data
-      ? {
-          ...data,
-          pages: data.pages.map((page) => ({
-            ...page,
-            items: page.items.filter(
-              (item) => !('bundle' in item && toDomainId(item.bundle.id) === bundleId),
-            ),
-          })),
-        }
-      : data,
-  );
 
 // 번치 홈의 발행 목록·개수를 바로 다시 받음(상세를 번치 홈에서 열었다가 돌아가는 경우)
 const refreshBunchHome = (client: QueryClient, bunchId: string) =>

@@ -7,13 +7,13 @@ import { server } from '@/mocks/server';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import type { FeedPage } from '../model/feed';
 import {
+  dropFromFeed,
   feedQueryOptions,
   useRefreshFeedLists,
   useReleaseJustUploaded,
   useRestartFeed,
 } from './feed';
 import { feedKeys } from './keys';
-import { dropFromFeed } from './manageBundle';
 
 const DETAIL_PATH = '/api/bunches/:bunchId/published-bundles/:bundleId';
 
@@ -220,6 +220,33 @@ describe('방금 올린 번들 카드(6.1.1 로직 7)', () => {
       expect(ids()).toEqual([removed === 100 ? 101 : 100, 1]);
     },
   );
+
+  it('첫 피드 응답 전에 제거한 번들은 응답이 와도 나타나지 않는다', async () => {
+    const slow = deferred();
+    const calls = serveOnce({ items: [NEWER, MINE, OLD], gate: slow.promise });
+    const { client, ids } = render();
+    await waitFor(() => expect(calls()).toBe(1));
+
+    act(() => void dropFromFeed(client, '100'));
+    slow.resolve();
+    await waitFor(() => expect(ids()).toEqual([101, 1]));
+  });
+
+  it('캐시가 없는 첫 조회를 취소해도 늦게 받은 새 번들을 보존한다', async () => {
+    const slow = deferred();
+    const calls = serveOnce({ items: [MINE, OLD], gate: slow.promise });
+    const { client, result, ids } = render();
+    await waitFor(() => expect(calls()).toBe(1));
+
+    await act(async () => void (await client.cancelQueries({ queryKey: feedKeys.lists() })));
+    expect(ids()).toEqual([]);
+    slow.resolve();
+    await waitFor(() => expect(ids()).toEqual([100, 1]));
+
+    await act(async () => void (await result.current.feed.refetch()));
+    expect(calls()).toBe(2);
+    expect(ids()).toEqual([100, 1]);
+  });
 
   it('새 번들을 담은 응답이 오는 중에 다시 받아도 잃지 않는다', async () => {
     const slow = deferred();
