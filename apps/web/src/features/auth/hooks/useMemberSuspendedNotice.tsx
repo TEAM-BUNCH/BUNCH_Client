@@ -38,6 +38,8 @@ export function useMemberSuspendedNotice(session: SessionState | undefined, path
   // 「확인」 뒤 이용 제한 화면에 닿을 때까지
   const [leaving, setLeaving] = useState(false);
   if (leaving && pathname === SUSPENDED_PATH) setLeaving(false);
+  // 「확인」 뒤 덮기를 기다리는 사이 세션이 끝나 로그인 화면으로 가면 지움(다시 로그인한 뒤 허용 화면에서 끌려가지 않게)
+  if (leaving && session?.kind === 'anonymous') setLeaving(false);
 
   // 「확인」을 누른 뒤 덮기·세션 변경을 마칠 때까지(버튼 잠금). 신호는 그 뒤에 지워 그사이 다시 거절돼도 안내가 또 열리지 않음
   const [confirming, setConfirming] = useState(false);

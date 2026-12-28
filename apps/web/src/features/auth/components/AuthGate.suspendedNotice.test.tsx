@@ -232,6 +232,37 @@ describe('AuthGate 앱을 쓰는 중 이용 제한 안내(1.6.1)', () => {
     expect(notice()).toBeNull();
   });
 
+  it('iOS 탭 화면에서 덮기를 기다리는 동안 세션이 끝나(비로그인) 있으면 이용 제한 화면이 아닌 로그인 화면으로 보낸다', async () => {
+    shell.tab = 'bunch';
+    let finishCover = () => {};
+    shell.coverDone = () =>
+      new Promise<void>((resolve) => {
+        finishCover = resolve;
+      });
+    respondMember();
+    const client = renderGate();
+    await screen.findByRole('button', { name: '요청 보내기' });
+    server.use(http.get('/api/members/me', () => fail(403, 'USER_008')));
+    await userEvent.click(screen.getByRole('button', { name: '요청 보내기' }));
+    await userEvent.click(await screen.findByRole('button', { name: '확인' }));
+    await waitFor(() => expect(shell.covered).toHaveBeenCalledTimes(1));
+
+    // 덮기를 기다리는 사이 세션 다시 읽기가 401(비로그인)로 끝남
+    client.setQueryData(sharedKeys.session(), null);
+    finishCover();
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/login'));
+    expect(replace).not.toHaveBeenCalledWith('/suspended');
+    expect(client.getQueryData(sharedKeys.session())).toBeNull();
+
+    // 같은 방문에서 다시 로그인한 계정이 이용 제한으로 읽혀도, 제한에 열리는 화면(탈퇴 안내)에서 끌려가지 않음
+    replace.mockClear();
+    navigation.pathname = '/my/withdrawal';
+    client.setQueryData(sharedKeys.session(), { suspended: true });
+    await screen.findByText('보호된 화면');
+    expect(replace).not.toHaveBeenCalled();
+  });
+
   it('앱을 열 때 이용 제한이면 안내 없이 바로 이용 제한 화면으로 보낸다', async () => {
     respondSuspended();
     renderGate();

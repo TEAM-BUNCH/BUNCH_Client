@@ -87,6 +87,8 @@ export function useMarkSessionSuspended() {
   return async () => {
     // 제한 전에 시작한 세션 다시 읽기가 늦게 와 이용 제한을 덮지 않게 먼저 끊음(약관 저장과 같음)
     await queryClient.cancelQueries({ queryKey: sharedKeys.session(), exact: true });
+    // 그사이(쉘 덮기를 기다리는 동안) 세션이 끝나 비로그인(null)이 됐으면 덮지 않음(로그인 화면으로 가게)
+    if (queryClient.getQueryData<SessionData>(sharedKeys.session()) === null) return;
     setSuspendedSession(queryClient);
   };
 }

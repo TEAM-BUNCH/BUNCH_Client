@@ -8,7 +8,13 @@ import { server } from '@/mocks/server';
 import { clearPendingInvitation, savePendingInvitation } from '@/shared/lib/pendingInvitation';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
-import { SUSPENDED_SESSION, sessionQueryOptions, usePostLoginPath } from './session';
+import {
+  SUSPENDED_SESSION,
+  type SessionData,
+  sessionQueryOptions,
+  useMarkSessionSuspended,
+  usePostLoginPath,
+} from './session';
 
 const DESTINATIONS = {
   bunchHome: '/bunch',
@@ -136,5 +142,35 @@ describe('sessionQueryOptions', () => {
     await client.fetchQuery(sessionQueryOptions());
 
     expect(calls).toBe(2);
+  });
+});
+
+describe('useMarkSessionSuspended', () => {
+  const MEMBER: SessionData = {
+    memberId: 1,
+    signupStatus: 'COMPLETED',
+    termsAccepted: true,
+    hasDefaultBunch: true,
+  };
+  const mark = async (before: SessionData | undefined) => {
+    const client = createTestQueryClient();
+    if (before !== undefined) client.setQueryData<SessionData>(sharedKeys.session(), before);
+    const { result } = renderHook(() => useMarkSessionSuspended(), {
+      wrapper: createQueryWrapper(client),
+    });
+    await result.current();
+    return client.getQueryData<SessionData>(sharedKeys.session());
+  };
+
+  it('회원 세션을 이용 제한으로 바꾼다', async () => {
+    expect(await mark(MEMBER)).toEqual(SUSPENDED_SESSION);
+  });
+
+  it('아직 읽지 않은 세션(undefined)도 이용 제한으로 바꾼다', async () => {
+    expect(await mark(undefined)).toEqual(SUSPENDED_SESSION);
+  });
+
+  it('그사이 비로그인(null)이 됐으면 이용 제한으로 덮지 않는다(로그인 화면으로 가게)', async () => {
+    expect(await mark(null)).toBeNull();
   });
 });
