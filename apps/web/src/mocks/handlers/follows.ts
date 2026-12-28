@@ -200,6 +200,8 @@ export const followHandlers = [
     const found = pair(params);
     if ('error' in found) return found.error;
     const { viewerId, targetId, target, state } = found;
+    // ponytail: 차단 관계의 팔로우 응답은 명세에 없어 프로필 조회와 같은 403으로 둠(화면은 접근 제한), 실서버 확인 필요
+    if (isBlockedBetween(state, viewerId, targetId)) return fail(403, 'AUTH_002');
     const existing = followOf(state, viewerId, targetId);
     if (existing) return ok({ followState: existing.status, followId: existing.id });
     const follow: MockFollow = {

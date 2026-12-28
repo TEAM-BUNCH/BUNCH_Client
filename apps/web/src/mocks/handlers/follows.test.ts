@@ -83,6 +83,28 @@ describe('팔로우 PUT·DELETE', () => {
     ).toBe('COMMON_001');
   });
 
+  it('어느 쪽이든 차단 관계면 팔로우하지 않고 AUTH_002(403)', async () => {
+    // 상대가 나를 차단한 경우(내가 차단한 번치 11은 시작 데이터)
+    mockDb.update((state) => ({
+      ...state,
+      blocks: [
+        ...state.blocks,
+        {
+          id: 99,
+          blockerBunchId: PUBLIC_ID,
+          targetBunchId: MOCK_BUNCH_ID,
+          createdAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+    }));
+    for (const target of [PUBLIC_ID, 11]) {
+      const result = await call<Follow>('PUT', following(MOCK_BUNCH_ID, target));
+      expect(result.status).toBe(403);
+      expect(result.json.error?.code).toBe('AUTH_002');
+    }
+    expect(myExternalFollows()).toEqual([]);
+  });
+
   it('취소는 그 관계의 ID여야 하고, 다른 ID는 404·없는 ID는 400이다', async () => {
     const { followId } = (await call<Follow>('PUT', following(MOCK_BUNCH_ID, PUBLIC_ID))).json.data;
     const path = following(MOCK_BUNCH_ID, PUBLIC_ID);
