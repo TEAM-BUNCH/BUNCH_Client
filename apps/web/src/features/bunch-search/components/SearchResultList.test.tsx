@@ -11,6 +11,8 @@ const bunch: SearchResultBunch = {
   isPrivate: false,
   introduction: '주말마다 캠핑장을 찾아다니는 넷',
   isCurrent: false,
+  followStatus: 'none',
+  followId: undefined,
 };
 
 const moreOf = (state: Partial<SearchMoreState>): SearchMoreState => ({
@@ -30,6 +32,7 @@ const listOf = (more: SearchMoreState, query = '캠핑') => (
     more={more}
     listRef={createRef()}
     onOpenBunch={vi.fn()}
+    follow={{ isPending: () => false, statusOf: (bunch) => bunch.followStatus, onToggle: vi.fn() }}
   />
 );
 const renderList = (more: SearchMoreState) => render(listOf(more));
@@ -67,7 +70,7 @@ describe('검색 결과 이어 받기', () => {
   it('실패하면 받은 결과를 두고 목록 끝에 실패 문구를 보이며 상태 영역으로도 읽는다', () => {
     renderList(moreOf({ isFetchNextPageError: true }));
 
-    expect(screen.getByRole('button', { name: /캠핑러버/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /주말마다 캠핑장/ })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent(FAILED);
     expect(visibleFailed()).toBeDefined();
     expect(visibleFailed()).not.toHaveClass('sr-only');

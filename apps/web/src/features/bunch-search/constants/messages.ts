@@ -20,6 +20,11 @@ export const BUNCH_SEARCH_MESSAGES = {
   retry: '재시도',
   failedTitle: '검색하지 못했어요.',
   failedDescription: '네트워크 연결을 확인하고 다시 시도해 주세요.',
+  followed: COMMON_MESSAGES.followed,
+  noBunchTitle: '팔로우하려면 번치가 필요해요',
+  noBunchDescription:
+    'BUNCH에서는 번치 단위로 팔로우할 수 있어요. 새 번치를 만들거나 초대받은 번치에 참여해 보세요.',
+  noBunchConfirm: '확인',
   // 아래는 화면에 없는 스크린 리더 안내(기획 원문 없음)
   searching: '검색하고 있어요',
   resultCount: (count: number, more: boolean) =>
@@ -27,4 +32,5 @@ export const BUNCH_SEARCH_MESSAGES = {
   moreLoading: '검색 결과를 더 불러오고 있어요',
   moreFailed: '검색 결과를 더 불러오지 못했어요. 다시 스크롤하면 이어서 불러와요',
   deleteFailed: COMMON_MESSAGES.temporaryFailure,
+  followRequested: COMMON_MESSAGES.followRequested,
 } as const;
