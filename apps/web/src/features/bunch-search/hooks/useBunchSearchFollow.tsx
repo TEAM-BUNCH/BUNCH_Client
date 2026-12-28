@@ -1,7 +1,7 @@
 'use client';
 
 import { ConfirmDialog, toast } from '@app/design-system';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFollowCancelSheet } from '@/shared/hooks/overlay/useFollowCancelSheet';
 import { useScreenOverlay } from '@/shared/hooks/overlay/useScreenOverlay';
 import { useMountedRef } from '@/shared/hooks/useMountedRef';
@@ -59,6 +59,11 @@ export function useBunchSearchFollow({
     return change ? FOLLOW_STATUS[change.followState] : bunch.followStatus;
   };
   const mounted = useMountedRef();
+  // 요청 쪽은 마지막으로 그린 명의로 보내, 시트를 연 명의와 다르면 취소를 보내지 않음(새 명의 관계 취소 방지)
+  const viewerRef = useRef(viewerId);
+  useEffect(() => {
+    viewerRef.current = viewerId;
+  }, [viewerId]);
 
   const isPending = (bunch: FollowableBunch) =>
     viewerId ? pending.has(keyOf(viewerId, bunch.id)) : false;
@@ -120,7 +125,11 @@ export function useBunchSearchFollow({
       setAnnouncement('');
       // 이 화면에서 바꾼 번치는 캐시의 관계 ID가 옛 값일 수 있어 비움(요청 쪽이 다시 얻음)
       const followId = changeOf(bunch) ? undefined : bunch.followId;
-      openCancelSheet(bunch, status, () => run(viewerId, bunch, { kind: 'unfollow', followId }));
+      openCancelSheet(bunch, status, () =>
+        viewerRef.current === viewerId
+          ? run(viewerId, bunch, { kind: 'unfollow', followId })
+          : Promise.reject(new Error('취소 시트를 연 명의가 바뀌었습니다.')),
+      );
       return;
     }
     // 같은 문구가 이어져도 다시 낭독되게 시작할 때 비움

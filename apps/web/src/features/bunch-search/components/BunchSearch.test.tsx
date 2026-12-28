@@ -1,5 +1,5 @@
 import { ApiError } from '@app/api-core';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -515,6 +515,24 @@ describe('번치 검색: 결과·추천에서 팔로우(6.4.5)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(follow).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: /책방산책 요청됨/ })).toBeInTheDocument();
+  });
+
+  it('취소 시트를 연 뒤 명의가 바뀌면 확인해도 취소를 보내지 않는다', async () => {
+    const { user, client } = renderSearch('캠핑');
+    await user.click(await screen.findByRole('button', { name: '캠핑러버 팔로우' }));
+    await user.click(
+      await screen.findByRole('button', { name: '캠핑러버 팔로잉, 누르면 팔로우 취소' }),
+    );
+    const sheet = await screen.findByRole('dialog');
+    toast.mockClear();
+    act(() => {
+      client.setQueryData(sharedKeys.me(), { memberId: '5', bunch: { id: '2', name: '산책클럽' } });
+    });
+    await user.click(within(sheet).getByRole('button', { name: '팔로우 취소' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(follow).toHaveBeenCalledTimes(1);
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it('추천 번치는 팔로우해도 목록에 남고 버튼만 바뀐다', async () => {
