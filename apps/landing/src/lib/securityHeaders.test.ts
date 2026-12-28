@@ -13,6 +13,7 @@ describe('랜딩 보안 헤더', () => {
     );
     expect(directive(csp, 'connect-src')).toBe("connect-src 'self' https://cloudflareinsights.com");
     expect(directive(csp, 'frame-ancestors')).toBe("frame-ancestors 'none'");
+    expect(directive(csp, 'img-src')).toBe("img-src 'self' data: blob:");
     expect(csp).not.toContain('unsafe-eval');
     expect(directive(csp, 'script-src')).not.toContain('blob:');
   });
@@ -25,11 +26,15 @@ describe('랜딩 보안 헤더', () => {
 
     expect(directive(csp, 'script-src')).toContain('blob:');
     expect(directive(csp, 'connect-src')).toContain('https://feedback.bunch.example');
-    expect(directive(csp, 'img-src')).toContain('https://feedback.bunch.example');
+    expect(directive(csp, 'img-src')).toBe(
+      "img-src 'self' data: blob: https://feedback.bunch.example https://ppugwbuctotkjpdzmnjo.supabase.co/storage/v1/object/sign/feedback/landing/",
+    );
+    expect(directive(csp, 'connect-src')).not.toContain('supabase.co');
   });
 
   it('형식이 틀린 피드백 주소는 출처로 넣지 않는다', () => {
     const csp = buildCsp({ NEXT_PUBLIC_FEEDBACK_ENDPOINT: 'not-a-url' });
+    expect(csp).not.toContain('supabase.co');
 
     expect(directive(csp, 'script-src')).not.toContain('blob:');
     expect(directive(csp, 'connect-src')).toBe("connect-src 'self' https://cloudflareinsights.com");

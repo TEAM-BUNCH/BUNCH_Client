@@ -15,13 +15,21 @@ const originOf = (raw) => {
 const CLOUDFLARE_ANALYTICS_SCRIPT = 'https://static.cloudflareinsights.com';
 const CLOUDFLARE_ANALYTICS_BEACON = 'https://cloudflareinsights.com';
 
+// 피드백 본문과 댓글에 첨부한 사진의 서명 주소
+const FEEDBACK_IMAGES =
+  'https://ppugwbuctotkjpdzmnjo.supabase.co/storage/v1/object/sign/feedback/landing/';
+
 /** @param {Record<string, string | undefined>} env */
 export const buildCsp = (env) => {
   const feedback = originOf(env.NEXT_PUBLIC_FEEDBACK_ENDPOINT);
   // Next 인라인 스크립트(하이드레이션 데이터)는 nonce 없이 'unsafe-inline'. nonce를 쓰면 정적 페이지가 동적 렌더가 됨
   const scriptSrc = ["'self'", "'unsafe-inline'", CLOUDFLARE_ANALYTICS_SCRIPT];
   // 피드백 위젯은 서버에서 받은 코드를 blob 주소로 실행
-  if (feedback) scriptSrc.push('blob:');
+  const imgSrc = ["'self'", 'data:', 'blob:'];
+  if (feedback) {
+    scriptSrc.push('blob:');
+    imgSrc.push(feedback, FEEDBACK_IMAGES);
+  }
   if (env.NODE_ENV === 'development') scriptSrc.push("'unsafe-eval'");
 
   return [
@@ -29,7 +37,7 @@ export const buildCsp = (env) => {
     `script-src ${scriptSrc.join(' ')}`,
     // 장면 움직임이 style 속성을 직접 씀
     "style-src 'self' 'unsafe-inline'",
-    `img-src ${["'self'", 'data:', 'blob:', feedback].filter(Boolean).join(' ')}`,
+    `img-src ${imgSrc.join(' ')}`,
     "font-src 'self'",
     "media-src 'self'",
     `connect-src ${["'self'", CLOUDFLARE_ANALYTICS_BEACON, feedback].filter(Boolean).join(' ')}`,
