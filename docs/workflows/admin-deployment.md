@@ -65,7 +65,10 @@ web과 같은 environment를 쓴다(Deployment branches는 `main`으로 제한�
 
 ## 운영 배포 뒤 후속
 
-- CSP 헤더를 `vercel.json`에 둘지 정한다. 카카오 스크립트가 관리자 화면에서 실행되므로, 받는 출처를 확인해 Report-Only부터 시작한다.
+- CSP는 `apps/admin/vercel.json`에 두 개로 나눠 둔다. 화면을 깨뜨리지 않는 지시문(`object-src`·`base-uri`·`form-action`·`frame-ancestors`)은 강제하고, 스크립트를 포함한 전체 정책은 Report-Only다.
+  - 스크립트 출처는 운영 화면에서 확인했다(2026-12-28). 카카오 SDK가 `dapi.kakao.com`·`t1.kakaocdn.net`, Cloudflare 분석이 `static.cloudflareinsights.com`을 쓴다. 이 정책을 강제로 걸어도 로그인 화면과 장소 검색이 동작했다.
+  - 위반을 받는 곳이 없어 브라우저 콘솔에서만 보인다. 배포 뒤 로그인·로그아웃, 신고·회원·스팟 화면, 장소 검색, 사진 저장에서 위반이 없는지 본다. 없으면 Report-Only 값을 `Content-Security-Policy`에 그대로 넣고 Report-Only 항목을 지운다.
+  - 미리보기는 피드백 위젯(`blob:` 스크립트, 피드백 서버 요청) 때문에 위반이 보인다. 강제로 바꾸기 전에 `preview-deploy.yml`의 빌드 job이 미리보기에만 두 출처를 더하게 하고, 위젯 열기·캡처·첨부를 확인한다. `vercel.json`에 넣으면 운영까지 허용된다.
 - 오류 수집(Sentry)은 web의 개인정보 지움 처리와 같은 기준이 필요해 이번 배포 준비에서 뺐다.
 
 ## 미리보기(develop)
