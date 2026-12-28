@@ -1,7 +1,7 @@
 // 어드민·랜딩·웹 미리보기의 화면 피드백 참여와 위젯 로딩(docs/workflows/admin-feedback.md)
 
 /** 실행을 허용할 위젯 번들. 위젯을 바꾸면 bunch-team-tools `pnpm build`가 출력한 값으로 PR에서 바꿈 */
-export const WIDGET_SHA256 = '4893be287c737e578bc671e99c01025127501e33e11eafe9b81054c513e69e0a';
+export const WIDGET_SHA256 = '93bc830b346aa238b171103356dcc8ea24e249eb18dd6c53d3cd87d5ec97c3ac';
 
 const SESSION_KEY = 'bunch-feedback-session';
 // 위젯이 따로 남기는 참여 사본·설정
