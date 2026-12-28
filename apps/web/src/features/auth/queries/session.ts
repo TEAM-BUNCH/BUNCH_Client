@@ -1,11 +1,11 @@
 import { isApiError } from '@app/api-core';
-import { queryOptions, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, queryOptions, useQueryClient } from '@tanstack/react-query';
+import { isMemberSuspendedError } from '@/shared/lib/memberSuspension';
 import { readPendingInvitation } from '@/shared/lib/pendingInvitation';
 import { sharedKeys } from '@/shared/query/keys';
 import { DEFAULT_STALE_TIME } from '@/shared/query/queryClient';
 import { type OnboardingState, getOnboarding, readOnboarding } from '../api/onboarding';
 import { SUSPENDED_PATH } from '../constants/paths';
-import { MEMBER_SUSPENDED_CODE } from '../constants/suspension';
 import { takeEarlySession } from '../lib/earlySession';
 import { type PostLoginDestinations, resolvePostLoginPath } from '../lib/postLoginPath';
 
@@ -18,9 +18,6 @@ export type SessionData = OnboardingState | typeof SUSPENDED_SESSION | null;
 /** 가입 상태를 읽은 회원인지(이용 제한·비로그인·아직 모름 제외) */
 export const isOnboardingSession = (data: SessionData | undefined): data is OnboardingState =>
   data != null && !('suspended' in data);
-
-const isSuspendedError = (error: unknown) =>
-  isApiError(error) && error.status === 403 && error.code === MEMBER_SUSPENDED_CODE;
 
 /**
  * 로그인·가입 상태(서버의 `GET /members/me/onboarding`). 접근 제어(`AuthGate`)와 로그인 뒤 이동이 같은 값을 씀. 비로그인(401)은 `null`
@@ -39,7 +36,7 @@ export const sessionQueryOptions = () =>
         return await getOnboarding(signal);
       } catch (error) {
         if (isApiError(error) && error.status === 401) return null;
-        if (isSuspendedError(error)) return SUSPENDED_SESSION;
+        if (isMemberSuspendedError(error)) return SUSPENDED_SESSION;
         throw error;
       }
     },
@@ -50,6 +47,10 @@ export const sessionQueryOptions = () =>
         ? 0
         : DEFAULT_STALE_TIME,
   });
+
+// 세션을 이용 제한으로 둠(로그인 직후 이용 제한·쓰는 중 받은 안내의 「확인」이 함께 씀)
+const setSuspendedSession = (queryClient: QueryClient) =>
+  queryClient.setQueryData<SessionData>(sharedKeys.session(), SUSPENDED_SESSION);
 
 /** 로그인 직후 이동 방법. 가입 완료 사용자는 로그인 화면이 기록에 남지 않게 `replace`, 가입 중은 약관의 뒤로가기가 로그인으로 돌아오도록 `push` */
 export type PostLoginNavigation = { path: string; replace: boolean };
@@ -67,8 +68,8 @@ export function usePostLoginPath(destinations: PostLoginDestinations) {
     try {
       onboarding = await getOnboarding();
     } catch (error) {
-      if (!isSuspendedError(error)) throw error;
-      queryClient.setQueryData<SessionData>(sharedKeys.session(), SUSPENDED_SESSION);
+      if (!isMemberSuspendedError(error)) throw error;
+      setSuspendedSession(queryClient);
       return { path: SUSPENDED_PATH, replace: true };
     }
     queryClient.setQueryData<SessionData>(sharedKeys.session(), onboarding);
@@ -77,5 +78,15 @@ export function usePostLoginPath(destinations: PostLoginDestinations) {
       path: resolvePostLoginPath(onboarding, destinations, readPendingInvitation() !== null),
       replace: onboarding.signupStatus === 'COMPLETED',
     };
+  };
+}
+
+/** 세션을 이용 제한으로 바꾸는 함수. 앱을 쓰는 중 받은 이용 제한 안내에서 「확인」을 누르면 `AuthGate`가 이용 제한 화면으로 보냄(기능명세서 1.6.1) */
+export function useMarkSessionSuspended() {
+  const queryClient = useQueryClient();
+  return async () => {
+    // 제한 전에 시작한 세션 다시 읽기가 늦게 와 이용 제한을 덮지 않게 먼저 끊음(약관 저장과 같음)
+    await queryClient.cancelQueries({ queryKey: sharedKeys.session(), exact: true });
+    setSuspendedSession(queryClient);
   };
 }

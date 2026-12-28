@@ -9,6 +9,7 @@ import { mockDb } from './src/mocks/db';
 import { resetPhotoUploads } from './src/mocks/handlers/photos';
 import { resetIdempotency } from './src/mocks/lib/idempotency';
 import { server } from './src/mocks/server';
+import { memberSuspension } from './src/shared/lib/memberSuspension';
 
 // findBy·waitFor 기본 대기 1초는 동시 실행 부하에서 넘칠 수 있어 3초(통과하는 테스트는 그대로 빨리 끝남)
 configure({ asyncUtilTimeout: 3000 });
@@ -33,6 +34,9 @@ afterEach(() => {
   mockDb.reset();
   resetIdempotency();
   resetPhotoUploads();
+  // 이용 제한 거절 신호(모듈 저장소)가 다음 테스트로 새지 않게 끔
+  memberSuspension.clear();
+  memberSuspension.setNoticeEnabled(false);
   // 화면이 history 항목에 적어 둔 값(번들 탭·콕 칩·스크롤 위치)이 다음 테스트로 새지 않게 비움(DOM 환경만)
   if (typeof window !== 'undefined') window.history.replaceState(null, '');
 });

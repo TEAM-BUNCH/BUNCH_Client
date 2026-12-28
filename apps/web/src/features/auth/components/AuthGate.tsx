@@ -15,6 +15,7 @@ import {
 import { readPendingInvitation } from '@/shared/lib/pendingInvitation';
 import { useClearPersistedQueriesWhen, usePersistedOwnerReady } from '@/shared/query/persistence';
 import { LOGIN_PATH, SIGNUP_PATHS } from '../constants/paths';
+import { useMemberSuspendedNotice } from '../hooks/useMemberSuspendedNotice';
 import { type SessionState, resolveAccess } from '../lib/accessPolicy';
 import { markIntroSeen, readIntroSeen } from '../lib/introSeen';
 import { type PostLoginDestinations, resolvePostLoginPath } from '../lib/postLoginPath';
@@ -39,6 +40,7 @@ type AuthGateProps = {
 /**
  * 서버가 알려 준 로그인·가입 상태(`GET /members/me/onboarding`)로 화면 접근을 제어
  * 이용 제한된 회원(403 `USER_008`)은 이용 제한 화면으로만 보냄. 회원 ID를 모르므로 저장본 주인 확인·제품 분석 동의·푸시 등록은 바꾸지 않음
+ * 앱을 쓰는 중 제한되면 지금 화면 위에 안내를 띄우고 「확인」 뒤에 보냄(`useMemberSuspendedNotice`, 기능명세서 1.6.1)
  * 상태를 확인하는 동안과 다른 화면으로 보내는 동안은 화면 대신 `PageLoading`만 보임(보호된 화면이 잠깐 비치지 않게)
  * 예외로 방금 가입을 마친 프로필 화면과 방금 로그인한 로그인 화면은 다음 화면으로 가는 동안 그대로 둬 전환이 재생되게 함(회원의 직접 진입은 로딩)
  * 비로그인(401)은 `sessionQueryOptions`가 `null`로 주고, 그 밖의 실패는 안내와 다시 시도(어디로 보낼지 모르므로 화면을 열지 않음)
@@ -66,14 +68,17 @@ export function AuthGate({ destinations, pendingSkeleton, children }: AuthGatePr
     readHasPendingInvitation,
     unknownOnServer,
   );
+  // 앱을 쓰는 중 제한된 안내를 띄운 동안과 「확인」 뒤 덮기를 마칠 때까지는 옮기지 않고 지금 화면을 그대로 둠. 그 뒤 이용 제한 화면으로 가는 동안은 다른 이동처럼 로딩
+  const suspendedNotice = useMemberSuspendedNotice(session, pathname);
   const redirectTo =
     session && introSeen !== null && hasPendingInvitation !== null
-      ? resolveAccess(pathname, session, destinations, introSeen, hasPendingInvitation)
+      ? (resolveAccess(pathname, session, destinations, introSeen, hasPendingInvitation) ??
+        suspendedNotice.leaveTo)
       : null;
 
   useEffect(() => {
-    if (redirectTo) router.replace(redirectTo);
-  }, [redirectTo, router]);
+    if (redirectTo && !suspendedNotice.holdNavigation) router.replace(redirectTo);
+  }, [redirectTo, router, suspendedNotice.holdNavigation]);
 
   // 이번 프로필 방문에서 가입 중 상태를 본 적이 있는지(방금 가입을 마친 경우와 가입 완료 회원의 재진입·직접 진입을 구분)
   // 프로필을 벗어나면 지움: layout의 상태는 화면 이동에도 남아 다시 들어온 방문에 이어지지 않게 함
@@ -194,7 +199,7 @@ export function AuthGate({ destinations, pendingSkeleton, children }: AuthGatePr
     !session ||
     introSeen === null ||
     hasPendingInvitation === null ||
-    (redirectTo && !leavingSignup && !leavingLogin) ||
+    (redirectTo && !leavingSignup && !leavingLogin && !suspendedNotice.holdNavigation) ||
     (session.kind === 'member' && !ownerReady && !leavingLogin)
   ) {
     if (!redirectTo && pendingSkeleton?.paths.includes(pathname)) {
@@ -219,5 +224,10 @@ export function AuthGate({ destinations, pendingSkeleton, children }: AuthGatePr
       </>
     );
   }
-  return children;
+  return (
+    <>
+      {children}
+      {suspendedNotice.notice}
+    </>
+  );
 }
