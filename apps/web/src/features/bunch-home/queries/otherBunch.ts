@@ -177,6 +177,12 @@ export const useFollowBunchMutation = (viewerId: string | null | undefined) => {
         ...(viewerId
           ? [queryClient.invalidateQueries({ queryKey: sharedKeys.bunchHome(viewerId) })]
           : []),
+        // 번치 검색 결과는 돌아왔을 때 결과·스크롤을 두려고 다시 받지 않는 캐시라, 오래됨으로만 표시해 돌아오면 뒤에서 다시 받게 함
+        // 검색 화면에 있는 동안은 다시 받지 않음(그 화면의 팔로우는 버튼 상태를 따로 두고 떠날 때 캐시에 씀, 목록이 밀리지 않게)
+        queryClient.invalidateQueries({
+          queryKey: sharedKeys.bunchSearchResults(viewerId ?? null),
+          refetchType: 'none',
+        }),
       ]);
     },
   });

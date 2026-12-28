@@ -50,10 +50,12 @@ const followed = () =>
     ],
   }));
 const target = String(MOCK_EXTERNAL_BUNCH_IDS.public);
+const searchResultsKey = [...sharedKeys.bunchSearchResults(viewer), '캠핑'];
 const setup = () => {
   const client = createTestQueryClient();
-  // 무효화를 확인할 내 번치 홈·다른 번치 홈(관찰자가 없어 다시 받지 않고 표시만 바뀜)
+  // 무효화를 확인할 내 번치 홈·다른 번치 홈·번치 검색 결과(관찰자가 없어 다시 받지 않고 표시만 바뀜)
   client.setQueryData(sharedKeys.bunchHome(viewer), {});
+  client.setQueryData(searchResultsKey, { pages: [], pageParams: [] });
   client.setQueryData(bunchHomeKeys.otherBunchHome(target, viewer), {
     followState: 'NONE',
     bunch: { visibility: 'PUBLIC' },
@@ -77,6 +79,8 @@ describe('useFollowBunchMutation', () => {
     expect(client.getQueryState(bunchHomeKeys.otherBunchHome(target, viewer))?.isInvalidated).toBe(
       true,
     );
+    // 번치 검색으로 돌아오면 결과를 다시 받아 버튼 상태를 맞추게 표시만
+    expect(client.getQueryState(searchResultsKey)?.isInvalidated).toBe(true);
   });
 
   it('이미 해제된 관계(404) 취소는 성공으로 본다', async () => {
