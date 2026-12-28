@@ -21,6 +21,7 @@ import { myProfileQueryOptions } from '@/shared/query/myProfile';
 import type { RecentSearchBunch, RecommendedBunch, SearchResultBunch } from '../lib/types';
 import { BUNCH_SEARCH_MESSAGES as text } from '../constants/messages';
 import { BUNCH_SEARCH_PATHS } from '../constants/paths';
+import { type SendFollow, useBunchSearchFollow } from '../hooks/useBunchSearchFollow';
 import { clampSearchInput, normalizeSearchQuery } from '../lib/searchQuery';
 import {
   recentSearchesQueryOptions,
@@ -50,6 +51,8 @@ type BunchSearchProps = {
   initialQuery: string;
   /** 다른 기능의 화면 주소(route가 조합) */
   links: { feed: string; bunchHome: string; otherBunch: (_bunchId: string) => string };
+  /** 팔로우 요청은 번치 쪽 기능이 보냄(route가 조합). 실패 안내도 그쪽이 띄움 */
+  follow: SendFollow;
 };
 
 const inputOf = (field: HTMLElement | null) => field?.querySelector('input') ?? null;
@@ -58,7 +61,7 @@ const inputOf = (field: HTMLElement | null) => field?.querySelector('input') ?? 
  * 번치 검색 화면과 검색·최근 검색·추천 요청을 잇는 컨테이너(기능명세서 6.4)
  * 검색어는 주소 `?q=`에 두고, 결과는 캐시에 남겨 프로필에서 돌아오면 검색어·결과·스크롤을 그대로 보임
  */
-export function BunchSearch({ initialQuery, links }: BunchSearchProps) {
+export function BunchSearch({ initialQuery, links, follow }: BunchSearchProps) {
   const router = useRouter();
   const backOr = useBackOr();
   const meQuery = useQuery(myProfileQueryOptions());
@@ -83,6 +86,15 @@ export function BunchSearch({ initialQuery, links }: BunchSearchProps) {
   const deleteRecent = useDeleteRecentSearchMutation(viewerId);
   const clearRecent = useClearRecentSearchesMutation(viewerId);
   const saveRecent = useSaveRecentSearchMutation(viewerId);
+  const followControls = useBunchSearchFollow({
+    viewerId,
+    send: follow,
+    // 차단 관계면 그 번치 프로필이 접근 제한 화면을 보임. 기다리던 검색어가 반영되지 않게 취소하고 감
+    onBlocked: (bunchId) => {
+      debouncedSetQuery.cancel();
+      router.push(links.otherBunch(bunchId));
+    },
+  });
 
   // Next 이동 없이 주소와 history 항목에 지금 검색어를 적음(같은 항목이라 스크롤 저장도 이어짐)
   useEffect(() => {
@@ -256,6 +268,12 @@ export function BunchSearch({ initialQuery, links }: BunchSearchProps) {
       onOpenResult={(bunch: SearchResultBunch) =>
         openBunch(bunch.id, { current: bunch.isCurrent, save: !bunch.isCurrent })
       }
+      follow={{
+        isPending: followControls.isPending,
+        statusOf: followControls.statusOf,
+        onToggle: followControls.toggle,
+      }}
+      followAnnouncement={followControls.announcement}
     />
   );
 }
