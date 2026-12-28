@@ -171,7 +171,8 @@ const saveSearchFollows = (queryClient: QueryClient, changes: readonly SearchFol
 };
 
 /**
- * 이 화면에서 바꾼 팔로우 상태를 검색 결과 캐시에 씀. 화면에 있는 동안은 버튼 상태로만 보여(목록이 밀리지 않게) 떠날 때 씀
+ * 이 화면에서 바꾼 팔로우 상태를 검색 결과 캐시에 씀. 화면에 있는 동안은 버튼 상태로 보여(목록이 밀리지 않게) 떠날 때 씀
+ * 성공한 요청의 확정값은 요청 쪽 mutation도 그 행에 씀
  * 떠난 뒤 끝난 요청은 돌려주는 함수로 씀(추천은 떠나면 버려 쓰지 않음)
  */
 export const useSaveSearchFollow = (changes: {

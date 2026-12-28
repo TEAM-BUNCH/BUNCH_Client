@@ -145,10 +145,13 @@ export const useFollowBunchMutation = (viewerId: string | null | undefined) => {
           ? await followBunch(viewerId, targetId)
           : await unfollow(change.followId);
       // 팔로우 응답에 관계 ID가 없으면 아는 값을 유지(지우면 다음 취소가 ID를 다시 얻으려 PUT을 보냄), 취소는 관계가 없어짐
-      apply(
-        targetId,
-        result.followState,
-        change.kind === 'unfollow' ? null : 'followId' in result ? result.followId : undefined,
+      const followId =
+        change.kind === 'unfollow' ? null : 'followId' in result ? result.followId : undefined;
+      apply(targetId, result.followState, followId);
+      // 번치 검색 결과는 다시 받지 않는 캐시라 확정값만 그 행에 씀(요청 중에 검색으로 돌아와 이미 마운트된 경우, 순서·스크롤 유지)
+      queryClient.setQueriesData(
+        { queryKey: sharedKeys.bunchSearchResults(viewerId) },
+        (data: unknown) => withListFollow(data, targetId, result.followState, followId),
       );
       return result.followState;
     },

@@ -83,6 +83,49 @@ describe('useFollowBunchMutation', () => {
     expect(client.getQueryState(searchResultsKey)?.isInvalidated).toBe(true);
   });
 
+  it('검색 결과 캐시의 그 번치 행은 성공한 뒤에만 확정값으로 바꾸고, 실패하면 그대로 둔다', async () => {
+    const { client, result } = setup();
+    const searchRow = (id: number) => ({
+      bunch: { id },
+      introduction: null,
+      followState: 'NONE',
+      followId: null,
+      current: false,
+    });
+    client.setQueryData(searchResultsKey, {
+      pageParams: [0],
+      pages: [{ items: [searchRow(Number(target)), searchRow(4)] }],
+    });
+    const rows = () =>
+      (
+        client.getQueryData(searchResultsKey) as {
+          pages: { items: { followState: string; followId: number | null }[] }[];
+        }
+      ).pages[0]!.items;
+
+    server.use(http.put('/api/bunches/:viewerId/following/:targetId', () => fail(500, 'X')));
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ targetId: target, change: { kind: 'follow' } }),
+      ).rejects.toBeDefined();
+    });
+    expect(rows().map((row) => row.followState)).toEqual(['NONE', 'NONE']);
+
+    server.resetHandlers();
+    await act(() => result.current.mutateAsync({ targetId: target, change: { kind: 'follow' } }));
+    const followId = myExternalFollows()[0]!.id;
+    expect(rows()[0]).toMatchObject({ followState: 'FOLLOWING', followId });
+    expect(rows()[1]).toMatchObject({ followState: 'NONE' });
+
+    await act(() =>
+      result.current.mutateAsync({
+        targetId: target,
+        change: { kind: 'unfollow', followId: String(followId) },
+      }),
+    );
+    expect(rows()[0]).toMatchObject({ followState: 'NONE', followId: null });
+  });
+
   it('이미 해제된 관계(404) 취소는 성공으로 본다', async () => {
     server.use(
       http.delete('/api/bunches/:viewerId/following/:targetId', () => fail(404, 'RESOURCE_001')),
