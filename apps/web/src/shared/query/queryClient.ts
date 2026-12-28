@@ -11,6 +11,8 @@ declare module '@tanstack/react-query' {
       persist?: boolean;
       /** 쪽 단위 목록의 첫 쪽만 저장(저장본 크기와 복원 뒤 다시 받는 쪽 수를 줄임) */
       persistFirstPageOnly?: boolean;
+      /** 첫 쪽을 저장하기 전에 바꿈(앱을 다시 열 때 보이지 않아야 하는 항목을 뺌) */
+      persistPage?: (_page: unknown) => unknown;
     };
     mutationMeta: {
       /** 실패하면 띄울 토스트 문구. 없으면 공통 알림 없이 화면이 직접 처리 */

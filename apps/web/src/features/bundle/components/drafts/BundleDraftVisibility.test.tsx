@@ -1,11 +1,12 @@
 import type * as DesignSystem from '@app/design-system';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bundleUploadStore } from '@/shared/lib/bundleUpload';
 import { getPendingToast } from '@/shared/lib/navigation/toastAfterNavigation';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
+import type { PublishHandOff, PublishOutcome } from '../../lib/draftContract';
 import { DraftProvider } from '../../contexts/DraftProvider';
 import { BundleDraftVisibility } from './BundleDraftVisibility';
 
@@ -17,9 +18,19 @@ vi.mock('@app/design-system', async (importOriginal) => ({
 }));
 
 // 초안 화면 동작은 샘플 초안 대역으로 확인하고, 서버 연동은 useDraft 테스트가 가짜 서버로 확인
-vi.mock('../../hooks/useDraft', async () => ({
-  useDraft: (await import('../../testing/useDraftFixture')).useDraftFixture,
+const publishOverride = vi.hoisted(() => ({
+  current: undefined as ((_handoff?: PublishHandOff) => unknown) | undefined,
 }));
+vi.mock('../../hooks/useDraft', async () => {
+  const { useDraftFixture } = await import('../../testing/useDraftFixture');
+  return {
+    useDraft: (...args: Parameters<typeof useDraftFixture>) => {
+      const fixture = useDraftFixture(...args);
+      const publish = publishOverride.current;
+      return publish ? { ...fixture, actions: { ...fixture.actions, publish } } : fixture;
+    },
+  };
+});
 
 const back = vi.fn();
 const replace = vi.fn();
@@ -38,6 +49,7 @@ const renderVisibility = (draftId: string | undefined = 'draft-1') =>
 beforeEach(() => {
   vi.clearAllMocks();
   bundleUploadStore.reset();
+  publishOverride.current = undefined;
 });
 
 describe('BundleDraftVisibility', () => {
@@ -78,6 +90,54 @@ describe('BundleDraftVisibility', () => {
     // 피드에 나오지 않는 번들이라 피드 상태 줄을 쓰지 않음
     expect(bundleUploadStore.getSnapshot()).toBeUndefined();
   });
+
+  it('서버 확인에서 조건·권한이 거절되면 피드로 가지 않고 작성 화면으로 돌아간다(#951)', async () => {
+    publishOverride.current = () => Promise.resolve('rejected');
+    renderVisibility();
+
+    await userEvent.click(await screen.findByRole('radio', { name: '전체 공개' }));
+    await userEvent.click(screen.getByRole('button', { name: '업로드' }));
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/bunch/drafts/draft-1'));
+    expect(replace).not.toHaveBeenCalledWith('/feed');
+  });
+
+  it('서버 확인이 일시 오류로 끝나면 고른 범위를 두고 다시 누를 수 있다(#951)', async () => {
+    publishOverride.current = () => Promise.resolve('failed');
+    renderVisibility();
+
+    await userEvent.click(await screen.findByRole('radio', { name: '전체 공개' }));
+    await userEvent.click(screen.getByRole('button', { name: '업로드' }));
+
+    expect(await screen.findByRole('button', { name: '업로드' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('radio', { name: '전체 공개' })).toBeChecked();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it.each(['published', 'rejected'] as const)(
+    '화면을 떠난 뒤 확인이 %s로 끝나도 이동하지 않는다',
+    async (outcome) => {
+      let complete!: () => void;
+      publishOverride.current = (handoff?: PublishHandOff) =>
+        new Promise<PublishOutcome>((resolve) => {
+          complete = () => {
+            if (outcome === 'published') handoff?.onSend();
+            resolve(outcome);
+          };
+        });
+      const { unmount } = renderVisibility();
+      await userEvent.click(await screen.findByRole('radio', { name: '전체 공개' }));
+      await userEvent.click(screen.getByRole('button', { name: '업로드' }));
+
+      unmount();
+      await act(() => Promise.resolve().then(complete));
+
+      expect(replace).not.toHaveBeenCalled();
+    },
+  );
 
   it('돌아갈 기록이 없으면 뒤로 가기가 작성 화면으로 이동한다', async () => {
     renderVisibility();
