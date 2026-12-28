@@ -60,9 +60,11 @@ describe('차단 목록·차단', () => {
     ).toBe(false);
   });
 
-  it('차단 관계면 그 번치의 홈·관계 목록이 403이다', async () => {
+  it('차단 관계면 그 번치의 홈은 404 BUNCH_009, 관계 목록은 403이다', async () => {
     await call('PUT', blockPath(PUBLIC_ID));
-    expect((await call('GET', `/api/bunches/${PUBLIC_ID}/home`)).status).toBe(403);
+    const home = await call('GET', `/api/bunches/${PUBLIC_ID}/home`);
+    expect(home.status).toBe(404);
+    expect(home.json.error?.code).toBe('BUNCH_009');
     expect((await call('GET', `/api/bunches/${PUBLIC_ID}/followers`)).status).toBe(403);
   });
 
