@@ -1,11 +1,13 @@
 import { nativeShellTab } from '@/shared/bridge/client';
 import { createListeners } from '@/shared/lib/listeners';
-import { STORAGE_PREFIX } from '@/shared/query/persistence';
+import { onPersistedStorageCleared, STORAGE_PREFIX } from '@/shared/query/persistence';
 
 // 로그아웃하면 지워져 다음 회원에게 넘어가지 않음
 const STORAGE_KEY = `${STORAGE_PREFIX}no-available-bunch-confirmed`;
 const { subscribe: subscribeLocal, emit } = createListeners();
 let confirmedHere: string | null = null;
+// 용량이 차면 쓰기만 실패하고 읽기는 빈 값을 줌
+let saveFailed = false;
 
 const readShared = () => {
   try {
@@ -23,14 +25,19 @@ const readShared = () => {
 export const noAvailableBunch = {
   subscribe: (listener: () => void) => {
     const unsubscribe = subscribeLocal(listener);
-    window.addEventListener('storage', listener);
+    const onStorage = ({ key }: StorageEvent) => {
+      // 다른 탭이 기록을 바꿨으면 이 탭의 메모리 값 대신 저장소를 따름
+      if (key === STORAGE_KEY) saveFailed = false;
+      listener();
+    };
+    window.addEventListener('storage', onStorage);
     return () => {
       unsubscribe();
-      window.removeEventListener('storage', listener);
+      window.removeEventListener('storage', onStorage);
     };
   },
   /** 확인한 때의 지금 번치 ID, 확인하지 않았으면 null */
-  confirmedBunchId: () => (nativeShellTab() === null ? confirmedHere : readShared()),
+  confirmedBunchId: () => (nativeShellTab() === null || saveFailed ? confirmedHere : readShared()),
   setConfirmed: (bunchId: string | null) => {
     if (noAvailableBunch.confirmedBunchId() === bunchId) return;
     confirmedHere = bunchId;
@@ -38,8 +45,10 @@ export const noAvailableBunch = {
       try {
         if (bunchId !== null) localStorage.setItem(STORAGE_KEY, bunchId);
         else localStorage.removeItem(STORAGE_KEY);
+        saveFailed = false;
       } catch {
         // 저장하지 못하면 이 탭에서만 기억
+        saveFailed = true;
       }
     }
     emit();
@@ -54,3 +63,10 @@ export const noAvailableBunch = {
     }
   },
 };
+
+// 세션이 끝나면 메모리의 확인도 비워 다음 회원에게 넘어가지 않게 함
+onPersistedStorageCleared(() => {
+  confirmedHere = null;
+  saveFailed = false;
+  emit();
+});

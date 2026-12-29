@@ -117,7 +117,10 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/feed');
 });
 afterEach(() => {
+  // 탭 WebView인 채로 비워야 저장 실패 상태가 다음 테스트로 넘어가지 않음
+  act(() => noAvailableBunch.setConfirmed(null));
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   sessionStorage.clear();
   localStorage.clear();
   window.history.replaceState(null, '', '/');
@@ -648,6 +651,23 @@ describe('CurrentBunchGate 이용할 수 있는 번치 없음(기능명세 5.2.7
     renderTab(client);
     await settled(client);
     expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('iOS 앱에서 확인을 저장하지 못해도 화면을 바꾸고 안내를 다시 띄우지 않는다', async () => {
+    sessionStorage.setItem('bunch-shell-tab', 'feed');
+    suspendAll();
+    const setItem = vi.fn(() => {
+      throw new Error('QuotaExceededError');
+    });
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem, removeItem: () => {} });
+    const { client } = renderTab();
+    await press('확인');
+
+    expect(await screen.findByRole('heading', { level: 1, ...NO_AVAILABLE })).toBeInTheDocument();
+    expect(setItem).toHaveBeenCalledWith(CONFIRMED_KEY, String(MOCK_BUNCH_ID));
+    await act(() => client.invalidateQueries({ queryKey: sharedKeys.myBunches() }));
+    await settled(client);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('iOS 앱에서 가려져 있던 탭은 옛 목록으로 다른 탭의 확인을 지우지 않고 바로 화면을 바꾼다', async () => {
