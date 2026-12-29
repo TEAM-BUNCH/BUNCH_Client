@@ -6,7 +6,12 @@ import { useRouter } from 'next/navigation';
 import { type RefObject, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePreservedCallback } from 'react-simplikit';
 import { toDomainId } from '@/shared/api/client/ids';
-import { isHandedOffToNativeTabs, replaceTabPath } from '@/shared/bridge/client';
+import {
+  hasNativeMethod,
+  isHandedOffToNativeTabs,
+  nativeShellTab,
+  replaceTabPath,
+} from '@/shared/bridge/client';
 import { COMMON_MESSAGES } from '@/shared/constants/messages';
 import { CONTACT_URL } from '@/shared/constants/site';
 import { useContactDialog } from '@/shared/hooks/useContactDialog';
@@ -48,13 +53,19 @@ const neverShown = () => 0;
 const isOnScreen = () => document.visibilityState === 'visible' && !isHandedOffToNativeTabs();
 const onServer = () => false;
 const unconfirmedOnServer = () => null;
+const onBunchTab = () => window.location.pathname === BUNCH_HOME_PATHS.home;
+// iOS 앱에서 새 번치를 번치 탭 WebView가 그리는지. 탭 전환에 실패해 이 WebView가 번치 탭 주소로 간 뒤면 여기서 그림
+const inOtherShellTab = () => ![null, 'bunch'].includes(nativeShellTab()) && !onBunchTab();
+// 번치 탭은 그 자리에서, 다른 탭은 쉘이 화면 전체를 덮을 수 있을 때만 움직임(브라우저는 주소가 바뀌며 붙잡은 화면이 사라짐)
+const canMoveScreen = () =>
+  onBunchTab() || (inOtherShellTab() && hasNativeMethod('beginScreenSwitch'));
 
 /**
  * 지금 번치의 이용 제한(5.2.6·5.2.7). 탭에 들어올 때·돌아올 때·요청이 제한으로 거절될 때 소속 번치 목록을 다시 받아 판단
  * 피드 목록 조회는 서버가 막지 않고 거절 응답에는 번치 ID가 없어, 목록의 제한 정보만 기준으로 삼음
  */
 export function useCurrentBunchSuspension(
-  /** 5.2.7 화면으로 바뀌는 모션이 움직일 화면을 찾는 기준(탭 내용을 감싼 요소) */
+  /** 「확인」으로 바뀌는 모션이 움직일 화면을 찾는 기준(탭 내용을 감싼 요소) */
   screenRef: RefObject<HTMLElement | null>,
 ) {
   const router = useRouter();
@@ -114,8 +125,12 @@ export function useCurrentBunchSuspension(
     (suspension !== undefined && confirmed) ||
     // 다른 탭에서 확인한 번치면 목록을 기다리는 동안 탭 내용이 비쳤다 바뀌지 않게 먼저 그림
     (confirmedCurrent && !checked && !checkFailed);
-  // 「확인」으로 바뀔 때만 번치 전환처럼 옆에서 들어옴. 다른 탭은 `begin`을 부르지 않아 모션 없이 그려짐
-  const screenMotion = useBunchSwitchMotion(screenRef, noAvailable ? 'none' : 'bunch');
+  // 「확인」으로 바뀔 때만 번치 전환처럼 옆에서 들어옴. 「확인」을 누르지 않은 탭은 `begin`을 부르지 않아 모션 없이 그려짐
+  // iOS 앱의 다른 탭에서는 지금 번치가 바뀌어도 움직이지 않고, 번치 탭으로 옮긴 뒤 움직임
+  const screenMotion = useBunchSwitchMotion(
+    screenRef,
+    noAvailable ? 'none' : inOtherShellTab() ? 'bunch' : (currentId ?? ''),
+  );
   // 한 번 안내한 번치는 목록을 다시 받는 중이어도(전환·나가기 실패 뒤) 바로 다시 안내
   const [noticedId, setNoticedId] = useState<string>();
   // 다른 탭에서 전환했으면 내 정보가 목록보다 늦을 수 있어 함께 기다림
@@ -137,15 +152,16 @@ export function useCurrentBunchSuspension(
 
   /** 번치 탭으로 가며 결과를 알림. 이미 번치 탭이거나 화면을 떠났으면 알리기만 함 */
   const showBunchTab = (message: string) => {
-    if (
-      !mounted.current ||
-      document.visibilityState !== 'visible' ||
-      window.location.pathname === BUNCH_HOME_PATHS.home
-    ) {
+    if (!mounted.current || document.visibilityState !== 'visible' || onBunchTab()) {
+      // 다른 탭에서 옮겨 가지 않으면 덮은 화면이 남지 않게
+      if (!onBunchTab()) screenMotion.cancel();
       toast(message);
       return;
     }
-    replaceTabPath(BUNCH_HOME_PATHS.home, (path) => router.replace(path), { toast: message });
+    replaceTabPath(BUNCH_HOME_PATHS.home, (path) => router.replace(path), {
+      toast: message,
+      onTabSelected: screenMotion.finishInOtherTab,
+    });
   };
 
   const switchTo = (bunchId: string, onSwitched: (_message: string) => void) => {
@@ -156,6 +172,7 @@ export function useCurrentBunchSuspension(
       .then(
         () => onSwitched(BUNCH_HOME_MESSAGES.switched(name)),
         () => {
+          screenMotion.cancel();
           toast(BUNCH_HOME_MESSAGES.switchFailed);
           // 확인한 뒤 다시 들어와 시도한 전환이면 안내부터 다시 시작
           noAvailableBunch.setConfirmed(null);
@@ -194,20 +211,25 @@ export function useCurrentBunchSuspension(
   // 제한이 풀렸거나 다른 탭에서 처리해 앱이 닫은 안내인지(사용자가 누른 「확인」과 구분)
   const closedByApp = useRef(false);
 
-  // 화면을 덮는 사이 제한이 풀렸거나 번치·옮겨 갈 번치가 바뀌었으면 확인으로 남기지 않고 덮개를 치움
-  const showNoAvailable = usePreservedCallback((bunchId: string | undefined) => {
-    if (bunchId !== undefined && bunchId === currentId && suspension && nextId === undefined)
-      noAvailableBunch.setConfirmed(bunchId);
-    else screenMotion.cancel();
-    end();
-  });
+  // 화면을 덮는 사이 제한이 풀렸거나 번치·옮겨 갈 번치가 바뀌었으면 바꾸지 않고 덮개를 치움
+  const leaveSuspended = usePreservedCallback(
+    (bunchId: string | undefined, targetId: string | undefined) => {
+      const unchanged =
+        bunchId !== undefined && bunchId === currentId && suspension && nextId === targetId;
+      if (unchanged && targetId !== undefined) {
+        switchTo(targetId, showBunchTab);
+        return;
+      }
+      if (unchanged) noAvailableBunch.setConfirmed(bunchId);
+      else screenMotion.cancel();
+      end();
+    },
+  );
   const confirm = usePreservedCallback(() => {
-    if (nextId !== undefined) {
-      switchTo(nextId, showBunchTab);
-      return;
-    }
     // 지금 화면을 붙잡은 뒤 바꿔야 모션이 빠지지 않음
-    void screenMotion.begin().then(() => showNoAvailable(currentId));
+    const covered =
+      nextId === undefined || canMoveScreen() ? screenMotion.begin() : Promise.resolve();
+    void covered.then(() => leaveSuspended(currentId, nextId));
   });
 
   const openNotice = usePreservedCallback(() => {

@@ -143,6 +143,23 @@ describe('replaceTabPath', () => {
     expect(getPendingToast()?.message).toBe('이미 참여 중인 번치예요.');
   });
 
+  it('쉘이 탭을 전환했을 때만 `onTabSelected`를 부른다', async () => {
+    vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() });
+    sessionStorage.setItem('bunch-shell-tab', 'feed');
+    const select = vi.spyOn(appBridge, 'selectNativeTab').mockResolvedValue(false);
+    const replace = vi.fn();
+    const onTabSelected = vi.fn();
+
+    replaceTabPath('/bunch', replace, { onTabSelected });
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/bunch'));
+    expect(onTabSelected).not.toHaveBeenCalled();
+
+    select.mockResolvedValue(true);
+    replaceTabPath('/bunch', replace, { onTabSelected });
+    await vi.waitFor(() => expect(replace).toHaveBeenCalledWith('/feed'));
+    expect(onTabSelected).toHaveBeenCalledTimes(1);
+  });
+
   it('쉘 탭 ID를 알 수 없거나 전환 요청이 실패하면 그 주소로 바꾼다', async () => {
     vi.stubGlobal('ReactNativeWebView', { postMessage: vi.fn() });
     sessionStorage.setItem('bunch-shell-tab', 'unknown');

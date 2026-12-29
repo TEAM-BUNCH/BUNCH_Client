@@ -101,6 +101,53 @@ describe('useBunchSwitchMotion(iOS 쉘)', () => {
     expect(bridge.finishScreenSwitch).not.toHaveBeenCalled();
   });
 
+  it('새 번치를 다른 탭이 그리면 이 화면이 가려진 뒤 끝을 한 번 알리고, 덮지 못했으면 알리지 않는다', async () => {
+    const { unmount } = render(<Screen bunchId="1" />);
+    act(() => motion!.finishInOtherTab());
+    expect(bridge.finishScreenSwitch).not.toHaveBeenCalled();
+
+    act(() => {
+      void motion!.begin();
+    });
+    await covered();
+    act(() => motion!.finishInOtherTab());
+    expect(bridge.finishScreenSwitch).not.toHaveBeenCalled();
+    document.dispatchEvent(new Event('visibilitychange'));
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(bridge.finishScreenSwitch).toHaveBeenCalledTimes(1);
+    unmount();
+    expect(bridge.cancelScreenSwitch).not.toHaveBeenCalled();
+  });
+
+  it('이미 가려진 뒤에 다른 탭으로 옮겼다고 알려 오면 기다리지 않고 끝을 알린다', async () => {
+    render(<Screen bunchId="1" />);
+    act(() => {
+      void motion!.begin();
+    });
+    await covered();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    act(() => motion!.finishInOtherTab());
+    expect(bridge.finishScreenSwitch).toHaveBeenCalledTimes(1);
+  });
+
+  it('다른 탭으로 옮긴 뒤 가려졌다는 신호가 없으면 상한(1초) 뒤에 끝을 알린다', async () => {
+    render(<Screen bunchId="1" />);
+    act(() => {
+      void motion!.begin();
+    });
+    await covered();
+    vi.useFakeTimers();
+    try {
+      act(() => motion!.finishInOtherTab());
+      vi.advanceTimersByTime(999);
+      expect(bridge.finishScreenSwitch).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(bridge.finishScreenSwitch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('새 번치를 그린 뒤 끝을 알리기 전에 화면이 사라지면 덮개를 치운다', async () => {
     const { rerender, unmount } = render(<Screen bunchId="1" />);
 

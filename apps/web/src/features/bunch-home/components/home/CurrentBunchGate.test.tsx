@@ -206,6 +206,70 @@ describe('CurrentBunchGate 지금 번치의 이용 제한(기능명세 5.2.6)', 
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it('번치 탭에서 「확인」하면 보던 화면을 밀어내며 새 번치가 한 번 들어온다', async () => {
+    const animate = vi.fn((_keyframes: Keyframe[]) => ({
+      finished: Promise.resolve(),
+      cancel: vi.fn(),
+    }));
+    // 테스트 DOM에는 Web Animations가 없음
+    Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
+    try {
+      window.history.replaceState(null, '', '/bunch');
+      suspend([MOCK_BUNCH_ID], { permanent: true });
+      render(
+        <CurrentBunchGate>
+          <BunchHome />
+        </CurrentBunchGate>,
+        { wrapper: createQueryWrapper(createTestQueryClient()) },
+      );
+      await screen.findByRole('heading', { level: 1, name: /여행쥬아/, hidden: true });
+      await press('확인');
+
+      await waitFor(() => expect(toast).toHaveBeenCalledWith('퇴근런클럽 번치로 전환했어요.'));
+      const starts = animate.mock.calls.map(([keyframes]) => keyframes[0]?.transform);
+      expect(starts.filter((start) => start === 'translateX(100%) scale(0.92)')).toHaveLength(1);
+      expect(document.querySelector('[data-bunch-switch-snapshot]')).toBeNull();
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'animate');
+    }
+  });
+
+  it('화면을 덮는 사이 제한이 풀리면 전환하지 않고 덮개를 치운다', async () => {
+    let covered = () => {};
+    cover.wait = new Promise<void>((resolve) => {
+      covered = resolve;
+    });
+    cover.begin.mockReturnValue(cover.wait);
+    window.history.replaceState(null, '', '/bunch');
+    suspend([MOCK_BUNCH_ID], { permanent: true });
+    const { client } = renderTab();
+    await press('확인');
+    await waitFor(() => expect(cover.begin).toHaveBeenCalled());
+    lift(MOCK_BUNCH_ID);
+    await act(() => client.invalidateQueries({ queryKey: sharedKeys.myBunches() }));
+    // 다시 받은 목록이 화면에 반영된 뒤 덮기가 끝남
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+    await act(() => {
+      covered();
+      return Promise.resolve();
+    });
+
+    expect(cover.cancel).toHaveBeenCalledTimes(1);
+    await settled(client);
+    expect((await getMyBunches()).defaultBunchId).toBe(MOCK_BUNCH_ID);
+  });
+
+  it('브라우저의 다른 탭에서는 화면을 붙잡지 않고 번치 탭으로 간다', async () => {
+    cover.wait = Promise.resolve();
+    cover.begin.mockReturnValue(cover.wait);
+    suspend([MOCK_BUNCH_ID], { permanent: true });
+    renderTab();
+    await press('확인');
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(BUNCH_HOME_PATHS.home));
+    expect(cover.begin).not.toHaveBeenCalled();
+  });
+
   it('전환에 실패하면 공통 실패 토스트를 띄우고 안내를 다시 띄운다', async () => {
     suspend([MOCK_BUNCH_ID], { permanent: true });
     server.use(http.put('/api/bunches/:id/last-used', () => fail(500, 'COMMON_500')));
