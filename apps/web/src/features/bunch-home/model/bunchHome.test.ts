@@ -4,6 +4,7 @@ import type { MyBunches } from '@/shared/api/myBunches';
 import type { BunchSummary } from '../lib/types';
 import { accessNoticeIdOf } from './bunchAccessNotice';
 import {
+  bunchHomeResponseSchema,
   publishedBundlesPageSchema,
   toBunchHomeDetail,
   toBunchSummaries,
@@ -19,6 +20,7 @@ const home = (bunch: Partial<Home['bunch']> = {}): Home => ({
     canManageRoles: true,
     canTransferOwner: true,
     canBlock: true,
+    canUnblock: true,
     canInvite: true,
     canLeave: true,
   },
@@ -30,6 +32,14 @@ const home = (bunch: Partial<Home['bunch']> = {}): Home => ({
 const empty = { items: [], page: 0, size: 20, totalElements: 0, hasNext: false };
 const detail = (bunch?: Partial<Home['bunch']>) =>
   toBunchHomeDetail(home(bunch), empty, { items: [] }, []);
+
+describe('bunchHomeResponseSchema', () => {
+  it('차단 해제 권한이 없는 이전 서버 응답도 받고 권한 없음으로 둔다', () => {
+    const { canUnblock: _, ...permissions } = home().permissions;
+    const parsed = bunchHomeResponseSchema.parse({ ...home(), permissions });
+    expect(parsed.permissions.canUnblock).toBe(false);
+  });
+});
 
 describe('toBunchHomeDetail', () => {
   it('공개 범위가 PRIVATE인 번들만 멤버 공개로 표시하고 값이 없거나 모르는 값이면 표시하지 않는다', () => {
