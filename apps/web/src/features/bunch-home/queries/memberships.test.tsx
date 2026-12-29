@@ -8,6 +8,7 @@ import {
   MOCK_EXTERNAL_BUNCH_IDS,
   MOCK_MY_MEMBER_ID,
   MOCK_SECOND_BUNCH_ID,
+  MOCK_SUSPENDED_BUNCH_IDS,
 } from '@/mocks/db/seed';
 import { fail } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
@@ -260,5 +261,37 @@ describe('지금 번치를 떠난 뒤 이동하는 사이 사용자가 번치를
     await act(() => moving);
 
     await waitFor(() => expect(currentId()).toBe(String(MOCK_SECOND_BUNCH_ID)));
+  });
+});
+
+describe('지금 번치가 아닌 번치에서 나가기', () => {
+  it('내 정보를 아직 못 받았어도 지금 번치를 바꾸지 않는다', async () => {
+    // 지금 번치도 제한이면 이용할 수 있는 번치로 자동 이동할 조건이 됨
+    mockDb.update((state) => ({
+      ...state,
+      bunches: state.bunches.map((bunch) =>
+        bunch.id === MOCK_BUNCH_ID ? { ...bunch, suspension: { permanent: true } } : bunch,
+      ),
+    }));
+    const other = String(MOCK_SUSPENDED_BUNCH_IDS.member);
+    const { myMembershipId, version } = toManagedMemberships(await getMemberships(other));
+    const client = createTestQueryClient();
+    const { result } = renderHook(() => useDepartBunchMutation(), {
+      wrapper: createQueryWrapper(client),
+    });
+    expect(client.getQueryData(sharedKeys.me())).toBeUndefined();
+
+    await act(() =>
+      result.current.mutateAsync({
+        bunchId: other,
+        departure: { kind: 'leave' },
+        base: { actorMembershipId: myMembershipId, expectedMembershipVersion: version },
+        idempotencyKey: 'leave-other-key',
+      }),
+    );
+
+    const { activeBunches, defaultBunchId } = await getMyBunches();
+    expect(activeBunches.some(({ bunch }) => String(bunch.id) === other)).toBe(false);
+    expect(defaultBunchId).toBe(MOCK_BUNCH_ID);
   });
 });

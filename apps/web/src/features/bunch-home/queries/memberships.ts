@@ -214,7 +214,8 @@ export const useDepartBunchMutation = () => {
         ? leaveBunch(bunchId, base, departure.successorMembershipId, idempotencyKey)
         : deleteBunch(bunchId, base, departure.confirmation, idempotencyKey));
       // 다른 번치를 떠났으면(5.2.5) 지금 번치는 그대로. 그사이 지금 번치가 제한됐어도 탭의 안내(5.2.6)가 맡음
-      if (current && current.id !== bunchId) {
+      // 내 정보를 못 받아 지금 번치인지 모를 때도 옮기지 않음(떠난 번치였으면 서버가 다시 고른 번치를 받음)
+      if (current?.id !== bunchId) {
         await queryClient.invalidateQueries({ queryKey: sharedKeys.me() });
         return;
       }
