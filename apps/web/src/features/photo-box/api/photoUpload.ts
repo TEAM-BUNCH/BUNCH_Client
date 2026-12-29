@@ -1,7 +1,12 @@
 import { apiErrorFromResponse, normalizeError } from '@app/api-core';
 import { PHOTO_SOURCE_TYPES, type PhotoSourceType } from '@app/bridge';
 import { bffApi, parseData, requestData } from '@/shared/api/client/bffApi';
-import { isMemberSuspendedError, memberSuspension } from '@/shared/lib/memberSuspension';
+import {
+  bunchSuspension,
+  isBunchSuspendedError,
+  isMemberSuspendedError,
+  memberSuspension,
+} from '@/shared/lib/memberSuspension';
 import { photoUploadResponseSchema } from '../model/photos';
 
 // 쉘이 준 값이라도 서버가 거절할 값(형식·범위 밖)은 필드를 빼고 올림(한 필드 때문에 사진 업로드가 실패하지 않게 함)
@@ -97,7 +102,8 @@ export const parseUploadResponse = (status: number, body: string) => {
     return parseData(json, photoUploadResponseSchema, 'photo upload');
   }
   const error = apiErrorFromResponse(status, json ?? body);
-  // 쉘이 보낸 요청이라 요청 클라이언트를 거치지 않아 이용 제한 거절은 여기서 알림(기능명세서 1.6.1)
+  // 쉘이 보낸 요청이라 요청 클라이언트를 거치지 않아 이용 제한 거절은 여기서 알림(기능명세서 1.6.1·5.2.6)
   if (isMemberSuspendedError(error)) memberSuspension.notify();
+  if (isBunchSuspendedError(error)) bunchSuspension.emit();
   throw error;
 };
