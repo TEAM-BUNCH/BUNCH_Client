@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { IDEMPOTENCY_KEY_HEADER } from '@/shared/api/client/idempotencyKey';
+import { getMyBunches } from '@/shared/api/myBunches';
+import type { MockBunchSuspension } from '../db/types';
 import { mockDb } from '../db';
-import { createMockSuspension, createSeedFor } from '../db/seed';
+import {
+  createMockSuspension,
+  createSeedFor,
+  MOCK_MY_MEMBER_ID,
+  MOCK_SUSPENDED_BUNCH_IDS,
+} from '../db/seed';
 // handler 변경 때 PR CI(`--changed`)가 이 테스트를 고르게 서버를 import
 import '@/mocks/server';
 
@@ -127,6 +135,49 @@ describe('가짜 서버 번치 이용 제한', () => {
     mockDb.update(() => createSeedFor('suspended-bunch'));
 
     expect((await request(method, path)).status).toBe(200);
+  });
+
+  // 내가 메인 관리자이고 다른 멤버가 있는 번치
+  const bunchId = MOCK_SUSPENDED_BUNCH_IDS.owner;
+  const suspendOwned = (suspension: MockBunchSuspension) =>
+    mockDb.update((state) => ({
+      ...state,
+      bunches: state.bunches.map((bunch) =>
+        bunch.id === bunchId ? { ...bunch, suspension } : bunch,
+      ),
+    }));
+  const listedSuspension = async () =>
+    (await getMyBunches()).activeBunches.find(({ bunch }) => bunch.id === bunchId)?.suspension;
+  const deleteOwned = async () => {
+    const response = await fetch(`/api/bunches/${bunchId}/deletion`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', [IDEMPOTENCY_KEY_HEADER]: 'delete-key' },
+      body: JSON.stringify({
+        actorMembershipId: MOCK_MY_MEMBER_ID,
+        expectedMembershipVersion: 1,
+        confirmation: '삭제하기',
+      }),
+    });
+    return response.status;
+  };
+
+  it('기간제 종료 일시가 지나면 서버처럼 요청·전환 목록·삭제에서 모두 풀린다', async () => {
+    suspendOwned({ endsAt: '2000-01-01T00:00:00Z', permanent: false });
+
+    expect((await request('GET', `/api/bunches/${bunchId}/photos`)).status).toBe(200);
+    expect(await listedSuspension()).toBeUndefined();
+    expect(await deleteOwned()).toBe(200);
+  });
+
+  it.each<[string, MockBunchSuspension]>([
+    ['영구 제한', { permanent: true }],
+    ['종료 일시가 남은 기간제', { endsAt: '2099-12-30T14:59:59Z', permanent: false }],
+  ])('%s은 요청·전환 목록·삭제에서 모두 제한된다', async (_name, suspension) => {
+    suspendOwned(suspension);
+
+    expect((await request('GET', `/api/bunches/${bunchId}/photos`)).status).toBe(403);
+    expect(await listedSuspension()).toEqual(suspension);
+    expect(await deleteOwned()).toBe(403);
   });
 });
 

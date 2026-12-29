@@ -5,6 +5,7 @@ import { BUNCH_SUSPENDED_CODE } from '@/shared/api/sessionCodes';
 import type { MemberRole, MockDbState } from '../db/types';
 import { mockDb } from '../db';
 import { MOCK_MY_MEMBER_ID } from '../db/seed';
+import { activeBunchSuspension } from '../lib/bunchSuspension';
 import { fail, ok } from '../lib/envelope';
 import { runIdempotent } from '../lib/idempotency';
 import { readJson } from './bundles';
@@ -326,7 +327,7 @@ export const membershipHandlers = [
       const bunch = state.bunches.find(({ id }) => id === bunchId);
       const memberCount = state.memberships.filter((m) => m.bunchId === bunchId).length;
       // 이용 제한된 번치는 메인 관리자 혼자일 때만 삭제(BUNCH_Server#348)
-      if (bunch?.suspension && memberCount > 1) {
+      if (activeBunchSuspension(bunch) && memberCount > 1) {
         return { status: 403, body: { code: BUNCH_SUSPENDED_CODE } };
       }
       // ponytail: 번치와 소속만 지움, 번들·사진은 남지만 소속이 없어 보이지 않음

@@ -63,7 +63,8 @@ const NOTICE = { name: '번치 이용이 제한되었어요' };
 const NO_AVAILABLE = { name: '이용할 수 있는 번치가 없어요' };
 const FAILURE = '일시적인 오류가 발생했어요. 다시 시도해 주세요';
 const CONFIRMED_KEY = 'bunch-query-cache:no-available-bunch-confirmed';
-const ENDS_AT = '2026-12-30T14:59:59Z';
+// 가짜 서버는 지난 제한을 풀린 것으로 봐 먼 미래로 둠
+const ENDS_AT = '2099-12-30T14:59:59Z';
 
 const suspend = (ids: readonly number[], suspension: { endsAt?: string; permanent: boolean }) =>
   mockDb.update((state) => ({
@@ -139,7 +140,7 @@ describe('CurrentBunchGate 지금 번치의 이용 제한(기능명세 5.2.6)', 
     suspend([MOCK_BUNCH_ID], { endsAt: ENDS_AT, permanent: false });
     const { unmount } = renderTab();
     expect(await screen.findByRole('alertdialog', NOTICE)).toHaveTextContent(
-      '여행쥬아 번치는 운영정책 위반으로 2026년 12월 30일까지 이용할 수 없어요.',
+      '여행쥬아 번치는 운영정책 위반으로 2099년 12월 30일까지 이용할 수 없어요.',
     );
     unmount();
 

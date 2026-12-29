@@ -3,6 +3,7 @@ import { toWireId } from '@/shared/api/client/ids';
 import type { MockBunchAccessNotice, MockDbState, MockMember } from '../db/types';
 import { mockDb } from '../db';
 import { MOCK_MY_MEMBER_ID } from '../db/seed';
+import { activeBunchSuspension } from '../lib/bunchSuspension';
 import { fail, ok } from '../lib/envelope';
 import { failIfProhibited, hasMockProhibitedWord } from '../lib/prohibitedWord';
 import { versionOf } from './memberships';
@@ -90,6 +91,7 @@ export const memberHandlers = [
       activeBunches: mine.flatMap((membership) => {
         const bunch = state.bunches.find((item) => item.id === membership.bunchId);
         if (!bunch) return [];
+        const suspension = activeBunchSuspension(bunch);
         return [
           {
             bunch: {
@@ -107,7 +109,7 @@ export const memberHandlers = [
             },
             unreadCount: unreadCountOf(state, bunch.id),
             lastUsedAt: membership.lastUsedAt,
-            ...(bunch.suspension ? { suspension: bunch.suspension } : {}),
+            ...(suspension ? { suspension } : {}),
           },
         ];
       }),

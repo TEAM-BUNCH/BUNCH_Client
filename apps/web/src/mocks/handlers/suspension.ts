@@ -3,6 +3,7 @@ import { BUNCH_SUSPENDED_CODE, MEMBER_SUSPENDED_CODE } from '@/shared/api/sessio
 import type { MockDbState } from '../db/types';
 import { mockDb } from '../db';
 import { MOCK_MY_MEMBER_ID } from '../db/seed';
+import { activeBunchSuspension } from '../lib/bunchSuspension';
 import { fail, ok } from '../lib/envelope';
 
 /**
@@ -98,7 +99,7 @@ export const suspensionGuardHandler = http.all('/api/*', ({ request }) => {
     });
   }
   const bunchId = actingBunchIdOf(state, request.method, url);
-  const bunchSuspension = state.bunches.find(({ id }) => id === bunchId)?.suspension;
+  const bunchSuspension = activeBunchSuspension(state.bunches.find(({ id }) => id === bunchId));
   return bunchSuspension ? fail(403, BUNCH_SUSPENDED_CODE, bunchSuspension) : undefined;
 });
 
