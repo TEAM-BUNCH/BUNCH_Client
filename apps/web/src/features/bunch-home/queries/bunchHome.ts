@@ -28,6 +28,7 @@ import {
 import { BUNCH_HOME_MESSAGES } from '../constants/messages';
 import { FIRST_PAGE, nextPageOf } from '../lib/pages';
 import { bunchHomeKeys } from './keys';
+import { moveToNextBunch } from './memberships';
 
 /**
  * 다른 멤버의 변경(가입, 번들 발행·초안)을 보이는 화면에 반영하는 갱신(들어올 때·앱 복귀 때·보이는 동안 30초마다)
@@ -206,7 +207,7 @@ export const bunchAccessNoticeQueryOptions = (noticeId: string | undefined) =>
 
 /**
  * 보던 번치에 더는 들어갈 수 없을 때(삭제·내보내짐, 5.2.3 상세 동작 4)
- * 서버가 다시 고른 기본 번치(`members/me`)와 전환 목록을 받아 최근 번치나 번치 없음으로 바뀜
+ * 이용할 수 있는 최근 번치(`members/me`)와 전환 목록을 받아 그 번치나 번치 없음으로 바뀜
  */
 export const useRefreshCurrentBunch = () => {
   const queryClient = useQueryClient();
@@ -214,7 +215,9 @@ export const useRefreshCurrentBunch = () => {
   return (bunchId: string | undefined) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: sharedKeys.bunchHome(bunchId) }),
-      queryClient.invalidateQueries({ queryKey: sharedKeys.me() }),
+      moveToNextBunch(queryClient).catch(() =>
+        queryClient.invalidateQueries({ queryKey: sharedKeys.me() }),
+      ),
       queryClient.invalidateQueries({ queryKey: sharedKeys.myBunches() }),
     ]);
 };

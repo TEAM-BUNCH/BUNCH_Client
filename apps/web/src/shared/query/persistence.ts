@@ -12,7 +12,8 @@ import { createListeners } from '@/shared/lib/listeners';
  * `persistedQuery`를 펼친 성공한 query만 localStorage에 남겨, 앱을 다시 열면 지난 데이터를 먼저 보이고 뒤에서 새로 받음
  * 로그인 상태(session)·기본 번치(`members/me`)는 저장하지 않음: 접근 판단과 어느 번치를 볼지는 항상 서버 응답으로 정함
  */
-const STORAGE_PREFIX = 'bunch-query-cache:';
+/** 이 접두어로 저장한 값은 로그아웃·탈퇴·비로그인 확인 때 함께 지워짐 */
+export const STORAGE_PREFIX = 'bunch-query-cache:';
 
 /** 저장본 최대 보관 시간(24시간). 지나면 복원하지 않음 */
 export const PERSIST_MAX_AGE = 24 * 60 * 60 * 1000;
