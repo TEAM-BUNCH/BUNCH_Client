@@ -524,6 +524,13 @@ const rules: SsgoiTransitionRule[] = [
     bidirectional: true,
     transition: pushSlide,
   },
+  // 이용 제한 → 탈퇴 안내도 같은 미는 slide(MY에서 탈퇴 안내로 갈 때와 같음, 화면설계서에 전환 정의 없음)
+  {
+    from: SUSPENDED_PATH,
+    to: MY_PATHS.withdrawal,
+    bidirectional: true,
+    transition: pushSlide,
+  },
   // 멤버 관리와 권한 안내도 메뉴 하위 화면과 같은 미는 slide(화면설계서에 전환 정의 없음)
   {
     from: BUNCH_HOME_PATHS.menu,

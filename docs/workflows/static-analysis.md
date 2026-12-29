@@ -22,4 +22,4 @@
 1. SonarQube Cloud에 GitHub 조직으로 로그인해 조직을 만들고 Free 플랜으로 둔다(기본 버튼은 Team 체험으로 만들어지고 체험이 끝나면 Free가 됨. OSS로 만들었으면 Billing의 Modify plan으로 Free로 옮김). 이 저장소만 프로젝트로 가져오고 새 저장소 자동 가져오기는 끈다(GitHub App에 모든 저장소 권한을 주지 않게).
 2. 프로젝트의 Administration → Analysis Method에서 자동 분석을 끈다.
 3. 조직 설정의 Analysis에서 「Enable secretless analysis for GitHub Actions」를 켠다(기본은 꺼짐). 토큰 secret과 저장소 변수는 만들지 않는다.
-4. GitHub의 `develop`·`main` ruleset에 **Require code scanning results**를 추가한다(도구 CodeQL, 보안 경고 High or higher, 경고 Errors).
+4. GitHub의 `develop`·`main` ruleset은 필수 체크 `CodeQL`로 보안 경고를 막는다([ci.md](./ci.md) 「필수 체크」).

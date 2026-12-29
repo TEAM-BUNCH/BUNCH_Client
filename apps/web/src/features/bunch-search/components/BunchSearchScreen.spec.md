@@ -4,10 +4,10 @@
 
 - Route: `/bunches/search?q=`(`apps/web/src/app/(app)/bunches/search/page.tsx`, #907). 하단 탭 없음, 검색 엔진 제외(noindex)
 - 접근: 로그인 필요(authenticated, `(app)` 그룹). 페이지 guard는 없다
-- 소유: `features/bunch-search`. 피드·번치 홈 주소는 route-local `BunchSearchRoute`가 조합해 넘긴다
-- Status: 가짜 서버 기준 화면 완성. 실서버 연동, 팔로우 버튼, 피드 헤더 연결은 후속
+- 소유: `features/bunch-search`. 피드·번치 홈 주소와 팔로우 요청(번치 홈의 `useFollowBunchMutation`)은 route-local `BunchSearchRoute`가 조합해 넘긴다(멤버 프로필과 같은 방식, #908)
+- Status: 가짜 서버 기준 화면과 결과·추천 줄의 팔로우(#908) 완성. 실서버 연동, 피드 헤더 연결은 후속
 - 기능명세: 피드 6.4(`docs/specs/feed.md`)
-- 디자인 출처: Figma 번치 검색 `13139:57840`(최근 검색), `13145:58681`(결과 없음), `13177:52657`(실패)
+- 디자인 출처: Figma 번치 검색 `13139:57840`(최근 검색), `13145:58681`(결과 없음), `13177:52657`(실패), `13161:50357`(팔로우 토스트), `13177:51244`·`13177:52040`(팔로우 취소·요청 취소 시트), `13177:52350`(번치 없음 Dialog)
 
 ## 목적과 범위
 
@@ -22,10 +22,14 @@
 - 결과 없음: 안내와 「이런 번치는 어때요?」 추천
 - 결과 줄을 누르면 최근 검색에 저장하고 그 번치 프로필로 이동. 최근 검색·추천 줄은 저장 없이 이동(6.4.2 서버 규칙: 결과에서 들어갈 때만 저장). 내 지금 번치면 번치 메인 탭으로(결과 줄은 서버 `current`, 그 밖은 내 번치 id로 판단)
 - 실패: 위쪽 오류 띠와 「재시도」, 본문에 안내
+- 팔로우(6.4.5): 결과·추천 줄의 「팔로우」를 누르면 화면을 먼저 바꾸고(공개 번치 「팔로잉」, 비공개 번치 「요청됨」) 보낸다. 서버가 받으면 공개 번치는 「{번치 이름} 번치를 팔로우했어요.」 토스트, 비공개 번치는 토스트 없이 상태 영역으로만 알린다. 지금 번치 줄(서버 `current`)에는 버튼이 없다
+- 「팔로잉」·「요청됨」은 다른 번치 프로필과 같은 취소 시트(`useFollowCancelSheet`)를 연다. 확인하면 시트가 다 닫힌 뒤 「팔로우」로 바꾸고 보내며, 성공하면 「{번치 이름} 번치 팔로우를 취소했어요.」·「팔로우 요청을 취소했어요.」 토스트. 다 닫히기 전에 화면을 떠나도 확인한 취소는 한 번 보낸다. 시트를 연 뒤 지금 번치(명의)가 바뀌었으면 보내지 않고 버튼·토스트도 그대로 둔다(새 명의의 관계를 취소하지 않게)
+- 실패하면 누르기 전 상태로 되돌리고 번치 쪽 공통 오류 토스트. 같은 번치는 처리가 끝날 때까지 다시 보내지 않는다(버튼은 흐리게, `aria-busy`). 404(그사이 차단 `BUNCH_009` 또는 삭제)와 403도 다른 실패와 같다. 명세는 차단이면 차단된 번치 화면(5.10.6)이지만, 지금 서버는 차단과 삭제를 같은 404로 줘(#350 배포 뒤 삭제는 `BUNCH_014`) 구분할 수 없어 나뉜 뒤 후속 이슈에서 처리한다
+- 추천 번치는 팔로우해도 화면을 나갈 때까지 줄을 남기고 버튼만 바꾼다(추천을 다시 받지 않음)
+- 소속 번치가 없으면 보내지 않고 Dialog 「팔로우하려면 번치가 필요해요」 / 「BUNCH에서는 번치 단위로 팔로우할 수 있어요. 새 번치를 만들거나 초대받은 번치에 참여해 보세요.」 / 「확인」
 
 ### 범위 외
 
-- 결과·추천 줄의 팔로우 버튼과 확인 Dialog(6.4.5): 후속. 붙일 때 팔로우 mutation이 `bunchSearchKeys.viewer(viewerId)`를 무효화하거나 고쳐 써야 한다(검색 결과는 `staleTime` 끝없음)
 - 피드 헤더 검색 아이콘 연결: 피드 헤더 교체 때
 - 최근 검색에 있는 번치가 삭제된 경우의 토스트: 서버 계약 확인 뒤
 
@@ -47,13 +51,14 @@
 ## 데이터 의존성
 
 - Query와 enabled 조건: 검색 결과 `bunchSearchKeys.results(viewer, query)`(검색어 있을 때만), 최근 검색(`staleTime` 0), 추천(화면에 있는 동안 같은 목록, 화면을 떠나면 버려 프로필에서 돌아와도 새로 받음). 모두 내 프로필을 받은 뒤에만 요청
+- 팔로우 cache: 검색 화면에서 누른 번치의 버튼 상태는 명의·번치별 화면 상태(`useBunchSearchFollow`)에 두고 바로 바꾸며, 서버 결과로 맞추거나 실패하면 되돌린다. 취소가 실패하면(관계 ID가 지금 관계와 달라 취소되지 않은 경우 포함) 되돌린 상태를 화면 상태로 남겨, 다시 취소할 때 캐시의 옛 관계 ID 대신 요청 쪽이 관계 ID를 다시 얻는다. 받는 중이던 결과(다음 쪽 등)가 늦게 끝나 캐시를 이전 상태로 덮어도 버튼은 이 값을 보인다(받기는 멈추지 않음). 명의가 바뀌면 이전 명의에서 바꾼 상태는 보이지 않는다. 화면을 떠날 때 바꾼 상태(처리 중이면 예상값)를 그 명의의 모든 검색 결과 캐시에 쓰고(관계 ID는 비움) 오래됨으로 표시하며, 떠난 뒤 끝난 요청은 확정값(실패면 누르기 전 상태)을 다시 쓴다(`useSaveSearchFollow`). 이때 돌아와 있는 화면은 요청 전 응답을 받았을 수 있어 다시 받는다(검색어를 그대로 둔 채 화면에 있는 동안 다시 받는 경우는 이것뿐). 검색 결과는 창 포커스·재연결로 다시 받지 않는다. 요청 쪽 mutation은 성공하면 그 명의의 검색 결과 캐시에서 대상 번치 행만 확정 상태·관계 ID로 바꿔, 요청 중에 검색으로 돌아와 이미 화면에 있어도 순서·스크롤을 그대로 둔 채 버튼이 맞춰진다. 단, 쓰기 전에 시작한 검색 받기(다음 쪽 등)가 쓴 뒤에 끝나면 이전 상태로 덮여 남을 수 있다(받기를 끊지 않으려고 둔 한계). 끝나면 검색 결과(`sharedKeys.bunchSearchResults`, `bunchSearchKeys.allResults`와 같은 key)를 다시 받지 않고 오래됨으로만 표시해, 번치 프로필 등에서 팔로우를 바꾸고 돌아오면 받아 둔 결과·스크롤을 보인 채 뒤에서 다시 받는다. 번치 프로필에서 차단해도(`useBlockBunchMutation`) 같은 방식으로 표시해, 돌아오면 다시 받아 차단한 번치가 결과에서 빠진다. 추천은 표시하지 않는다(화면에 있는 동안 같은 목록)
 - Mutation·cache 영향: 최근 검색 저장 뒤 최근 검색 다시 받기, 삭제·모두 지우기는 성공 시 캐시를 바로 바꾸고 실패하면 토스트. 저장·삭제·모두 지우기는 같은 `scope`로 차례대로 보내 늦은 저장이 뒤의 삭제를 되살리지 않게 한다(프로필 이동은 저장을 기다리지 않음)
 - API 계약 확인 항목: 검색은 명세 있음. 최근 검색·추천은 서버 머지 전(`docs/workflows/mock-server-backend-gaps.md`)이라 응답을 변환 함수(`model/bunchSearch.ts`)로만 받는다
 
 ## UI와 접근성
 
-- Component mapping: `Header`, `SearchField`(지우기 버튼 포함), `RecentSearchListItem`, `FollowListItem`(`metaStyle="description"`, 결과 줄은 `highlight`로 검색어 강조), `ErrorBanner`, `GraphicNoResultInversedIcon`
-- Keyboard·focus·accessible name: 숨긴 페이지 제목(h1), 각 목록은 제목으로 이름 붙인 section. 최근 검색 삭제 버튼은 「<번치 이름> 최근 검색에서 삭제」, 삭제 뒤 다음 삭제 버튼(없으면 제목)으로 초점. 검색 상태와 결과 수는 항상 있는 상태 영역으로 읽어 준다. 목록을 끌면 키보드를 내린다
+- Component mapping: `Header`, `SearchField`(지우기 버튼 포함), `RecentSearchListItem`, `FollowListItem`(`metaStyle="description"`, 결과 줄은 `highlight`로 검색어 강조), 줄 팔로우 버튼 `FollowRowButton`(팔로워 목록·멤버 프로필과 같음, 시트를 여는 상태는 `aria-haspopup="dialog"`), 취소 시트 `FollowCancelSheet`, 번치 없음 `ConfirmDialog`(버튼 하나), `ErrorBanner`, `GraphicNoResultInversedIcon`
+- Keyboard·focus·accessible name: 숨긴 페이지 제목(h1), 각 목록은 제목으로 이름 붙인 section. 최근 검색 삭제 버튼은 「<번치 이름> 최근 검색에서 삭제」, 삭제 뒤 다음 삭제 버튼(없으면 제목)으로 초점. 검색 상태와 결과 수는 항상 있는 상태 영역으로 읽어 준다. 비공개 번치 팔로우 요청 결과는 검색 상태와 섞이지 않게 따로 둔 상태 영역으로 읽어 준다. 팔로우 버튼 이름에 번치 이름과 누른 결과를 붙인다(예: 「캠핑러버 팔로잉, 누르면 팔로우 취소」). 목록을 끌면 키보드를 내린다
 - Responsive·긴 텍스트·overflow: 긴 번치 이름은 줄임표
 
 ## 검증
@@ -61,7 +66,7 @@
 - [x] direct URL·params/search: `?q=` 진입, 검색 뒤 주소 갱신
 - [ ] 권한·redirect: 해당 없음(로그인 그룹 공통)
 - [x] 상태별 UI: 최근 검색, 결과, 결과 없음, 실패를 가짜 서버로 확인
-- [x] 관련 test: `BunchSearch.test.tsx`, `model/bunchSearch.test.ts`, `lib/searchQuery.test.ts`, `mocks/handlers/bunchSearch.test.ts`
+- [x] 관련 test: `BunchSearch.test.tsx`(팔로우·취소·연타·실패·404·403도 되돌리기만·추천 유지·번치 없음 Dialog·늦게 끝난 결과 받기·떠날 때·떠난 뒤 캐시 쓰기·명의 변경), `BunchSearchRoute.test.tsx`(가짜 서버로 팔로우·요청·취소·차단, 프로필에서 바꾸고 돌아온 결과), `queries/keys.test.ts`, `queries/bunchSearch.test.tsx`(떠날 때·떠난 뒤 결과 캐시 쓰기), `model/bunchSearch.test.ts`, `lib/searchQuery.test.ts`, `mocks/handlers/bunchSearch.test.ts`
 - [ ] 이어 받기·스크롤 복원·키보드 내리기 실기기 확인
 
 ## 확인할 항목

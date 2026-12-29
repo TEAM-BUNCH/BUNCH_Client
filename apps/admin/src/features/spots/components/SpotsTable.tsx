@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { GroupBadge, Skeleton } from '@app/design-system';
 import { Table } from '@app/design-system/admin';
 import type { SpotRow } from '@/api/spots/types';
-import { ErrorRetry } from '@/components/common/ErrorRetry';
+import { TableNotice } from '@/components/common/TableNotice';
 import { periodParts } from '../lib/spotText';
 import { SPOT_STATUS_COLOR, SPOT_TAB_LABEL } from '../model';
 
@@ -100,26 +100,12 @@ export function SpotsTable({
           ))}
         </Table.Body>
       ) : rows === undefined || rows.length === 0 ? (
-        // 안내는 열 전체를 덮는 칸 하나(실패·0건 모두 명세 문구)
-        <Table.Body>
-          <Table.Row variant="text">
-            <Table.Cell className="py-s16 gap-s2 col-span-full flex flex-col items-center text-center">
-              {rows === undefined ? (
-                // 화면 읽기에는 화면의 상태 영역이 알려 여기 글자는 읽히지 않게
-                <ErrorRetry speech="hidden" onRetry={() => onRetry?.()} retrying={retrying} />
-              ) : (
-                <span className="typography-body-2-regular text-text-tertiary">
-                  {emptyText.title}
-                </span>
-              )}
-              {rows !== undefined && emptyText.description ? (
-                <span className="typography-body-3-regular text-text-quaternary">
-                  {emptyText.description}
-                </span>
-              ) : null}
-            </Table.Cell>
-          </Table.Row>
-        </Table.Body>
+        <TableNotice
+          failed={rows === undefined}
+          emptyText={emptyText}
+          onRetry={onRetry}
+          retrying={retrying}
+        />
       ) : (
         <Table.Body>
           {rows.map((row) => {

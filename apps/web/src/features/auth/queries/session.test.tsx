@@ -1,12 +1,20 @@
 import { renderHook } from '@testing-library/react';
 import { http } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { mockDb } from '@/mocks/db';
+import { createSeedFor } from '@/mocks/db/seed';
 import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { clearPendingInvitation, savePendingInvitation } from '@/shared/lib/pendingInvitation';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
-import { SUSPENDED_SESSION, sessionQueryOptions, usePostLoginPath } from './session';
+import {
+  SUSPENDED_SESSION,
+  type SessionData,
+  sessionQueryOptions,
+  useMarkSessionSuspended,
+  usePostLoginPath,
+} from './session';
 
 const DESTINATIONS = {
   bunchHome: '/bunch',
@@ -92,6 +100,17 @@ describe('usePostLoginPath', () => {
     expect(client.getQueryData(sharedKeys.session())).toBe(SUSPENDED_SESSION);
   });
 
+  it('이용 제한 화면에서 로그아웃한 뒤 같은 계정으로 다시 로그인하면 이용 제한 화면으로 다시 간다(1.6.2)', async () => {
+    mockDb.update(() => createSeedFor('suspended-temporary'));
+    await fetch('/api/auth/logout', { method: 'POST' });
+    // 가짜 서버에는 소셜 로그인이 없어 같은 계정의 로그인 상태만 되돌림(제한 정보는 계정에 남음)
+    mockDb.update((state) => ({ ...state, session: { ...state.session, loggedIn: true } }));
+    const { client, resolve } = setup();
+
+    await expect(resolve()).resolves.toEqual({ path: '/suspended', replace: true });
+    expect(client.getQueryData(sharedKeys.session())).toBe(SUSPENDED_SESSION);
+  });
+
   it('USER_008이 아닌 403은 이용 제한으로 보지 않고 던진다', async () => {
     server.use(http.get('/api/members/me/onboarding', () => fail(403, 'AUTH_002')));
     const { client, resolve } = setup();
@@ -123,5 +142,35 @@ describe('sessionQueryOptions', () => {
     await client.fetchQuery(sessionQueryOptions());
 
     expect(calls).toBe(2);
+  });
+});
+
+describe('useMarkSessionSuspended', () => {
+  const MEMBER: SessionData = {
+    memberId: 1,
+    signupStatus: 'COMPLETED',
+    termsAccepted: true,
+    hasDefaultBunch: true,
+  };
+  const mark = async (before: SessionData | undefined) => {
+    const client = createTestQueryClient();
+    if (before !== undefined) client.setQueryData<SessionData>(sharedKeys.session(), before);
+    const { result } = renderHook(() => useMarkSessionSuspended(), {
+      wrapper: createQueryWrapper(client),
+    });
+    await result.current();
+    return client.getQueryData<SessionData>(sharedKeys.session());
+  };
+
+  it('회원 세션을 이용 제한으로 바꾼다', async () => {
+    expect(await mark(MEMBER)).toEqual(SUSPENDED_SESSION);
+  });
+
+  it('아직 읽지 않은 세션(undefined)도 이용 제한으로 바꾼다', async () => {
+    expect(await mark(undefined)).toEqual(SUSPENDED_SESSION);
+  });
+
+  it('그사이 비로그인(null)이 됐으면 이용 제한으로 덮지 않는다(로그인 화면으로 가게)', async () => {
+    expect(await mark(null)).toBeNull();
   });
 });

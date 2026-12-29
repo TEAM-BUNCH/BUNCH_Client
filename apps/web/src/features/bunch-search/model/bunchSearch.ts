@@ -2,6 +2,7 @@ import type { ApiContract } from '@app/api-core';
 import type { components } from '@app/api-core/generated';
 import { z } from 'zod';
 import { toDomainId } from '@/shared/api/client/ids';
+import { FOLLOW_STATUS, type FollowState } from '@/shared/lib/followStatus';
 import { isSafeImageUrl } from '@/shared/lib/image/safeImageUrl';
 import { CHARACTER_TYPES, defaultBunchImage } from '@/shared/lib/profile/bunchProfile';
 import type {
@@ -23,10 +24,7 @@ type BunchCard = z.infer<typeof bunchCardSchema>;
 
 const followStateSchema = z.enum(['NONE', 'REQUESTED', 'FOLLOWING']);
 
-/**
- * `GET /bunches/search` 한 쪽(Swagger `BunchSocialPageBunchSearchItem`). 팔로우 상태는 지금 번치 기준, 소속 번치가 없으면 모두 NONE
- * 팔로우 필드는 생성 타입에서 필수라 검증만 하고 화면 모델로는 넘기지 않음(팔로우 버튼은 #908)
- */
+/** `GET /bunches/search` 한 쪽(Swagger `BunchSocialPageBunchSearchItem`). 팔로우 상태는 지금 번치 기준, 소속 번치가 없으면 모두 NONE */
 export const searchPageSchema = z.object({
   items: z.array(
     z.object({
@@ -66,6 +64,9 @@ export const recommendationsSchema = z.object({
     z.object({
       bunch: bunchCardSchema,
       introduction: z.string().nullish(),
+      // 후보는 아직 팔로우하지 않은 번치라 서버 브랜치는 늘 NONE을 주지만, 빠지면 NONE으로 봄
+      followState: followStateSchema.nullish(),
+      followId: z.number().int().positive().nullish(),
       reason: reasonSchema,
     }),
   ),
@@ -81,10 +82,19 @@ const bunchBase = (bunch: BunchCard) => ({
   isPrivate: bunch.visibility === 'PRIVATE',
 });
 
+const followOf = (
+  followState: FollowState | null | undefined,
+  followId: number | null | undefined,
+) => ({
+  followStatus: FOLLOW_STATUS[followState ?? 'NONE'],
+  followId: followId == null ? undefined : toDomainId(followId),
+});
+
 export const toSearchResultPage = (page: z.infer<typeof searchPageSchema>): SearchResultPage => ({
   hasNext: page.hasNext,
   items: page.items.map((item): SearchResultBunch => ({
     ...bunchBase(item.bunch),
+    ...followOf(item.followState, item.followId),
     introduction: item.introduction,
     isCurrent: item.current,
   })),
@@ -116,5 +126,6 @@ export const toRecommendedBunches = (
 ): RecommendedBunch[] =>
   data.items.map((item) => ({
     ...bunchBase(item.bunch),
+    ...followOf(item.followState, item.followId),
     reason: reasonText(item.reason),
   }));
