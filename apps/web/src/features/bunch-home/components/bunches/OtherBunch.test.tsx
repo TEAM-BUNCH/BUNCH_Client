@@ -223,6 +223,7 @@ describe('OtherBunch 명의 확인', () => {
             canManageRoles: false,
             canTransferOwner: false,
             canBlock: true,
+            canUnblock: false,
             canInvite: false,
             canLeave: false,
           },

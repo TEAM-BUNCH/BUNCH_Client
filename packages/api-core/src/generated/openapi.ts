@@ -3490,6 +3490,7 @@ export interface components {
       /** @enum {string} */
       segment: 'FOLLOWING' | 'PUBLIC';
       bundle: components['schemas']['FeedBundleCard'];
+      justUploaded: boolean;
     };
     FeedFollowingCaughtUpItem: WithRequired<components['schemas']['FeedItem'], 'type'>;
     FeedItem: {
@@ -4016,6 +4017,7 @@ export interface components {
       canManageRoles: boolean;
       canTransferOwner: boolean;
       canBlock: boolean;
+      canUnblock: boolean;
       canInvite: boolean;
       canLeave: boolean;
     };
