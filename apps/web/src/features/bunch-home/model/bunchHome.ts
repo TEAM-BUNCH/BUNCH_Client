@@ -45,6 +45,8 @@ export const bunchHomeResponseSchema = z.object({
     canManageRoles: z.boolean(),
     canTransferOwner: z.boolean(),
     canBlock: z.boolean(),
+    // 나중에 추가된 필드라 아직 없는 서버 응답도 받고, 없으면 권한 없음
+    canUnblock: z.boolean().default(false),
     canInvite: z.boolean(),
     canLeave: z.boolean(),
   }),
