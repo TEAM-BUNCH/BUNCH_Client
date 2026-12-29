@@ -151,6 +151,7 @@ describe('BunchHome 서버 데이터', () => {
                 canManageRoles: false,
                 canTransferOwner: false,
                 canBlock: false,
+                canUnblock: false,
                 canInvite: false,
                 canLeave: false,
               },
