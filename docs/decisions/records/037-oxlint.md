@@ -12,7 +12,7 @@
 
 ## 결정
 
-- 규칙은 `@oxlint/migrate`로 기존 ESLint 설정(base·react·next)을 옮겨 `packages/lint-config/oxlint/{base,react,next,untyped-js}.json` 프리셋으로 두고, 각 workspace의 `.oxlintrc.json`이 extends한다. 버전은 정확히 고정한다(`oxlint` 1.94.0, `oxlint-tsgolint` 7.0.2007).
+- 규칙은 `@oxlint/migrate`로 기존 ESLint 설정(base·react·next)을 옮겨 `packages/lint-config/oxlint/{base,react,next,untyped-js}.json` 프리셋으로 두고, 각 workspace의 `.oxlintrc.json`이 extends한다. 버전은 정확히 고정한다(`pnpm-workspace.yaml`의 `catalog`).
 - `env`는 extends로 이어지지 않아 각 `.oxlintrc.json`에 둔다. JS 파일은 ESLint recommended처럼 `no-undef`를 켜고, 타입 기반 규칙은 workspace에서는 tsconfig 밖 JS(설정·`scripts`·`lint`)에서만, 루트에서는 모든 JS에서 끈다(`untyped-js.json`). 남은 disable 주석은 경고한다(루트 설정의 `reportUnusedDisableDirectives`, workspace는 이 옵션을 루트에서만 받아 lint 스크립트의 `--report-unused-disable-directives`).
 - oxlint가 직접 지원하지 않는 것은 아래처럼 옮긴다.
 
@@ -37,6 +37,13 @@
 - 일부러 어긴 파일을 web·admin·design-system에 넣어 두 도구가 잡는 줄을 비교했다. web 24줄 중 22줄, admin 12줄, design-system 4줄이 같았고, 다른 2줄은 위 정렬(oxfmt로 옮김)과 `import/no-duplicates` 차이다.
 - 기존 코드에서 oxlint만 새로 잡은 8건을 하나씩 봤다. 테스트의 `?.` 뒤 단언 2건은 코드를 고쳤고, 나머지 6건(필요한 타입 단언을 불필요로 본 tsgolint, 자기 자신을 다시 부르는 콜백, 렌더 중 상태 맞춤 안의 `new Date()`, 네이티브 checkbox의 `role="switch"`, context 파일의 hook export, App Router에 해당 없는 pages 링크 규칙)은 이유를 단 disable 주석이나 web 설정으로 처리했다.
 - 시간(캐시 없음, 한 번씩): web ESLint 52초·2.6GB → oxlint 약 4초. 저장소 전체 `pnpm lint --force`(검사 스크립트 포함) 14.8초·1.8GB.
+
+## 버전 올림 기록
+
+- 2026-12-29: `oxlint` 1.94.0 → 1.98.0, `oxlint-tsgolint` 7.0.2007 → 7.0.2009(1.98.0의 peer가 7.0.2008 이상). 공개 14일이 지난 버전 중 최신으로 골랐다.
+  - 기존 코드: 루트와 workspace 7개에서 검사한 파일 수·적용된 규칙 수·진단이 같았다.
+  - 일부러 어긴 파일 47개(`.ts`·`.tsx`·`.mjs`, 루트 포함): 규칙 100개에서 나온 진단 1,004건의 파일·줄·규칙·수준이 같았다. TanStack 6개, 자체 규칙 4개, `web/import-boundaries`를 포함한다.
+  - 나머지 켠 규칙은 어긴 파일로 확인하지 않았다. 적용된 규칙 수와 기존 코드의 진단이 같은 것까지만 확인했다.
 
 ## 결과와 위험
 
