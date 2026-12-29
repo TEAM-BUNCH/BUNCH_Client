@@ -22,4 +22,8 @@ export const COMMON_MESSAGES = {
   contactDescription: '오픈채팅 상담 채널로 이동해요.',
   contactConfirm: '열기',
   contactCancel: '취소',
+  // 로그아웃 확인 창(기능명세 7.5.2, 화면 설계서 MY(4) 4번)
+  logoutTitle: '로그아웃할까요?',
+  logoutConfirm: '로그아웃',
+  logoutCancel: '취소',
 } as const;

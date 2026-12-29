@@ -7,6 +7,7 @@ import { HeaderBackButton } from '@/shared/components/layout/HeaderBackButton';
 import { PageShell } from '@/shared/components/layout/PageShell';
 import { ProfileListSkeleton } from '@/shared/components/skeleton/ProfileRowSkeleton';
 import type { RecentSearchBunch, RecommendedBunch, SearchResultBunch } from '../lib/types';
+import type { FollowControls } from './SearchFollowButton';
 import { BUNCH_SEARCH_MESSAGES as text } from '../constants/messages';
 import { RecentSearchList } from './RecentSearchList';
 import { RecommendedBunchList } from './RecommendedBunchList';
@@ -60,6 +61,10 @@ type BunchSearchScreenProps = {
   onClearRecent: () => void;
   onOpenRecommended: (_bunch: RecommendedBunch) => void;
   onOpenResult: (_bunch: SearchResultBunch) => void;
+  /** 결과·추천 줄의 팔로우 버튼 */
+  follow: FollowControls;
+  /** 팔로우 결과 중 화면에 없는 안내(비공개 번치 요청, 스크린 리더 전용) */
+  followAnnouncement: string;
 };
 
 const LIST_SKELETON = (
@@ -89,6 +94,8 @@ export function BunchSearchScreen({
   onClearRecent,
   onOpenRecommended,
   onOpenResult,
+  follow,
+  followAnnouncement,
 }: BunchSearchScreenProps) {
   const recommendedSection = (
     title: string,
@@ -98,7 +105,12 @@ export function BunchSearchScreen({
     if (recommended === undefined) return LIST_SKELETON;
     if (!recommended?.length) return null;
     return (
-      <RecommendedBunchList title={title} bunches={recommended} onOpenBunch={onOpenRecommended} />
+      <RecommendedBunchList
+        title={title}
+        bunches={recommended}
+        onOpenBunch={onOpenRecommended}
+        follow={follow}
+      />
     );
   };
 
@@ -180,6 +192,7 @@ export function BunchSearchScreen({
               more={view.more}
               listRef={listRef}
               onOpenBunch={onOpenResult}
+              follow={follow}
             />
           </div>
         );
@@ -195,6 +208,10 @@ export function BunchSearchScreen({
         </h1>
         <p role="status" className="sr-only">
           {announcement}
+        </p>
+        {/* 검색 상태 안내와 섞이지 않게 따로 둠(검색 결과가 바뀌어도 팔로우 결과를 덮지 않게) */}
+        <p role="status" className="sr-only">
+          {followAnnouncement}
         </p>
         <div className="flex flex-1 flex-col">{body}</div>
       </div>

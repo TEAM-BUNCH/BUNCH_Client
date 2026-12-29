@@ -84,8 +84,8 @@ export const bunchHomeHandlers = [
     const memberTotal = state.memberships.filter((m) => m.bunchId === bunchId).length;
     if (!mine) {
       const { viewer, follow, canView } = externalAccess(state, bunchId, bunch.isPrivate);
-      // ponytail: 차단 관계의 응답은 명세에 없어 403으로 둠(화면은 접근 제한), 실서버 확인 필요
-      if (isBlockedBetween(state, viewer, bunchId)) return fail(403, 'AUTH_002');
+      // 어느 쪽이든 차단이면 404 BUNCH_009(백엔드 확인, 지금 dev는 삭제·없는 번치와 같은 코드)
+      if (isBlockedBetween(state, viewer, bunchId)) return fail(404, 'BUNCH_009');
       // ponytail: 비소속 번치의 버전·개수·권한은 명세에 값이 없어 null·false(차단만 가능)
       return ok({
         bunch: profile,

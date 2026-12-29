@@ -156,9 +156,11 @@ describe('resolveAccess', () => {
   describe('이용 제한된 회원', () => {
     const suspended: SessionState = { kind: 'suspended' };
 
-    it('이용 제한 화면과 서비스 이용약관 원문만 볼 수 있다', () => {
+    it('이용 제한 화면, 서비스 이용약관 원문, 탈퇴 안내·관리자 권한 넘기기만 볼 수 있다', () => {
       expect(access('/suspended', suspended)).toBeNull();
       expect(access('/my/terms/service', suspended)).toBeNull();
+      expect(access('/my/withdrawal', suspended)).toBeNull();
+      expect(access('/my/withdrawal/transfer', suspended)).toBeNull();
     });
 
     it.each([
@@ -170,6 +172,7 @@ describe('resolveAccess', () => {
       '/my',
       '/my/terms',
       '/my/terms/privacy',
+      '/my/withdrawals',
       '/signup/terms',
     ])('%s에 들어가면 이용 제한 화면으로 보낸다', (pathname) => {
       expect(access(pathname, suspended)).toBe('/suspended');

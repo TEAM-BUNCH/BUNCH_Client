@@ -1,6 +1,7 @@
-import { ApiError } from '@app/api-core';
+import { ApiError, normalizeError } from '@app/api-core';
 import { createHttpClient } from '@app/api-core/http';
 import { HTTPError, type KyInstance } from 'ky';
+import { isMemberSuspendedError } from '../../lib/memberSuspension';
 import { readField } from '../../lib/readField';
 import { NO_SESSION_CODE } from '../sessionCodes';
 
@@ -11,6 +12,8 @@ export interface BrowserApiOptions {
   /** 세션 재발급. 기본은 `POST /api/auth/reissue`(refresh 쿠키 사용), 성공 여부 반환. 일시 장애면 `ApiError`를 던짐 */
   refreshSession?: () => Promise<boolean>;
   onUnauthorized?: () => void | Promise<void>;
+  /** 이용 제한된 회원이라 거절됨(403 `USER_008`). 어느 요청이든 응답을 받은 순간 부름 */
+  onMemberSuspended?: () => void;
 }
 
 const REFRESH_LOCK_NAME = 'bunch:auth-refresh';
@@ -70,12 +73,14 @@ const isAuthRoute = (request: Request) => COOKIE_AUTH_PATHS.has(new URL(request.
  * 브라우저 → BFF 클라이언트. 토큰은 httpOnly 쿠키라 브라우저가 다루지 않음
  * 401이면 세션을 한 번 재발급(같은 탭은 Promise, 탭 사이는 Web Locks로 묶음)한 뒤 한 번 재시도
  * 재발급이 일시 장애로 실패하면 그 오류로 요청을 끝냄(인증 만료로 바꾸지 않고, 재시도는 Query 정책에 맡김)
+ * 이용 제한 거절(403 `USER_008`)은 오류를 그대로 던지면서 `onMemberSuspended`로도 알림(Query를 거치지 않는 요청까지 한곳에서 잡음)
  */
 export const createBrowserApi = ({
   baseUrl = '/api/',
   timeoutMs,
   refreshSession = reissueSession,
   onUnauthorized,
+  onMemberSuspended,
 }: BrowserApiOptions = {}): KyInstance => {
   let refreshing: Promise<boolean> | undefined;
 
@@ -101,6 +106,14 @@ export const createBrowserApi = ({
           if (response.status === 401 && retryCount >= 1 && !isAuthRoute(request)) {
             await onUnauthorized?.();
           }
+        },
+      ],
+      beforeError: [
+        // ky가 미리 읽어 둔 본문(`error.data`)으로 판단. 서버 envelope(범용 프록시)과 BFF 오류 응답(`{ message, code }`, 업로드·실시간 토큰 route) 모두
+        ({ error }) => {
+          if (onMemberSuspended && isMemberSuspendedError(normalizeError(error)))
+            onMemberSuspended();
+          return error;
         },
       ],
       beforeRetry: [

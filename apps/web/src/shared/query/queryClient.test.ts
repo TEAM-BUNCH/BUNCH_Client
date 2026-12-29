@@ -1,5 +1,7 @@
 import { ApiError } from '@app/api-core';
+import { toast } from '@app/design-system';
 import { describe, expect, it, vi } from 'vitest';
+import { memberSuspension } from '../lib/memberSuspension';
 import { createQueryClient } from './queryClient';
 
 const captureRequestFailure = vi.hoisted(() => vi.fn());
@@ -76,5 +78,42 @@ describe('요청 실패 측정', () => {
       kind: 'connection',
       status: null,
     });
+  });
+});
+
+describe('createQueryClient mutation 실패 토스트', () => {
+  const runFailingMutation = async (error: ApiError) => {
+    vi.mocked(toast).mockClear();
+    const client = createQueryClient();
+    await client
+      .getMutationCache()
+      .build(client, {
+        mutationFn: () => Promise.reject(error),
+        meta: { errorMessage: '실패했어요' },
+      })
+      .execute(undefined)
+      .catch(() => undefined);
+  };
+
+  it('mutation 실패는 meta.errorMessage 토스트를 띄운다', async () => {
+    await runFailingMutation(
+      new ApiError({ message: 'x', category: 'server', status: 500, code: 'COMMON_500' }),
+    );
+    expect(toast).toHaveBeenCalledWith('실패했어요');
+  });
+
+  const suspendedError = () =>
+    new ApiError({ message: 'x', category: 'forbidden', status: 403, code: 'USER_008' });
+
+  it('이용 제한 거절(403 USER_008)은 안내 창을 띄울 수 있으면 토스트 없이 안내만 맡긴다', async () => {
+    memberSuspension.setNoticeEnabled(true);
+    await runFailingMutation(suspendedError());
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('이미 이용 제한 화면들이라 안내를 띄우지 않으면 공통 실패 토스트로 알린다', async () => {
+    memberSuspension.setNoticeEnabled(false);
+    await runFailingMutation(suspendedError());
+    expect(toast).toHaveBeenCalledWith('실패했어요');
   });
 });

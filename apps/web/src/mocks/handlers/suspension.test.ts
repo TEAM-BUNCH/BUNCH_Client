@@ -42,8 +42,7 @@ describe('가짜 서버 회원 이용 제한', () => {
 
   it.each([
     ['GET', '/api/members/me'],
-    ['GET', '/api/bunches/1/memberships'],
-    ['POST', '/api/bunches/1/owner-transfer'],
+    ['GET', '/api/bunches/1/members'],
     ['POST', '/api/auth/ws-token'],
   ])('제한 회원의 %s %s는 403 USER_008', async (method, path) => {
     mockDb.update(() => createSeedFor('suspended-permanent'));
@@ -56,6 +55,9 @@ describe('가짜 서버 회원 이용 제한', () => {
 
   it.each([
     ['GET', '/api/members/me/withdrawal/check'],
+    // 탈퇴 전 관리자 권한 넘기기(1.6.2·7.6.3, 실서버는 아직 거절)
+    ['GET', '/api/bunches/1/memberships'],
+    ['POST', '/api/bunches/1/owner-transfer'],
     ['POST', '/api/auth/reissue'],
     ['GET', '/api/session'],
   ])('제한 회원도 예외 경로 %s %s는 받는다', async (method, path) => {
