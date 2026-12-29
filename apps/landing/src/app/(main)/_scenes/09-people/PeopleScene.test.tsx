@@ -113,6 +113,8 @@ describe.each(['desktop', 'mobile'] as const)('소중한 사람들(%s)', (layout
     expect(done.tileScales.every((scale) => scale === 1)).toBe(true);
     expect(before.dim).toBe(0);
     expect(done.dim).toBe(1);
+    expect(before.title).toBe(1);
+    expect(done.title).toBe(0);
     expect(done.scene).toBe(0);
 
     expect(getState(tilesFrom).tiles.every((opacity) => opacity === 0)).toBe(true);
