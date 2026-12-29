@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import gsap from 'gsap';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { FOOTER_LINKS, GMAIL_COMPOSE_URL, INSTAGRAM_URL, MAIL_URL } from '@/constants/footerLinks';
 import { APP_STORE_URL } from '@/constants/headerLinks';
 import { BLOCKS, CTA_STEP, CTA_TIME, CTA_TITLE, REWIND_FROM } from './ctaLayout';
@@ -103,6 +103,25 @@ it('타일이 다 차면 10이 보이고, 스크롤을 올려도 되감기가 �
   expect(gsap.getProperty(button, 'opacity')).toBe(0);
 });
 
+it('되감기가 끝나 10이 숨으면 앱 받기 버튼도 눌리지 않는다', () => {
+  // 테스트에는 Tailwind가 없어, 버튼이 스스로 눌리게 하는 class가 붙으면 잡히도록 같은 규칙을 넣음
+  const style = document.head.appendChild(document.createElement('style'));
+  style.textContent = '.pointer-events-auto { pointer-events: auto }';
+  onTestFinished(() => style.remove());
+  let step = CTA_STEP;
+  render(<CtaScene layout="desktop" getStep={() => step} />);
+  const button = screen.getByRole('link', { name: /App Store에서 받기/ });
+  gsap.ticker.tick();
+  gsap.updateRoot(gsap.ticker.time + 10);
+  step = (REWIND_FROM + CTA_STEP) / 2;
+  gsap.ticker.tick();
+  gsap.updateRoot(gsap.ticker.time + 10);
+  gsap.ticker.tick();
+
+  expect(gsap.getProperty(button.closest('[data-cta="scene"]'), 'opacity')).toBe(0);
+  expect(getComputedStyle(button).pointerEvents).not.toBe('auto');
+});
+
 it('되감는 중에 키보드로 버튼에 닿으면 되감기를 멈추고 끝 상태를 유지한다', () => {
   let step = CTA_STEP;
   render(<CtaScene layout="desktop" getStep={() => step} />);
@@ -199,4 +218,45 @@ it('푸터는 시안 주석대로 3차 곡선으로 나타난다', () => {
   // 3차 in-out은 4분의 1 지점에서 4 × 0.25³ = 0.0625
   timeline.time(footer[0] + footer[1] / 4);
   expect(Number(gsap.getProperty(footerEl, 'opacity'))).toBeCloseTo(0.0625, 2);
+});
+
+describe('블록 빛', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('처음에 마우스가 아니었어도, 나중에 마우스가 되면 빛이 나온다', () => {
+    let isMouse = false;
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          get matches() {
+            return !query.includes('reduce') && isMouse;
+          },
+        }) as MediaQueryList,
+    );
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 1440,
+      left: 0,
+      top: 0,
+    } as DOMRect);
+    const { container } = render(<CtaScene layout="desktop" getStep={() => CTA_STEP} />);
+    const [block] = BLOCKS.desktop;
+    const glowOpacity = () =>
+      Math.max(
+        ...[...container.querySelectorAll<HTMLElement>('[data-cta="glow"]')].map((glow) =>
+          Number(glow.style.opacity || 0),
+        ),
+      );
+    const hover = () => {
+      fireEvent.pointerMove(window, { clientX: block?.x, clientY: block?.y });
+      gsap.ticker.tick();
+      gsap.ticker.tick();
+    };
+
+    hover();
+    expect(glowOpacity()).toBe(0);
+
+    isMouse = true;
+    hover();
+    expect(glowOpacity()).toBeGreaterThan(0);
+  });
 });
