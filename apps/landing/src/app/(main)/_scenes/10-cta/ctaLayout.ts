@@ -90,20 +90,38 @@ const DESKTOP_FIGMA = [
   { x: 1391, y: 265, width: 147, corner: 'rounded-r7' },
 ].map((block, slot) => ({ ...block, y: block.y + 8.5, slot }));
 
+// 1920 시안(697:4342)의 무대 밖 기둥. 같은 줄 1391 블록과 같은 시각에 낙하
+const DESKTOP_SIDE_SLOT: Record<number, number> = { 745: 9, 585: 15, 425: 16, 265: 19, 105: 19 };
+const DESKTOP_SIDE = [
+  [-208, 745],
+  [-368, 745],
+  [1551, 745],
+  [1711, 745],
+  [-208, 585],
+  [-368, 585],
+  [1551, 585],
+  [1711, 585],
+  [-208, 425],
+  [-368, 425],
+  [1711, 425],
+  [-208, 265],
+  [1711, 265],
+  [1711, 105],
+].map(([x = 0, y = 0]) => ({
+  x,
+  y: y + 8.5,
+  width: 147,
+  corner: y === 745 ? 'rounded-t-r7' : 'rounded-r7',
+  slot: DESKTOP_SIDE_SLOT[y] ?? 0,
+}));
+
 const DESKTOP_BLOCKS: Block[] = [
   ...DESKTOP_FIGMA,
-  ...extendRow({ y: 753.5, width: 147, corner: 'rounded-t-r7', step: 160, count: 6 }, [
-    { x: -48, slot: 3, direction: -1 },
-    { x: 1391, slot: 9, direction: 1 },
+  ...DESKTOP_SIDE,
+  ...extendRow({ y: 753.5, width: 147, corner: 'rounded-t-r7', step: 160, count: 4 }, [
+    { x: -368, slot: 9, direction: -1 },
+    { x: 1711, slot: 9, direction: 1 },
   ]),
-  // 바로 바깥 기둥. 왼쪽은 3칸 옆에 4칸, 오른쪽은 4칸 옆에 3칸으로 계단을 이어감
-  ...[
-    [-208, 585, 14.5],
-    [-208, 425, 17.5],
-    [-208, 265, 18.5],
-    [1551, 585, 15.5],
-    [1551, 425, 16.5],
-  ].map(([x = 0, y = 0, slot = 0]) => ({ x, y: y + 8.5, width: 147, corner: 'rounded-r7', slot })),
 ];
 
 const MOBILE_FIGMA: Block[] = [

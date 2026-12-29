@@ -146,5 +146,11 @@ export function createPeopleTimeline(root: HTMLElement, layout: StageLayout) {
       { opacity: 1, duration: tileSpan.duration, ease: easeInOut, immediateRender: false },
       tileSpan.at,
     )
+    .fromTo(
+      title ?? [],
+      { opacity: 1 },
+      { opacity: 0, duration: tileSpan.duration, ease: easeInOut, immediateRender: false },
+      tileSpan.at,
+    )
     .set(find('scene'), { opacity: 0 }, tilesDone);
 }

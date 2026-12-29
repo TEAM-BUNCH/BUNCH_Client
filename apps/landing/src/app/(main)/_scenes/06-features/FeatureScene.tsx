@@ -56,7 +56,8 @@ function FeatureCards({ layout, rise }: { layout: StageLayout; rise: number }) {
                   <Lines lines={Array.isArray(text) ? text : text[layout]} />
                 </p>
               </div>
-              <div aria-hidden="true">
+              {/* hover는 카드에 걸려 있어 그림만 막음. 길게 누를 때 사진 미리보기 방지 */}
+              <div aria-hidden="true" className="pointer-events-none">
                 <Demo />
               </div>
             </section>
