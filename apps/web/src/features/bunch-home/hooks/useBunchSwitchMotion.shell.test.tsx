@@ -112,6 +112,7 @@ describe('useBunchSwitchMotion(iOS 쉘)', () => {
     await covered();
     act(() => motion!.finishInOtherTab());
     expect(bridge.finishScreenSwitch).not.toHaveBeenCalled();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     document.dispatchEvent(new Event('visibilitychange'));
     document.dispatchEvent(new Event('visibilitychange'));
     expect(bridge.finishScreenSwitch).toHaveBeenCalledTimes(1);

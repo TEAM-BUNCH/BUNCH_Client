@@ -41,6 +41,7 @@ vi.mock('@/shared/bridge/client', async (importOriginal) => ({
     calls.push(`탭 이동 ${path}`);
     onTabSelected?.();
     // 쉘이 탭을 바꿔 이 WebView가 가려짐
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     document.dispatchEvent(new Event('visibilitychange'));
   },
 }));
@@ -70,6 +71,7 @@ describe('CurrentBunchGate(iOS 앱의 번치 탭 밖)', () => {
     window.history.replaceState(null, '', '/feed');
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     localStorage.clear();
     window.history.replaceState(null, '', '/');
   });
