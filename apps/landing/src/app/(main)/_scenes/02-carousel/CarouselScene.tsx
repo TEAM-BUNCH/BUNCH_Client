@@ -29,7 +29,7 @@ export function CarouselScene({ layout, strip }: CarouselSceneProps) {
       />
       <CarouselFrame layout={layout}>
         {isPlain && <PlainCards movingRef={plainCardsRef} />}
-        <div data-carousel="phone" className="invisible absolute inset-0">
+        <div data-carousel="phone" className="pointer-events-none invisible absolute inset-0">
           {isNear && <Phone activeIndex={activeIndex} />}
         </div>
       </CarouselFrame>

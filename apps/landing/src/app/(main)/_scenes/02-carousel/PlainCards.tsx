@@ -12,7 +12,7 @@ type PlainCardsProps = {
 /** 휘지 않는 카드. 동작 줄이기의 정지 화면과 WebGL을 쓸 수 없는 기기에서 사용 */
 export function PlainCards({ movingRef }: PlainCardsProps) {
   return (
-    <div ref={movingRef}>
+    <div ref={movingRef} className="pointer-events-none">
       {STILL_STRIP.cards.map(({ photoIndex, left, top, opacity }, index) => {
         const photo = CAROUSEL_PHOTOS[photoIndex];
         return (
