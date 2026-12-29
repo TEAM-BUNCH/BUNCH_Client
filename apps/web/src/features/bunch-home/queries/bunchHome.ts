@@ -28,7 +28,7 @@ import {
 import { BUNCH_HOME_MESSAGES } from '../constants/messages';
 import { FIRST_PAGE, nextPageOf } from '../lib/pages';
 import { bunchHomeKeys } from './keys';
-import { moveToNextBunch } from './memberships';
+import { moveToNextBunch, switchOrder } from './memberships';
 
 /**
  * 다른 멤버의 변경(가입, 번들 발행·초안)을 보이는 화면에 반영하는 갱신(들어올 때·앱 복귀 때·보이는 동안 30초마다)
@@ -127,8 +127,6 @@ export const useRefetchListsOnCountChange = (
  * 새 번치 홈은 저장과 동시에 받고(미리 받아 뒀으면 바로) 받는 즉시 지금 번치를 먼저 바꿈(저장 왕복을 기다리지 않고 바로 전환, #568)
  * 저장이 실패하면 지금 번치를 되돌리고 던짐. 저장 뒤 번치 홈·내 정보를 서버 값으로 다시 맞추고, 기본 번치가 요청한 번치가 아니면 실패
  */
-// 가장 최근에 시작한 번치 전환(시트·푸시 열기 등 여러 곳에서 겹쳐 불릴 수 있음). 늦게 끝난 이전 전환이 내 정보를 덮지 않게
-let latestSwitch = 0;
 // 번치 전환에서 미리 받아 둔 새 번치 홈을 그대로 쓰는 기간(기본 staleTime과 같음)
 const RECENT_HOME_MS = 5 * 60 * 1000;
 
@@ -137,7 +135,7 @@ export const useSwitchBunchMutation = () => {
   return useMutation({
     mutationKey: bunchHomeKeys.switchBunch(),
     mutationFn: async (bunchId: string) => {
-      const mine = ++latestSwitch;
+      const mine = switchOrder.start();
       // 발행·작성 중 목록은 번치 id로만 정해져 저장과 동시에 받음(차례로 받으면 왕복이 하나 늘어 전환이 늦음, #532)
       // 번치 홈은 바로 그리려고 저장과 동시에 받고, 지금 번치인지(isCurrentBunch 등)가 저장 결과에 달려 저장 뒤 서버 값으로 다시 맞춤
       const lists = Promise.allSettled([
@@ -154,7 +152,7 @@ export const useSwitchBunchMutation = () => {
         .catch(() => undefined);
       // 저장 전에 시작한 members/me 응답(이전 번치)을 다시 쓰지 않게 멈춤
       await queryClient.cancelQueries({ queryKey: sharedKeys.me() });
-      if (previous && home?.myMembership && mine === latestSwitch) {
+      if (previous && home?.myMembership && mine === switchOrder.latest()) {
         // 다른 탭에는 저장이 끝난 뒤의 값으로 알림(먼저 알리면 저장 전 서버 값을 받아 이전 번치에 남음)
         writeLocalOnly(() =>
           queryClient.setQueryData(myProfileQueryOptions().queryKey, {
@@ -168,7 +166,7 @@ export const useSwitchBunchMutation = () => {
       try {
         await saved;
       } catch (error) {
-        if (previous && mine === latestSwitch) {
+        if (previous && mine === switchOrder.latest()) {
           queryClient.setQueryData(myProfileQueryOptions().queryKey, previous);
           // 전환 중이라 홈 다시 받기가 멈춰 있어 되돌린 번치 홈은 직접 다시 받음
           void queryClient.invalidateQueries({
@@ -187,7 +185,7 @@ export const useSwitchBunchMutation = () => {
           .catch(() => queryClient.invalidateQueries({ queryKey: sharedKeys.bunchHome(bunchId) })),
         getMyProfile(),
       ]);
-      if (mine === latestSwitch) queryClient.setQueryData(sharedKeys.me(), me);
+      if (mine === switchOrder.latest()) queryClient.setQueryData(sharedKeys.me(), me);
       if (me.bunch?.id !== bunchId) throw new Error('default bunch did not change');
       // 전환한 번치(이름으로 안내할 때 씀)
       return me.bunch;

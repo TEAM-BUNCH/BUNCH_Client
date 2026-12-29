@@ -26,6 +26,7 @@ import {
 import { recentBunchIdOf } from '../lib/bunchSwitch';
 import { noAvailableBunch } from '../lib/noAvailableBunch';
 import { toBunchSummaries } from '../model/bunchHome';
+import { bunchHomeKeys } from './keys';
 
 /** 멤버 관리 목록. 번치를 모르면 요청하지 않음. 관리 동작은 버전으로 막으므로 들어올 때마다 새로 받음 */
 export const membershipsQueryOptions = (bunchId: string | undefined) =>
@@ -120,16 +121,31 @@ const dropFromMyBunches = async (queryClient: QueryClient, bunchId: string) => {
   return queryClient.invalidateQueries({ queryKey: sharedKeys.myBunches() });
 };
 
+// 가장 최근에 시작한 번치 전환(시트·푸시 열기 등 여러 곳에서 겹쳐 불릴 수 있음). 늦게 끝난 이전 전환이나 떠난 뒤 이동이 새 선택을 덮지 않게
+let latestSwitch = 0;
+export const switchOrder = {
+  start: () => ++latestSwitch,
+  latest: () => latestSwitch,
+};
+const isSwitching = (queryClient: QueryClient) =>
+  queryClient.isMutating({ mutationKey: bunchHomeKeys.switchBunch() }) > 0;
+/** 부른 뒤로 사용자가 번치를 전환했는지 알려 주는 함수를 만듦. 부를 때 이미 진행 중이던 전환도 포함 */
+const watchSwitch = (queryClient: QueryClient) => {
+  const startedAt = switchOrder.latest();
+  const alreadySwitching = isSwitching(queryClient);
+  return () => alreadySwitching || startedAt !== switchOrder.latest();
+};
+
 /**
  * 서버가 다시 고르는 기본 번치는 이용 제한을 따지지 않아, 제한된 번치면 이용할 수 있는 최근 번치를 저장
  * 모두 제한이면 안내 없이 5.2.7 화면이 보이게 함. 고르지 못하면 기본 번치 그대로(탭의 이용 제한 안내가 다시 처리)
  */
-const fetchNextProfile = async () => {
+const fetchNextProfile = async (switched: () => boolean) => {
   const [profile, myBunches] = await Promise.all([
     getMyProfile(),
     getMyBunches().catch(() => undefined),
   ]);
-  if (!profile.bunch || !myBunches) return profile;
+  if (switched() || !profile.bunch || !myBunches) return profile;
   const { id, name } = profile.bunch;
   const bunches = toBunchSummaries(myBunches, { id, name, alertCount: 0, access: 'active' });
   if (bunches[0]?.access !== 'suspended') return profile;
@@ -146,9 +162,25 @@ const fetchNextProfile = async () => {
   return saved ? getMyProfile() : profile;
 };
 
-/** 지금 번치에서 나가거나 내보내진 뒤 다음 번치로 `members/me`를 맞춤(5.2.3·5.8.3·5.9.3). 내 정보를 못 받으면 reject */
-export const moveToNextBunch = async (queryClient: QueryClient) => {
-  const profile = await fetchNextProfile();
+/**
+ * 지금 번치에서 나가거나 내보내진 뒤 다음 번치로 `members/me`를 맞춤(5.2.3·5.8.3·5.9.3). 내 정보를 못 받으면 reject
+ * 그사이 사용자가 번치를 전환했으면(`switched`) 그 선택을 덮지 않고, 실패해도 reject하지 않음
+ */
+export const moveToNextBunch = async (
+  queryClient: QueryClient,
+  switched = watchSwitch(queryClient),
+) => {
+  const profile = await fetchNextProfile(switched).catch((error: unknown) => {
+    if (switched()) return undefined;
+    throw error;
+  });
+  if (!profile || switched()) {
+    // 전환이 이미 실패로 끝났으면 떠난 번치로 되돌려져 있을 수 있음. 진행 중이면 그 전환이 맞춤
+    if (!isSwitching(queryClient)) {
+      await queryClient.invalidateQueries({ queryKey: sharedKeys.me() });
+    }
+    return;
+  }
   // 떠나기 전에 시작한 members/me 응답(떠난 번치)이 덮지 않게 멈춤
   await queryClient.cancelQueries({ queryKey: sharedKeys.me() });
   queryClient.setQueryData(sharedKeys.me(), profile);
@@ -176,6 +208,7 @@ export const useDepartBunchMutation = () => {
       base: MembershipChangeBase;
       idempotencyKey: string;
     }) => {
+      const switched = watchSwitch(queryClient);
       const current = queryClient.getQueryData(myProfileQueryOptions().queryKey)?.bunch;
       await (departure.kind === 'leave'
         ? leaveBunch(bunchId, base, departure.successorMembershipId, idempotencyKey)
@@ -186,7 +219,7 @@ export const useDepartBunchMutation = () => {
         return;
       }
       // 다시 받기가 실패해도 처리는 끝났으므로 성공으로 봄. 떠난 번치를 가리키는 값은 지워 이동한 화면이 새로 받게 함
-      await moveToNextBunch(queryClient).catch(() =>
+      await moveToNextBunch(queryClient, switched).catch(() =>
         queryClient.removeQueries({ queryKey: sharedKeys.me() }),
       );
     },
