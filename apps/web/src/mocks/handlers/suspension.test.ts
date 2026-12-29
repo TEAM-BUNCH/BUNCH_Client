@@ -55,7 +55,7 @@ describe('가짜 서버 회원 이용 제한', () => {
 
   it.each([
     ['GET', '/api/members/me/withdrawal/check'],
-    // 탈퇴 전 관리자 권한 넘기기(1.6.2·7.6.3, 실서버는 아직 거절)
+    // 탈퇴 전 관리자 권한 넘기기(1.6.2·7.6.3)
     ['GET', '/api/bunches/1/memberships'],
     ['POST', '/api/bunches/1/owner-transfer'],
     ['POST', '/api/auth/reissue'],
@@ -88,6 +88,45 @@ describe('가짜 서버 회원 이용 제한', () => {
     expect((await request('POST', '/api/auth/logout')).status).toBe(204);
 
     expect((await request('GET', '/api/members/me/suspension')).status).toBe(401);
+  });
+});
+
+describe('가짜 서버 번치 이용 제한', () => {
+  it.each([
+    ['GET', '/api/bunches/1/photos'],
+    ['GET', '/api/bunches/1/bundles?status=DRAFT'],
+    ['PUT', '/api/bunches/1/following/3'],
+    ['PUT', '/api/bundles/901/like'],
+    ['GET', '/api/bunches/recent-searches'],
+  ])('제한된 지금 번치 명의의 %s %s는 403 BUNCH_012(종료 일시·영구 여부)', async (method, path) => {
+    mockDb.update(() => createSeedFor('suspended-bunch'));
+
+    expect(await request(method, path)).toMatchObject({
+      status: 403,
+      body: {
+        error: {
+          code: 'BUNCH_012',
+          detail: { permanent: false, endsAt: expect.any(String) as string },
+        },
+      },
+    });
+  });
+
+  it.each([
+    ['GET', '/api/bunches/1/home'],
+    ['GET', '/api/bunches/1/members'],
+    ['GET', '/api/bunches/1/memberships'],
+    ['GET', '/api/bunches/1/published-bundles'],
+    ['GET', '/api/bunches/1/bundles?status=PUBLISHED'],
+    ['PUT', '/api/bunches/1/last-used'],
+    ['GET', '/api/feed'],
+    ['GET', '/api/members/me/bunches'],
+    // 제한되지 않은 다른 내 번치
+    ['GET', '/api/bunches/2/photos'],
+  ])('제한된 번치여도 %s %s는 받는다', async (method, path) => {
+    mockDb.update(() => createSeedFor('suspended-bunch'));
+
+    expect((await request(method, path)).status).toBe(200);
   });
 });
 
