@@ -209,13 +209,14 @@ export const useDepartBunchMutation = () => {
       idempotencyKey: string;
     }) => {
       const switched = watchSwitch(queryClient);
-      const current = queryClient.getQueryData(myProfileQueryOptions().queryKey)?.bunch;
+      // 떠난 뒤에는 지금 번치였는지 알 수 없어, 내 정보를 아직 못 받았으면 떠나기 전에 받음
+      const me = await queryClient.ensureQueryData(myProfileQueryOptions()).catch(() => undefined);
       await (departure.kind === 'leave'
         ? leaveBunch(bunchId, base, departure.successorMembershipId, idempotencyKey)
         : deleteBunch(bunchId, base, departure.confirmation, idempotencyKey));
       // 다른 번치를 떠났으면(5.2.5) 지금 번치는 그대로. 그사이 지금 번치가 제한됐어도 탭의 안내(5.2.6)가 맡음
-      // 내 정보를 못 받아 지금 번치인지 모를 때도 옮기지 않음(떠난 번치였으면 서버가 다시 고른 번치를 받음)
-      if (current?.id !== bunchId) {
+      // 내 정보를 끝내 못 받아 지금 번치인지 모를 때도 옮기지 않음(떠난 번치였으면 서버가 다시 고른 번치를 받음)
+      if (me?.bunch?.id !== bunchId) {
         await queryClient.invalidateQueries({ queryKey: sharedKeys.me() });
         return;
       }

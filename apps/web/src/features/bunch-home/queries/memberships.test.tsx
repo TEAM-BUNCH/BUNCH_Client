@@ -68,34 +68,34 @@ describe('useChangeMembershipMutation 관리자 넘기기의 멱등 키', () => 
   });
 });
 
-describe('지금 번치를 떠난 뒤 이동하는 사이 사용자가 번치를 전환', () => {
-  const { public: CANDIDATE, private: CHOSEN } = MOCK_EXTERNAL_BUNCH_IDS;
+const { public: CANDIDATE, private: CHOSEN } = MOCK_EXTERNAL_BUNCH_IDS;
 
-  // 서버가 다시 고를 번치는 제한, 이용할 수 있는 최근 번치는 CANDIDATE, 사용자가 고를 번치는 CHOSEN
-  const seedBunches = () =>
-    mockDb.update((state) => {
-      const mine = state.memberships.find(
-        (item) => item.memberId === MOCK_MY_MEMBER_ID && item.bunchId === MOCK_SECOND_BUNCH_ID,
-      )!;
-      const join = (bunchId: number, lastUsedAt: string) => ({
-        ...mine,
-        id: 9000 + bunchId,
-        bunchId,
-        lastUsedAt,
-      });
-      return {
-        ...state,
-        bunches: state.bunches.map((bunch) =>
-          bunch.id === MOCK_SECOND_BUNCH_ID ? { ...bunch, suspension: { permanent: true } } : bunch,
-        ),
-        memberships: [
-          ...state.memberships,
-          join(CANDIDATE, '2026-09-30T09:00:00.000Z'),
-          join(CHOSEN, '2026-09-29T09:00:00.000Z'),
-        ],
-      };
+// 서버가 다시 고를 번치는 제한, 이용할 수 있는 최근 번치는 CANDIDATE, 사용자가 고를 번치는 CHOSEN
+const seedBunches = () =>
+  mockDb.update((state) => {
+    const mine = state.memberships.find(
+      (item) => item.memberId === MOCK_MY_MEMBER_ID && item.bunchId === MOCK_SECOND_BUNCH_ID,
+    )!;
+    const join = (bunchId: number, lastUsedAt: string) => ({
+      ...mine,
+      id: 9000 + bunchId,
+      bunchId,
+      lastUsedAt,
     });
+    return {
+      ...state,
+      bunches: state.bunches.map((bunch) =>
+        bunch.id === MOCK_SECOND_BUNCH_ID ? { ...bunch, suspension: { permanent: true } } : bunch,
+      ),
+      memberships: [
+        ...state.memberships,
+        join(CANDIDATE, '2026-09-30T09:00:00.000Z'),
+        join(CHOSEN, '2026-09-29T09:00:00.000Z'),
+      ],
+    };
+  });
 
+describe('지금 번치를 떠난 뒤 이동하는 사이 사용자가 번치를 전환', () => {
   // 첫 요청의 응답을 그때 값으로 만들어 두고 `release` 뒤에 보냄(그 뒤 요청은 바로 받음)
   const holdFirst = (path: string, respond: (_url: string) => Response | Promise<Response>) => {
     let release = () => {};
@@ -264,17 +264,10 @@ describe('지금 번치를 떠난 뒤 이동하는 사이 사용자가 번치를
   });
 });
 
-describe('지금 번치가 아닌 번치에서 나가기', () => {
-  it('내 정보를 아직 못 받았어도 지금 번치를 바꾸지 않는다', async () => {
-    // 지금 번치도 제한이면 이용할 수 있는 번치로 자동 이동할 조건이 됨
-    mockDb.update((state) => ({
-      ...state,
-      bunches: state.bunches.map((bunch) =>
-        bunch.id === MOCK_BUNCH_ID ? { ...bunch, suspension: { permanent: true } } : bunch,
-      ),
-    }));
-    const other = String(MOCK_SUSPENDED_BUNCH_IDS.member);
-    const { myMembershipId, version } = toManagedMemberships(await getMemberships(other));
+describe('내 정보를 아직 못 받은 채 나가기', () => {
+  // 내 정보 캐시가 비어 있는 채로 나간 뒤 서버에 남은 소속·기본 번치
+  const leaveWithoutProfile = async (bunchId: string) => {
+    const { myMembershipId, version } = toManagedMemberships(await getMemberships(bunchId));
     const client = createTestQueryClient();
     const { result } = renderHook(() => useDepartBunchMutation(), {
       wrapper: createQueryWrapper(client),
@@ -283,15 +276,33 @@ describe('지금 번치가 아닌 번치에서 나가기', () => {
 
     await act(() =>
       result.current.mutateAsync({
-        bunchId: other,
+        bunchId,
         departure: { kind: 'leave' },
         base: { actorMembershipId: myMembershipId, expectedMembershipVersion: version },
-        idempotencyKey: 'leave-other-key',
+        idempotencyKey: 'leave-key',
       }),
     );
 
     const { activeBunches, defaultBunchId } = await getMyBunches();
-    expect(activeBunches.some(({ bunch }) => String(bunch.id) === other)).toBe(false);
-    expect(defaultBunchId).toBe(MOCK_BUNCH_ID);
+    expect(activeBunches.some(({ bunch }) => String(bunch.id) === bunchId)).toBe(false);
+    return defaultBunchId;
+  };
+
+  it('지금 번치에서 나갔고 서버가 고른 번치가 제한이면 이용할 수 있는 최근 번치로 옮긴다', async () => {
+    seedBunches();
+
+    expect(await leaveWithoutProfile(String(MOCK_BUNCH_ID))).toBe(CANDIDATE);
+  });
+
+  it('다른 번치에서 나갔으면 지금 번치를 바꾸지 않는다', async () => {
+    // 지금 번치도 제한이면 이용할 수 있는 번치로 자동 이동할 조건이 됨
+    mockDb.update((state) => ({
+      ...state,
+      bunches: state.bunches.map((bunch) =>
+        bunch.id === MOCK_BUNCH_ID ? { ...bunch, suspension: { permanent: true } } : bunch,
+      ),
+    }));
+
+    expect(await leaveWithoutProfile(String(MOCK_SUSPENDED_BUNCH_IDS.member))).toBe(MOCK_BUNCH_ID);
   });
 });
