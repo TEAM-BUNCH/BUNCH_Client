@@ -26,8 +26,8 @@ vi.mock('@app/design-system', async (importOriginal) => ({
 vi.mock('@/shared/lib/lottieLight', () => ({ LottieLight: () => <span data-testid="lottie" /> }));
 vi.mock('@/shared/lib/navigation/openExternal', () => ({ openExternal: vi.fn(() => true) }));
 
-// 기간제 빵순이들은 2026-12-30 23:59:59(KST)에 끝남 → 다시 이용할 수 있는 날은 12월 31일
-const ENDS_AT = '2026-12-30T14:59:59Z';
+// 기간제 빵순이들은 2099-12-30 23:59:59(KST)에 끝남 → 다시 이용할 수 있는 날은 12월 31일(지난 제한은 풀린 것으로 봐 먼 미래로 둠)
+const ENDS_AT = '2099-12-30T14:59:59Z';
 
 beforeEach(() => {
   push.mockClear();
@@ -103,7 +103,7 @@ describe('BunchHome 이용 제한된 번치(기능명세 5.2.5)', () => {
 
     const { notice } = await openNotice(user, '빵순이들');
     expect(notice).toHaveTextContent(
-      '운영정책 위반으로 빵순이들 번치의 이용이 제한되었어요. 2026년 12월 31일부터 다시 이용할 수 있어요.',
+      '운영정책 위반으로 빵순이들 번치의 이용이 제한되었어요. 2099년 12월 31일부터 다시 이용할 수 있어요.',
     );
     // 시트를 닫은 뒤 화면 위에 뜨고, 첫 초점은 닫기만 하는 「확인」
     expectNoSheet();

@@ -130,6 +130,31 @@ describe('BunchHome 서버 데이터', () => {
     expect(await screen.findByRole('heading', { name: /여행쥬아/ })).toBeInTheDocument();
   });
 
+  it('작성 중 목록이 이용 제한으로 거절된 응답이 홈보다 먼저 와도 오류 화면을 보이지 않는다', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const rejected = vi.fn();
+    // 응답 없이 끝나면 기본 처리기로 넘어감
+    server.use(
+      http.get('/api/bunches/:id/home', async () => {
+        await gate;
+      }),
+      http.get('/api/bunches/:id/bundles', () => {
+        rejected();
+        return fail(403, 'BUNCH_012');
+      }),
+    );
+    renderHome();
+    await waitFor(() => expect(rejected).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
+
+    act(() => release());
+    expect(await screen.findByRole('heading', { level: 1, name: /여행쥬아/ })).toBeInTheDocument();
+  });
+
   it('내 번치가 아닌 응답(소속 null)은 오류 화면이고 「다시 시도」로 다시 받는다', async () => {
     let external = true;
     server.use(
