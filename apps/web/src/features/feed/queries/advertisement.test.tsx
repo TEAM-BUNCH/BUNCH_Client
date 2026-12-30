@@ -235,7 +235,6 @@ describe('useAdLikeMutation', () => {
               resolve(
                 ok({
                   advertisementId: 71,
-                  currentBunchId: 98,
                   likedByCurrentBunch: true,
                   likeCount: 4,
                 }),
@@ -293,7 +292,7 @@ describe('useAdLikeMutation', () => {
     const finishes: (() => void)[] = [];
     let spotGets = 0;
     const respond = (liked: boolean, likeCount: number) =>
-      ok({ advertisementId: 71, currentBunchId: 98, likedByCurrentBunch: liked, likeCount });
+      ok({ advertisementId: 71, likedByCurrentBunch: liked, likeCount });
     server.use(
       // 응답하지 않아 받는 중으로 남음
       http.get('/api/feed/advertisements/:id', () => {
@@ -352,7 +351,6 @@ describe('useAdLikeMutation', () => {
               resolve(
                 ok({
                   advertisementId: 71,
-                  currentBunchId: 98,
                   likedByCurrentBunch: true,
                   likeCount: 4,
                 }),
@@ -407,7 +405,6 @@ describe('useAdLikeMutation', () => {
               resolve(
                 ok({
                   advertisementId: 71,
-                  currentBunchId: 98,
                   likedByCurrentBunch: true,
                   likeCount: 4,
                 }),
@@ -467,7 +464,7 @@ describe('useAdLikeMutation', () => {
         });
       }),
       http.put('/api/feed/advertisements/:id/like', () =>
-        ok({ advertisementId: 71, currentBunchId: 98, likedByCurrentBunch: true, likeCount: 4 }),
+        ok({ advertisementId: 71, likedByCurrentBunch: true, likeCount: 4 }),
       ),
     );
     const { client, result } = setup(
@@ -490,10 +487,10 @@ describe('useAdLikeMutation', () => {
     expect(feedGets).toBe(1);
   });
 
-  it('서버의 지금 번치가 화면 명의와 다르면 명의·피드·상세를 다시 받게 한다', async () => {
+  it('성공하면 응답 값으로 확정하고 명의·피드·상세를 다시 받지 않는다(응답에 지금 번치가 없음)', async () => {
     server.use(
       http.put('/api/feed/advertisements/:id/like', () =>
-        ok({ advertisementId: 71, currentBunchId: 99, likedByCurrentBunch: true, likeCount: 4 }),
+        ok({ advertisementId: 71, likedByCurrentBunch: true, likeCount: 6 }),
       ),
     );
     const { client, result } = setup(
@@ -505,8 +502,11 @@ describe('useAdLikeMutation', () => {
     act(() => result.current.mutate({ adId: '71', liked: true, viewerId: '98' }));
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(client.getQueryState(sharedKeys.me())?.isInvalidated).toBe(true);
-    expect(client.getQueryState(feedKeys.list('98'))?.isInvalidated).toBe(true);
-    expect(client.getQueryState(feedKeys.spot('71', '98'))?.isInvalidated).toBe(true);
+    const saved = { likedByCurrentBunch: true, likeCount: 6 };
+    expect(feedAd(client)).toMatchObject(saved);
+    expect(client.getQueryData(feedKeys.spot('71', '98'))).toMatchObject(saved);
+    expect(client.getQueryState(sharedKeys.me())?.isInvalidated).toBe(false);
+    expect(client.getQueryState(feedKeys.list('98'))?.isInvalidated).toBe(false);
+    expect(client.getQueryState(feedKeys.spot('71', '98'))?.isInvalidated).toBe(false);
   });
 });
