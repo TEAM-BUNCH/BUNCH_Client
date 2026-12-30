@@ -205,4 +205,67 @@ describe('BunchSearchRoute 지금 번치의 이용 제한(5.2.6)', () => {
     await user.click(screen.getByRole('button', { name: '검색어 지우기' }));
     expect(await screen.findByRole('region', { name: '최근 검색' })).toBeInTheDocument();
   });
+
+  it('검색어 없이 들어와 제한 여부를 확인하지 못해도 안내하고, 재시도하면 최근 검색·추천이 나온다', async () => {
+    server.use(http.get('/api/members/me/bunches', () => fail(400, 'COMMON_001')));
+    suspend(true);
+    const user = renderRoute('');
+    const retry = await screen.findByRole('button', { name: '재시도' });
+    expect(screen.getByText(NOTICE.name, { selector: 'p:not(.sr-only)' })).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    suspend(false);
+    const paths: string[] = [];
+    server.events.on('request:start', ({ request }) => paths.push(new URL(request.url).pathname));
+    await user.click(retry);
+    expect(screen.getByRole('heading', { level: 1, name: '번치 검색' })).toHaveFocus();
+    expect(await screen.findByRole('region', { name: '최근 검색' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: '추천 번치' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '재시도' })).toBeNull();
+    expect(paths).not.toContain('/api/bunches/search');
+  });
+
+  it('검색어가 없을 때 추천만 제한으로 거절돼도 안내한다', async () => {
+    server.use(
+      http.get('/api/members/me/bunches', () => fail(400, 'COMMON_001')),
+      http.get('/api/bunches/recommendations', () => fail(403, 'BUNCH_012')),
+    );
+    renderRoute('');
+    expect(await screen.findByRole('button', { name: '재시도' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '최근 검색' })).toBeNull();
+  });
+
+  // 받아 둔 결과가 있는 채로 다시 받기(프로필에서 팔로우하고 돌아온 때와 같음)
+  const refetchResults = async (client: ReturnType<typeof createTestQueryClient>) =>
+    act(() => client.invalidateQueries({ queryKey: sharedKeys.bunchSearchResults('1') }));
+
+  it('받아 둔 결과가 있어도 다시 받기가 제한으로 거절되면 안내하고, 재시도하면 결과로 돌아온다', async () => {
+    const client = createTestQueryClient();
+    const user = renderRoute('캠핑', client);
+    await screen.findByRole('button', { name: '캠핑러버 팔로우' });
+    server.use(http.get('/api/members/me/bunches', () => fail(400, 'COMMON_001')));
+    suspend(true);
+    await refetchResults(client);
+    const retry = await screen.findByRole('button', { name: '재시도' });
+    expect(screen.queryByRole('button', { name: '캠핑러버 팔로우' })).toBeNull();
+
+    suspend(false);
+    await user.click(retry);
+    expect(await screen.findByRole('button', { name: '캠핑러버 팔로우' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '재시도' })).toBeNull();
+  });
+
+  it('제한이 아닌 다시 받기 실패는 받아 둔 결과를 그대로 둔다', async () => {
+    const client = createTestQueryClient();
+    renderRoute('캠핑', client);
+    await screen.findByRole('button', { name: '캠핑러버 팔로우' });
+    server.use(http.get('/api/bunches/search', () => fail(400, 'COMMON_001')));
+    await refetchResults(client);
+    const [entry] = client
+      .getQueryCache()
+      .findAll({ queryKey: sharedKeys.bunchSearchResults('1') });
+    expect(entry?.state.status).toBe('error');
+    expect(screen.getByRole('button', { name: '캠핑러버 팔로우' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '재시도' })).toBeNull();
+  });
 });

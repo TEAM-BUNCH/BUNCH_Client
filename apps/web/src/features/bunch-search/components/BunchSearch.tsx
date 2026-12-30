@@ -182,9 +182,26 @@ export function BunchSearch({ initialQuery, links, follow }: BunchSearchProps) {
     : recommended.data;
   const resultItems = results.data?.pages.flatMap((page) => page.items);
 
+  // 지금 화면이 쓰는 요청이 이용 제한으로 거절됐는지. 받아 둔 목록이 있어도 제한이 먼저(그 밖의 실패는 받아 둔 목록을 둠)
+  const suspended = query
+    ? isBunchSuspendedError(results.error)
+    : isBunchSuspendedError(recent.error) || isBunchSuspendedError(recommended.error);
+
   const view: BunchSearchView = (() => {
     // 내 프로필을 못 받으면 명의를 몰라 아무것도 받지 않으므로 다시 받기를 보임
     if (loadFailed(meQuery)) return { kind: 'failed', onRetry: () => void meQuery.refetch() };
+    // 안내 창은 route의 CurrentBunchGate가 띄움. 창이 뜨지 않거나 닫힌 뒤(제한 해제) 다시 받을 수 있게 재시도를 둠
+    if (suspended) {
+      return {
+        kind: 'suspended',
+        onRetry: () => {
+          if (query) void results.refetch();
+          // 검색 중에도 함께 거절된 최근 검색·추천을 다시 받음(검색어를 지우면 보임)
+          if (recent.isError) void recent.refetch();
+          if (recommended.isError) void recommended.refetch();
+        },
+      };
+    }
     if (!query) {
       // 최근 검색이 실패하면 영역을 숨김(빈 목록과 같게)
       return {
@@ -194,18 +211,6 @@ export function BunchSearch({ initialQuery, links, follow }: BunchSearchProps) {
       };
     }
     if (resultItems === undefined) {
-      // 안내 창은 route의 CurrentBunchGate가 띄움. 창이 뜨지 않거나 닫힌 뒤(제한 해제) 다시 검색할 수 있게 재시도를 둠
-      if (isBunchSuspendedError(results.error)) {
-        return {
-          kind: 'suspended',
-          onRetry: () => {
-            void results.refetch();
-            // 함께 거절된 최근 검색·추천도(검색어를 지우면 보임)
-            if (recent.isError) void recent.refetch();
-            if (recommended.isError) void recommended.refetch();
-          },
-        };
-      }
       return results.isError
         ? { kind: 'failed', onRetry: () => void results.refetch() }
         : { kind: 'loading' };
