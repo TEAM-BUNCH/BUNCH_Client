@@ -41,36 +41,31 @@ export const searchPageSchema = z.object({
   hasNext: z.boolean(),
 }) satisfies z.ZodType<ApiContract<components['schemas']['BunchSocialPageBunchSearchItem']>>;
 
-// 아래 둘은 머지되어 생성 타입이 생기면 `satisfies`로 묶음(docs/workflows/mock-server-backend-gaps.md)
-
-/** `GET /bunches/recent-searches`: 최근에 누른 순, 최대 10개 */
-// 계약 미연결: 서버 PR TEAM-BUNCH/BUNCH_Server#336 머지 전이라 Swagger·생성 타입에 아직 없음
+/** `GET /bunches/recent-searches`(Swagger `RecentBunchSearchList`): 최근에 누른 순, 최대 10개 */
 export const recentSearchesSchema = z.object({
-  items: z.array(z.object({ bunch: bunchCardSchema, introduction: z.string().nullish() })),
-});
+  items: z.array(z.object({ bunch: bunchCardSchema, introduction: z.string() })),
+}) satisfies z.ZodType<ApiContract<components['schemas']['RecentBunchSearchList']>>;
 
 const reasonSchema = z.object({
   type: z.enum(['FOLLOWED_BY_ONE', 'FOLLOWED_BY_MANY', 'MEMBER_IN', 'RECENT_BUNDLE']),
-  message: z.string().nullish(),
+  message: z.string(),
   bunchName: z.string().nullish(),
   count: z.number().int().nullish(),
   nickname: z.string().nullish(),
 });
 
-/** `GET /bunches/recommendations`: 서버가 정한 순서, 최대 3개 */
-// 계약 미연결: 서버 PR TEAM-BUNCH/BUNCH_Server#336 머지 전이라 Swagger·생성 타입에 아직 없음
+/** `GET /bunches/recommendations`(Swagger `RecommendedBunchList`): 서버가 정한 순서, 최대 3개 */
 export const recommendationsSchema = z.object({
   items: z.array(
     z.object({
       bunch: bunchCardSchema,
-      introduction: z.string().nullish(),
-      // 후보는 아직 팔로우하지 않은 번치라 서버 브랜치는 늘 NONE을 주지만, 빠지면 NONE으로 봄
-      followState: followStateSchema.nullish(),
+      introduction: z.string(),
+      followState: followStateSchema,
       followId: z.number().int().positive().nullish(),
       reason: reasonSchema,
     }),
   ),
-});
+}) satisfies z.ZodType<ApiContract<components['schemas']['RecommendedBunchList']>>;
 
 const bunchBase = (bunch: BunchCard) => ({
   id: toDomainId(bunch.id),
@@ -82,11 +77,8 @@ const bunchBase = (bunch: BunchCard) => ({
   isPrivate: bunch.visibility === 'PRIVATE',
 });
 
-const followOf = (
-  followState: FollowState | null | undefined,
-  followId: number | null | undefined,
-) => ({
-  followStatus: FOLLOW_STATUS[followState ?? 'NONE'],
+const followOf = (followState: FollowState, followId: number | null | undefined) => ({
+  followStatus: FOLLOW_STATUS[followState],
   followId: followId == null ? undefined : toDomainId(followId),
 });
 
@@ -101,21 +93,19 @@ export const toSearchResultPage = (page: z.infer<typeof searchPageSchema>): Sear
 });
 
 export const toRecentSearches = (data: z.infer<typeof recentSearchesSchema>): RecentSearchBunch[] =>
-  data.items.map((item) => ({ ...bunchBase(item.bunch), introduction: item.introduction ?? '' }));
+  data.items.map((item) => ({ ...bunchBase(item.bunch), introduction: item.introduction }));
 
 /**
  * 추천 이유 문장(6.4.3). 서버 값으로 화면 문구를 만들고, 필요한 값이 빠졌으면 서버 `message`를 씀
- * 둘 다 없으면 빈 글자(이유 줄 없이 이름만)
  */
 const reasonText = (reason: z.infer<typeof reasonSchema>) => {
-  const fallback = reason.message ?? '';
   switch (reason.type) {
     case 'FOLLOWED_BY_ONE':
-      return reason.bunchName ? `${reason.bunchName} 번치가 팔로우해요` : fallback;
+      return reason.bunchName ? `${reason.bunchName} 번치가 팔로우해요` : reason.message;
     case 'FOLLOWED_BY_MANY':
-      return reason.count ? `팔로우한 번치 ${reason.count}곳이 팔로우해요` : fallback;
+      return reason.count ? `팔로우한 번치 ${reason.count}곳이 팔로우해요` : reason.message;
     case 'MEMBER_IN':
-      return reason.nickname ? `${reason.nickname}님이 속한 번치예요` : fallback;
+      return reason.nickname ? `${reason.nickname}님이 속한 번치예요` : reason.message;
     case 'RECENT_BUNDLE':
       return '최근에 새 번들을 올렸어요';
   }

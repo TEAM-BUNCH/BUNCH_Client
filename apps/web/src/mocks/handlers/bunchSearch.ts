@@ -13,8 +13,7 @@ import {
   viewerBunchId,
 } from './follows';
 
-// 번치 검색(기능명세서 6.4). 검색은 Swagger `GET /bunches/search`, 최근 검색·추천은 서버 PR TEAM-BUNCH/BUNCH_Server#336
-// (머지 전)의 응답 모양 그대로. 팔로우 상태·최근 검색 범위는 지금 번치(마지막 사용 번치) 기준
+// 번치 검색(기능명세서 6.4). 검색·최근 검색·추천 모두 Swagger 응답 모양 그대로. 팔로우 상태·최근 검색 범위는 지금 번치(마지막 사용 번치) 기준
 const MAX_QUERY_LENGTH = 12;
 const MAX_RECENT = 10;
 const MAX_RECOMMENDATIONS = 3;
