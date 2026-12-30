@@ -1,13 +1,14 @@
 from contextlib import redirect_stdout
 from io import BytesIO, StringIO
 from pathlib import Path
+import json
 import os
 import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
 import linear_card
-from linear_card import LinearError, card_title, create_card, move_cards, parent_identifier
+from linear_card import LinearError, card_title, create_card, parent_identifier, sync_state
 
 URL = 'https://github.com/TEAM-BUNCH/BUNCH_Client/issues/42'
 
@@ -59,14 +60,38 @@ class FakeLinear:
         if query == linear_card.CREATE_MUTATION:
             self.unlinked = {**card('unstarted'), 'id': variables['input']['id']}
             return {'issueCreate': {'issue': self.unlinked}}
+        if query == linear_card.ATTACH_MUTATION:
+            self.cards = [self.unlinked]
+        if query == linear_card.UPDATE_MUTATION:
+            types = {'done': 'completed', 'cancel': 'canceled', 'todo': 'unstarted', 'In Progress': 'started'}
+            self.cards = [{**item, 'state': {'type': types[variables['input']['stateId']]}} for item in self.cards]
         return {}
+
+
+def fake_github(*states, branches=(), fork=False):
+    """이슈를 읽을 때마다 다음 상태를 주고, 마지막 상태는 계속 준다."""
+    remaining = list(states or [('open', None)])
+
+    def github(path):
+        if path.startswith('pulls'):
+            head = None if fork else {'full_name': 'o/r'}
+            return [{'head': {'ref': ref, 'repo': head}, 'base': {'repo': {'full_name': 'o/r'}}} for ref in branches]
+        assert path == 'issues/42', path
+        state, reason = remaining.pop(0) if len(remaining) > 1 else remaining[0]
+        return {'state': state, 'state_reason': reason}
+
+    return github
+
+
+def sync(linear, github=None, **values):
+    github = github or fake_github(branches=[values.get('BRANCH_NAME', '')])
+    return run(lambda call, env: sync_state(call, github, env), linear, **values)
 
 
 def run(function, linear, **values):
     env = {
         'ISSUE_ACTION': 'opened', 'ISSUE_TITLE': '[작업] 새 기능', 'ISSUE_NUMBER': '42', 'ISSUE_BODY': issue_body(),
-        'ISSUE_URL': URL, 'ISSUE_AUTHOR_ID': '7', 'ISSUE_STATE_REASON': '',
-        'CURRENT_STATE': 'open', 'CURRENT_STATE_REASON': '',
+        'ISSUE_URL': URL, 'ISSUE_AUTHOR_ID': '7',
         'REPOSITORY_URL': 'https://github.com/TEAM-BUNCH/BUNCH_Client', 'BRANCH_NAME': '', **values,
     }
     output = StringIO()
@@ -76,7 +101,7 @@ def run(function, linear, **values):
 
 
 def card(state, team='BUN', id='card'):
-    return {'id': id, 'identifier': 'BUN-1', 'state': {'type': state}, 'team': {'key': team}}
+    return {'id': id, 'identifier': 'BUN-1', 'archivedAt': None, 'state': {'type': state}, 'team': {'key': team}}
 
 
 class LinearCardTests(unittest.TestCase):
@@ -163,7 +188,7 @@ class LinearCardTests(unittest.TestCase):
 
     def test_card_without_link_is_linked_and_moved(self):
         linear = FakeLinear(unlinked=card('unstarted'))
-        run(move_cards, linear, ISSUE_ACTION='pr_opened', ISSUE_NUMBER='', ISSUE_URL='', BRANCH_NAME='42-feat/page-shell')
+        sync(linear, ISSUE_ACTION='pr_opened', ISSUE_NUMBER='', ISSUE_URL='', BRANCH_NAME='42-feat/page-shell')
         self.assertEqual(linear.sent[0][1]['input'], {'issueId': 'card', 'url': URL, 'title': 'GitHub 이슈 #42'})
         self.assertEqual(linear.sent[1], (linear_card.UPDATE_MUTATION, {'id': 'card', 'input': {'stateId': 'In Progress'}}))
 
@@ -171,12 +196,14 @@ class LinearCardTests(unittest.TestCase):
         for reason, expected in [('completed', 'done'), ('not_planned', 'cancel')]:
             with self.subTest(reason=reason):
                 linear = FakeLinear()
-                run(create_card, linear, CURRENT_STATE='closed', CURRENT_STATE_REASON=reason)
+                run(create_card, linear)
+                sync(linear, fake_github(('closed', reason)))
                 self.assertEqual(linear.sent[-1][1]['input'], {'stateId': expected})
 
     def test_rerun_closes_card_linked_before(self):
         linear = FakeLinear([card('unstarted')])
-        run(create_card, linear, CURRENT_STATE='closed', CURRENT_STATE_REASON='completed')
+        run(create_card, linear)
+        sync(linear, fake_github(('closed', 'completed')))
         self.assertEqual(linear.sent, [(linear_card.UPDATE_MUTATION, {'id': 'card', 'input': {'stateId': 'done'}})])
 
     def test_api_errors_become_linear_errors(self):
@@ -213,14 +240,14 @@ class LinearCardTests(unittest.TestCase):
         ]:
             with self.subTest(action=action, reason=reason):
                 linear = FakeLinear([card(state)])
-                run(move_cards, linear, ISSUE_ACTION=action, ISSUE_STATE_REASON=reason)
+                sync(linear, fake_github(('closed' if action == 'closed' else 'open', reason)), ISSUE_ACTION=action)
                 self.assertEqual(linear.sent, [(linear_card.UPDATE_MUTATION, {'id': 'card', 'input': {'stateId': expected}})])
 
     def test_pull_request_starts_card_of_branch_issue(self):
         for state in ('backlog', 'unstarted'):
             with self.subTest(state=state):
                 linear = FakeLinear([card(state)])
-                run(move_cards, linear, ISSUE_ACTION='pr_opened', ISSUE_URL='', BRANCH_NAME='42-feat/page-shell')
+                sync(linear, ISSUE_ACTION='pr_opened', ISSUE_URL='', BRANCH_NAME='42-feat/page-shell')
                 self.assertEqual(linear.queried_url, URL)
                 self.assertEqual(linear.sent[0][1]['input'], {'stateId': 'In Progress'})
 
@@ -231,7 +258,7 @@ class LinearCardTests(unittest.TestCase):
         ]:
             with self.subTest(branch=branch, state=state):
                 linear = FakeLinear([card(state)])
-                run(move_cards, linear, ISSUE_ACTION='pr_opened', ISSUE_URL='', BRANCH_NAME=branch)
+                sync(linear, ISSUE_ACTION='pr_opened', ISSUE_URL='', BRANCH_NAME=branch)
                 self.assertEqual(linear.sent, [])
 
     def test_settled_or_other_team_card_is_kept(self):
@@ -240,7 +267,100 @@ class LinearCardTests(unittest.TestCase):
         ]:
             with self.subTest(action=action):
                 linear = FakeLinear(cards)
-                run(move_cards, linear, ISSUE_ACTION=action, ISSUE_STATE_REASON='completed')
+                sync(linear, fake_github(('closed' if action == 'closed' else 'open', 'completed')), ISSUE_ACTION=action)
+                self.assertEqual(linear.sent, [])
+
+    def test_archived_card_is_left_alone(self):
+        linear = FakeLinear(unlinked={**card('unstarted'), 'archivedAt': '2026-12-30'})
+        self.assertIn('::warning::', run(create_card, linear))
+        sync(linear, fake_github(('closed', 'completed')), ISSUE_ACTION='closed')
+        self.assertEqual(linear.sent, [])
+        self.assertIn('includeArchived: true', linear_card.CARD_QUERY)
+        linked = FakeLinear([{**card('started'), 'archivedAt': '2026-12-30'}])
+        sync(linked, fake_github(('closed', 'completed')), ISSUE_ACTION='closed')
+        self.assertEqual(linked.sent, [])
+
+    def test_created_card_catches_up_with_open_pull_request(self):
+        for branches, fork, state, expected in [
+            (['42-feat/page-shell'], False, 'open', 'started'), (['42-feat/page-shell'], False, 'closed', 'completed'),
+            (['42-feat/page-shell'], True, 'open', 'unstarted'), (['420-feat/x', 'develop'], False, 'open', 'unstarted'),
+        ]:
+            with self.subTest(branches=branches, fork=fork, state=state):
+                linear = FakeLinear()
+                run(create_card, linear)
+                sync(linear, fake_github((state, None), branches=branches, fork=fork))
+                self.assertEqual(linear.cards[0]['state']['type'], expected)
+
+    def test_issue_closed_while_pull_request_moves_card(self):
+        for reason, expected in [('completed', 'completed'), ('not_planned', 'canceled')]:
+            with self.subTest(reason=reason):
+                linear = FakeLinear([card('unstarted')])
+                github = fake_github(('open', None), ('closed', reason), branches=['42-feat/page-shell'])
+                sync(linear, github, ISSUE_ACTION='pr_opened', ISSUE_URL='', BRANCH_NAME='42-feat/page-shell')
+                self.assertEqual(linear.cards[0]['state']['type'], expected)
+
+    def test_pull_request_leaves_closed_issue_to_issue_run(self):
+        for reason in ('completed', 'not_planned'):
+            with self.subTest(reason=reason):
+                linear = FakeLinear([card('started')])
+                sync(linear, fake_github(('closed', reason)), ISSUE_ACTION='pr_opened', ISSUE_URL='', BRANCH_NAME='42-feat/page-shell')
+                self.assertEqual(linear.sent, [])
+
+    def test_rerun_after_pull_request_closed_keeps_card(self):
+        linear = FakeLinear([card('unstarted')])
+        sync(linear, fake_github(), ISSUE_ACTION='pr_opened', ISSUE_URL='', BRANCH_NAME='42-feat/page-shell')
+        self.assertEqual(linear.sent, [])
+
+    def test_reopened_issue_follows_open_pull_request(self):
+        branches = ['42-feat/page-shell']
+        for action, before, states in [
+            ('reopened', 'completed', [('open', None)]),
+            ('closed', 'unstarted', [('closed', 'completed'), ('open', None)]),
+        ]:
+            with self.subTest(action=action):
+                linear = FakeLinear([card(before)])
+                sync(linear, fake_github(*states, branches=branches), ISSUE_ACTION=action)
+                self.assertEqual(linear.cards[0]['state']['type'], 'started')
+
+    def test_card_is_read_again_before_each_move(self):
+        linear = FakeLinear([card('unstarted')])
+        base = fake_github(('open', None), ('closed', 'completed'), branches=['42-feat/page-shell'])
+
+        def github(path):
+            # 두 번째로 이슈를 읽기 전에 이슈 실행이 먼저 Done으로 옮긴 경우
+            if path == 'issues/42' and linear.sent:
+                linear.cards = [card('completed')]
+            return base(path)
+
+        sync(linear, github, ISSUE_ACTION='pr_opened', ISSUE_URL='', BRANCH_NAME='42-feat/page-shell')
+        self.assertEqual(len(linear.sent), 1)
+
+    def test_main_creates_card_then_follows_open_pull_request(self):
+        linear, paths = FakeLinear(), []
+        github = fake_github(branches=['42-feat/page-shell'])
+
+        def urlopen(request, timeout):
+            if request.full_url == linear_card.API_URL:
+                body = json.loads(request.data)
+                return BytesIO(json.dumps({'data': linear(body['query'], body['variables'])}).encode())
+            path = request.full_url.removeprefix('https://api.github.com/repos/o/r/')
+            paths.append(path)
+            return BytesIO(json.dumps(github(path)).encode())
+
+        env = {
+            'LINEAR_API_KEY': 'x', 'GH_TOKEN': 'x', 'GITHUB_REPOSITORY': 'o/r', 'ISSUE_ACTION': 'opened',
+            'ISSUE_TITLE': '[작업] 새 기능', 'ISSUE_NUMBER': '42', 'ISSUE_BODY': issue_body(), 'ISSUE_URL': URL,
+        }
+        with patch.dict(os.environ, env), patch.object(linear_card, 'urlopen', urlopen), redirect_stdout(StringIO()):
+            linear_card.main()
+        self.assertEqual(linear.cards[0]['state']['type'], 'started')
+        self.assertIn('pulls?state=open&per_page=100', paths)
+
+    def test_rerun_of_old_event_follows_current_state(self):
+        for action, state, before in [('closed', 'open', 'unstarted'), ('closed', 'open', 'started'), ('reopened', 'closed', 'completed')]:
+            with self.subTest(action=action, before=before):
+                linear = FakeLinear([card(before)])
+                sync(linear, fake_github((state, 'completed')), ISSUE_ACTION=action)
                 self.assertEqual(linear.sent, [])
 
 
