@@ -14,6 +14,7 @@ import { useDebounce } from 'react-simplikit';
 import { openTabPath } from '@/shared/bridge/client';
 import { useScrollInHistory } from '@/shared/hooks/scroll/useScrollInHistory';
 import { useBackOr } from '@/shared/hooks/useBackOr';
+import { isBunchSuspendedError } from '@/shared/lib/memberSuspension';
 import { readHistoryEntry, removeHistoryEntry } from '@/shared/lib/navigation/historyEntry';
 import { replaceUrl } from '@/shared/lib/navigation/replaceUrl';
 import { loadFailed } from '@/shared/query/loadFailed';
@@ -193,6 +194,18 @@ export function BunchSearch({ initialQuery, links, follow }: BunchSearchProps) {
       };
     }
     if (resultItems === undefined) {
+      // 안내 창은 route의 CurrentBunchGate가 띄움. 창이 뜨지 않거나 닫힌 뒤(제한 해제) 다시 검색할 수 있게 재시도를 둠
+      if (isBunchSuspendedError(results.error)) {
+        return {
+          kind: 'suspended',
+          onRetry: () => {
+            void results.refetch();
+            // 함께 거절된 최근 검색·추천도(검색어를 지우면 보임)
+            if (recent.isError) void recent.refetch();
+            if (recommended.isError) void recommended.refetch();
+          },
+        };
+      }
       return results.isError
         ? { kind: 'failed', onRetry: () => void results.refetch() }
         : { kind: 'loading' };
@@ -226,6 +239,8 @@ export function BunchSearch({ initialQuery, links, follow }: BunchSearchProps) {
         return text.searching;
       case 'empty':
         return text.emptyTitle;
+      case 'suspended':
+        return text.suspendedTitle;
       case 'results':
         return text.resultCount(view.bunches.length, results.hasNextPage);
       default:

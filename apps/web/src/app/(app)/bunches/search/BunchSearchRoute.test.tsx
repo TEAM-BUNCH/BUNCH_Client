@@ -1,18 +1,22 @@
 import type * as DesignSystem from '@app/design-system';
 import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { http } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { noAvailableBunch } from '@/features/bunch-home/lib/noAvailableBunch';
 import { useFollowBunchMutation } from '@/features/bunch-home/queries/otherBunch';
 import { mockDb } from '@/mocks/db';
-import { MOCK_BUNCH_ID } from '@/mocks/db/seed';
+import { createSeedFor, MOCK_BUNCH_ID } from '@/mocks/db/seed';
+import { fail } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import { BunchSearchRoute } from './BunchSearchRoute';
 
 const push = vi.fn();
+const replace = vi.fn();
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push, back: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ push, back: vi.fn(), replace }),
 }));
 type ToastArgs = Parameters<typeof DesignSystem.toast>;
 const toast = vi.fn<(..._args: ToastArgs) => void>();
@@ -40,6 +44,7 @@ const renderRoute = (initialQuery: string, client = createTestQueryClient()) => 
 beforeEach(() => {
   window.history.replaceState(null, '', '/');
   push.mockClear();
+  replace.mockClear();
   toast.mockClear();
   return () => server.events.removeAllListeners();
 });
@@ -117,5 +122,87 @@ describe('BunchSearchRoute 팔로우(가짜 서버)', () => {
     expect(
       await screen.findByRole('button', { name: '캠핑러버 팔로잉, 누르면 팔로우 취소' }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('BunchSearchRoute 지금 번치의 이용 제한(5.2.6)', () => {
+  const NOTICE = { name: '번치 이용이 제한되었어요' };
+  const suspend = (suspended: boolean) =>
+    mockDb.update((state) => ({
+      ...state,
+      bunches: state.bunches.map(({ suspension, ...bunch }) => ({
+        ...bunch,
+        ...(bunch.id === MOCK_BUNCH_ID
+          ? suspended && { suspension: { permanent: true } }
+          : suspension && { suspension }),
+      })),
+    }));
+  const search = async (user: ReturnType<typeof renderRoute>, query: string) =>
+    user.type(screen.getByRole('searchbox', { name: '번치 이름 검색' }), `${query}{Enter}`);
+
+  beforeEach(() => noAvailableBunch.setConfirmed(null));
+  afterEach(() => act(() => noAvailableBunch.setConfirmed(null)));
+
+  it('검색이 거절되면 연결 오류 대신 안내하고, 「확인」이면 이용할 수 있는 번치의 번치 탭으로 간다', async () => {
+    const user = renderRoute('');
+    await screen.findByRole('region', { name: '최근 검색' });
+    suspend(true);
+    await search(user, '캠핑');
+
+    const notice = await screen.findByRole('alertdialog', NOTICE);
+    expect(screen.queryByText('연결이 끊겼어요. 다시 시도해주세요.')).toBeNull();
+    expect(screen.queryByText('검색하지 못했어요.')).toBeNull();
+    await user.click(within(notice).getByRole('button', { name: '확인' }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/bunch'));
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it('안내에서 번치를 나간 뒤 남은 번치가 모두 제한이어도 번치 탭으로 한 번만 간다', async () => {
+    mockDb.update(() => createSeedFor('all-bunches-suspended'));
+    const user = renderRoute('캠핑');
+    const notice = await screen.findByRole('alertdialog', NOTICE);
+    await user.click(within(notice).getByRole('button', { name: '번치 나가기' }));
+    const leave = await screen.findByRole('alertdialog', { name: '여행쥬아 번치를 나갈까요?' });
+    await user.click(within(leave).getByRole('button', { name: '나가기' }));
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/bunch'));
+    // 나간 뒤의 렌더에서 한 번 더 옮기지 않음
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('소속 번치가 모두 제한이면 「확인」 뒤 이용할 수 있는 번치 없음 화면이 있는 번치 탭으로 간다', async () => {
+    mockDb.update(() => createSeedFor('all-bunches-suspended'));
+    const user = renderRoute('캠핑');
+    const notice = await screen.findByRole('alertdialog', NOTICE);
+    expect(replace).not.toHaveBeenCalled();
+    await user.click(within(notice).getByRole('button', { name: '확인' }));
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/bunch'));
+    expect(replace).toHaveBeenCalledTimes(1);
+    // 탭 막대가 없는 화면이라 여기에는 그리지 않음
+    expect(screen.queryByRole('heading', { name: '이용할 수 있는 번치가 없어요' })).toBeNull();
+  });
+
+  it('제한 여부를 확인하지 못해 안내 창이 없으면 화면에서 다시 시도할 수 있다', async () => {
+    server.use(http.get('/api/members/me/bunches', () => fail(400, 'COMMON_001')));
+    suspend(true);
+    const user = renderRoute('캠핑');
+    const retry = await screen.findByRole('button', { name: '재시도' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    // 안내 창이 없을 때는 상태 영역이 알림
+    expect(screen.getAllByRole('status').some((status) => status.textContent === NOTICE.name)).toBe(
+      true,
+    );
+    expect(screen.queryByText('연결이 끊겼어요. 다시 시도해주세요.')).toBeNull();
+
+    suspend(false);
+    await user.click(retry);
+    expect(screen.getByRole('heading', { level: 1, name: '번치 검색' })).toHaveFocus();
+    expect(await screen.findByRole('button', { name: '캠핑러버 팔로우' })).toBeInTheDocument();
+    // 함께 거절됐던 최근 검색도 다시 받음
+    await user.click(screen.getByRole('button', { name: '검색어 지우기' }));
+    expect(await screen.findByRole('region', { name: '최근 검색' })).toBeInTheDocument();
   });
 });

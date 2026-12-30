@@ -20,6 +20,8 @@ export const BUNCH_SEARCH_MESSAGES = {
   retry: '재시도',
   failedTitle: '검색하지 못했어요.',
   failedDescription: '네트워크 연결을 확인하고 다시 시도해 주세요.',
+  /** 지금 번치가 이용 제한돼 검색이 거절됨. 이용 제한 안내 창(5.2.6)과 같은 제목 */
+  suspendedTitle: '번치 이용이 제한되었어요',
   followed: COMMON_MESSAGES.followed,
   noBunchTitle: '팔로우하려면 번치가 필요해요',
   noBunchDescription:
