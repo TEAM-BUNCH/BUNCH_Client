@@ -32,6 +32,20 @@ test.describe('앱 안에서 연 초대 링크', () => {
     await expect(page.getByRole('article', { name: /여행가조/ })).toBeVisible();
   });
 
+  test('인트로를 본 비로그인 사용자는 초대를 보관한 채 로그인 화면으로 간다', async ({ page }) => {
+    await asAppShell(page);
+    await page.addInitScript(() => {
+      localStorage.setItem('bunch:mock-session', 'anonymous');
+      localStorage.setItem('bunch:intro-seen', '1');
+    });
+    await page.goto('/invite/MOCKJOIN');
+
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole('button', { name: '카카오 로그인' })).toBeVisible();
+    const pending = await page.evaluate((key) => localStorage.getItem(key), PENDING_INVITATION_KEY);
+    expect(JSON.parse(pending ?? 'null')).toMatchObject({ invitation: 'MOCKJOIN' });
+  });
+
   test('이미 참여 중인 번치의 초대 링크는 피드로 보내고 이미 참여 중이라고 알린다', async ({
     page,
   }) => {

@@ -113,7 +113,7 @@ export const hasNativeMethod = (method: keyof AppBridgeMethods) =>
   isNativeShell() && nativeMethods.isNativeMethodAvailable(method);
 
 /**
- * 화면 맥락이 바뀌는 이동 직전에 iOS 쉘이 지금 화면을 덮게 함(#611): 로그아웃·탈퇴(탭 화면 → 로그인), 흐름을 마치고 탭 화면으로(첫 화면 → 탭 화면)
+ * 화면 맥락이 바뀌는 이동 직전에 iOS 쉘이 지금 화면을 덮게 함(#611): 로그아웃·탈퇴(탭 화면 → 로그인), 쓰는 중 이용 제한 안내의 「확인」(탭 화면 → 이용 제한, #916), 흐름을 마치고 탭 화면으로(첫 화면 → 탭 화면)
  * 쉘은 첫 화면 ↔ 탭 화면을 바꾼 뒤 보이는 WebView가 다 그리면 페이드로 걷음. 덮지 못하면(이전 쉘·동작 줄이기·브라우저) 그대로 이동
  */
 export const coverContextSwitch = async (): Promise<void> => {

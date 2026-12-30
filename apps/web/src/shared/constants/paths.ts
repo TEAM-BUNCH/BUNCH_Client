@@ -16,4 +16,6 @@ export const APP_PATHS = {
   createBundle: '/bunch/bundles/new/members',
   memberInvite: '/bunch/members/invite',
   notificationSettings: '/my/notifications',
+  /** 회원 탈퇴 안내(7.6.1). MY 메뉴와 회원 이용 제한 화면에서 들어감 */
+  withdrawal: '/my/withdrawal',
 } as const;

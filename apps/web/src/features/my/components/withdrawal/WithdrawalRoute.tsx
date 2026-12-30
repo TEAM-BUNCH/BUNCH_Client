@@ -3,6 +3,7 @@
 import { ActionDialog, toast } from '@app/design-system';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { PendingConfirmDialog } from '@/shared/components/overlay/PendingConfirmDialog';
 import { useScreenOverlay } from '@/shared/hooks/overlay/useScreenOverlay';
 import { useBackOr } from '@/shared/hooks/useBackOr';
 import { useMountedRef } from '@/shared/hooks/useMountedRef';
@@ -10,7 +11,6 @@ import { MY_MESSAGES } from '../../constants/messages';
 import { MY_PATHS } from '../../constants/paths';
 import { markTransferFromGuide } from '../../lib/withdrawalFlow';
 import { useFetchOwnedBunches, useWithdrawMutation } from '../../queries/withdrawal';
-import { PendingConfirmDialog } from '../PendingConfirmDialog';
 import { WithdrawalScreen } from './WithdrawalScreen';
 
 const text = MY_MESSAGES.withdrawal;

@@ -3,6 +3,7 @@ import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { useIntersectionObserver } from 'react-simplikit';
 import type { SearchResultBunch } from '../lib/types';
 import { BUNCH_SEARCH_MESSAGES as text } from '../constants/messages';
+import { type FollowControls, SearchFollowButton } from './SearchFollowButton';
 
 /** 이어서 받기 상태(검색 결과 infinite query) */
 export type SearchMoreState = {
@@ -23,6 +24,7 @@ type SearchResultListProps = {
   /** 스크롤 복원 기준(목록) */
   listRef: RefObject<HTMLUListElement | null>;
   onOpenBunch: (_bunch: SearchResultBunch) => void;
+  follow: FollowControls;
 };
 
 /**
@@ -67,13 +69,14 @@ function SearchMore({ more }: { more: SearchMoreState }) {
   );
 }
 
-/** 검색 결과(6.4.4): 이미지·이름(검색어 일치 글자만 굵게)·비공개 자물쇠·한 줄 소개, 지금 번치 줄은 버튼 없이 번치 메인으로 */
+/** 검색 결과(6.4.4): 이미지·이름(검색어 일치 글자만 굵게)·비공개 자물쇠·한 줄 소개·팔로우 버튼, 지금 번치 줄은 버튼 없이 번치 메인으로 */
 export function SearchResultList({
   bunches,
   query,
   more,
   listRef,
   onOpenBunch,
+  follow,
 }: SearchResultListProps) {
   return (
     <>
@@ -89,6 +92,9 @@ export function SearchResultList({
               metaStyle="description"
               meta={bunch.introduction || undefined}
               onProfileClick={() => onOpenBunch(bunch)}
+              action={
+                bunch.isCurrent ? undefined : <SearchFollowButton bunch={bunch} follow={follow} />
+              }
             />
           </li>
         ))}
