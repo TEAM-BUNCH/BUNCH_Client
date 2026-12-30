@@ -86,9 +86,19 @@ export const BUNCH_HOME_MESSAGES = {
     const reopen = formatSpelledDate(addDays(toSeoulDay(suspension.endsAt), 1));
     return `${restricted} ${reopen}부터 다시 이용할 수 있어요.`;
   },
+  // 지금 번치가 이용 제한됨(기능명세 5.2.6, Figma 13139:53829·13139:54119). 날짜는 5.2.5와 달리 종료일
+  currentSuspendedTitle: '번치 이용이 제한되었어요',
+  currentSuspendedDescription: (name: string, suspension: BunchSuspension) => {
+    const subject = `${name} 번치는 운영정책 위반으로`;
+    if (suspension.permanent) return `${subject} 더 이상 이용할 수 없어요.`;
+    if (!suspension.endsAt) return `${subject} 이용할 수 없어요.`;
+    return `${subject} ${formatSpelledDate(toSeoulDay(suspension.endsAt))}까지 이용할 수 없어요.`;
+  },
   suspendedLeave: '번치 나가기',
   suspendedConfirm: '확인',
   suspendedContact: '문의하기',
+  // 전환·나가기를 기다리는 동안의 낭독 문구(기획 원문 없음)
+  suspendedProcessing: '번치를 바꾸는 중이에요',
   leaveCancel: '취소',
   leaveConfirm: '나가기',
   aloneCancel: '취소',
@@ -181,6 +191,10 @@ export const BUNCH_HOME_MESSAGES = {
   reportedDone: COMMON_MESSAGES.reported,
   noBunchTitle: '참여 중인 번치가 없어요',
   noBunchDescription: '새 번치를 만들거나 초대받은 번치에 참여해보세요.',
+  // 소속 번치가 모두 이용 제한됨(기능명세 5.2.7, Figma 13139:51426)
+  noAvailableBunchTitle: '이용할 수 있는 번치가 없어요',
+  noAvailableBunchDescription:
+    '현재 참여중인 번치의 이용이 제한되었어요.\n새 번치를 만들거나 초대받은 번치에 참여해 보세요.',
   // 차단 목록(화면설계서 2236:40175 2~3번)
   unblockTitle: (bunchName: string) => `${bunchName} 차단을 해제할까요?`,
   unblockDescription: '서로의 번들과 프로필을 볼 수 있어요. 팔로우는 자동으로 돌아오지 않아요.',

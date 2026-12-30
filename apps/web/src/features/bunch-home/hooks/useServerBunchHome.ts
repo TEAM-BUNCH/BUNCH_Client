@@ -1,6 +1,7 @@
 'use client';
 
 import { useInfiniteQuery, useIsMutating, useQuery } from '@tanstack/react-query';
+import { isBunchSuspendedError } from '@/shared/lib/memberSuspension';
 import { bunchMembersQueryOptions } from '@/shared/query/bunchMembers';
 import { myBunchesQueryOptions } from '@/shared/query/myBunches';
 import { myProfileQueryOptions } from '@/shared/query/myProfile';
@@ -93,20 +94,23 @@ export function useServerBunchHome(): ServerBunchHome {
   const noticeId = accessNoticeIdOf(home.error);
   if (noticeId) return { kind: 'unavailable', noticeId };
   // 번들 목록을 처음부터 못 받았으면 빈 목록으로 그리지 않고 오류(다시 받기 실패는 받아 둔 값을 그대로 씀)
-  const bundlesFailed = (!published.data && published.isError) || (!drafts.data && drafts.isError);
+  // 이용 제한된 번치는 작성 중 목록만 거절되므로 홈은 그대로 그림(위에 이용 제한 안내가 뜸, 5.2.6)
+  const draftsSuspended = isBunchSuspendedError(drafts.error);
+  const draftsFailed = drafts.isError && !draftsSuspended;
+  const bundlesFailed = (!published.data && published.isError) || (!drafts.data && draftsFailed);
   if (ready && !bundlesFailed) {
     return {
       kind: 'ready',
       ...ready,
       refreshCompleted: () => void published.refetch(),
       completedMore: published,
-      bundlesLoading: !published.data || !drafts.data,
+      bundlesLoading: !published.data || (!drafts.data && !draftsSuspended),
     };
   }
   // 내 번치가 아닌 응답(소속 null)이라 변환하지 못한 경우도 처음부터 못 받은 오류로 봄
   const unusable = home.data && !ready;
   // 이미 받은 값이 있으면 재조회 실패로 화면을 덮지 않고, 처음부터 못 받았을 때만 오류
-  if (unusable || profile.isError || home.isError || published.isError || drafts.isError) {
+  if (unusable || profile.isError || home.isError || published.isError || draftsFailed) {
     return {
       kind: 'error',
       retry: () => {

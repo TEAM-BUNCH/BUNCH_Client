@@ -12,7 +12,8 @@ import { createListeners } from '@/shared/lib/listeners';
  * `persistedQuery`를 펼친 성공한 query만 localStorage에 남겨, 앱을 다시 열면 지난 데이터를 먼저 보이고 뒤에서 새로 받음
  * 로그인 상태(session)·기본 번치(`members/me`)는 저장하지 않음: 접근 판단과 어느 번치를 볼지는 항상 서버 응답으로 정함
  */
-const STORAGE_PREFIX = 'bunch-query-cache:';
+/** 이 접두어로 저장한 값은 로그아웃·탈퇴·비로그인 확인 때 함께 지워짐 */
+export const STORAGE_PREFIX = 'bunch-query-cache:';
 
 /** 저장본 최대 보관 시간(24시간). 지나면 복원하지 않음 */
 export const PERSIST_MAX_AGE = 24 * 60 * 60 * 1000;
@@ -154,16 +155,20 @@ export const shouldPersistQuery = (query: Query) =>
   query.state.status === 'success' &&
   Date.now() - query.state.dataUpdatedAt < PERSIST_MAX_AGE;
 
+const clearedListeners = createListeners();
+/** 저장본을 지울 때 알림. 회원에 딸린 값을 메모리에도 둔 곳이 함께 비움(세션 만료 뒤 로그인은 문서를 새로 열지 않음) */
+export const onPersistedStorageCleared = clearedListeners.subscribe;
+
 /** 모든 화면의 저장본을 지움(로그아웃·탈퇴 직후, 비로그인 확인) */
 export const clearPersistedQueryStorage = () => {
   writesBlocked = true;
   // 다음 회원에게 이전 회원의 업로드 상태 줄(번치 이름·썸네일)이 보이지 않게 함
   bundleUploadStore.reset();
   const storage = readStorage();
-  if (!storage) return;
-  for (const key of Object.keys(storage)) {
-    if (key.startsWith(STORAGE_PREFIX)) storage.removeItem(key);
+  for (const key of Object.keys(storage ?? {})) {
+    if (key.startsWith(STORAGE_PREFIX)) storage?.removeItem(key);
   }
+  clearedListeners.emit();
 };
 
 const clearPersisted = (queryClient: QueryClient) => {

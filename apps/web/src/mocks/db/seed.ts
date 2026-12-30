@@ -662,7 +662,8 @@ export const createMockSuspension = (
 
 /**
  * 시작 세션 종류(`anonymous` 비로그인, `signup-terms` 약관 전 가입 중, `owner` 여행쥬아 관리자,
- * `suspended-temporary`·`suspended-permanent` 이용 제한(기간제 30일·영구), 그 밖은 가입 완료)에 맞춘 시작 데이터
+ * `suspended-temporary`·`suspended-permanent` 이용 제한(기간제 30일·영구),
+ * `suspended-bunch` 지금 번치만 제한·`all-bunches-suspended` 소속 번치 모두 제한, 그 밖은 가입 완료)에 맞춘 시작 데이터
  * 가입 중은 소속 번치가 없어 가입을 마치면 번치 시작으로 감. `owner`는 지예와 역할을 맞바꿔 관리자 전용 흐름(번들 수정·삭제, 번치 삭제·관리자 넘기기)을 시작할 수 있음
  */
 export const createSeedFor = (kind: string | null): MockDbState => {
@@ -678,6 +679,18 @@ export const createSeedFor = (kind: string | null): MockDbState => {
   if (kind === 'suspended-temporary' || kind === 'suspended-permanent') {
     const type = kind === 'suspended-temporary' ? 'TEMPORARY' : 'PERMANENT';
     return { ...seed, session: { ...seed.session, suspension: createMockSuspension(type) } };
+  }
+  if (kind === 'suspended-bunch' || kind === 'all-bunches-suspended') {
+    const suspendedIds: readonly number[] =
+      kind === 'suspended-bunch' ? [MOCK_BUNCH_ID] : [MOCK_BUNCH_ID, MOCK_SECOND_BUNCH_ID];
+    return {
+      ...seed,
+      bunches: seed.bunches.map((bunch) =>
+        suspendedIds.includes(bunch.id)
+          ? { ...bunch, suspension: createMockBunchSuspension(5) }
+          : bunch,
+      ),
+    };
   }
   // 관리자인 번치가 없는 나(탈퇴 E2E): 제한 번치 시연 데이터를 뺌
   if (kind === 'no-owned-bunch') {

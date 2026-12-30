@@ -52,7 +52,7 @@ export function useMyBunchMemberships(targetId?: string) {
   // 확인 전에는 멤버 목록을 넘기지 않아 화면이 로딩으로 남음(후보·제출 막음)
   const managed =
     targetConfirmed && memberships.data ? toManagedMemberships(memberships.data) : undefined;
-  const mutation = useDepartBunchMutation(bunchId);
+  const mutation = useDepartBunchMutation();
   // 확인 뒤 다시 제출(Enter 반복·연타)해도 한 번만 보냄. 성공하면 화면이 빠지므로 풀지 않음
   const departing = useRef(false);
   // 같은 요청(번치·본문)을 다시 보내면 같은 키: 처리됐는데 응답만 못 받았으면 서버가 처음 응답을 돌려줌
@@ -122,7 +122,7 @@ export function useMyBunchMemberships(targetId?: string) {
       attempt.current = { request, key: createIdempotencyKey() };
     }
     mutation.mutate(
-      { departure, base, idempotencyKey: attempt.current.key },
+      { bunchId, departure, base, idempotencyKey: attempt.current.key },
       {
         onSuccess: onDone,
         onError: (error) => {
@@ -159,6 +159,8 @@ export function useMyBunchMemberships(targetId?: string) {
       target.isSuccess &&
       !target.isFetching &&
       !target.data?.suspended,
+    /** 대상 번치가 지금 번치(5.2.6 Dialog에서 옴). 떠나면 다음 번치의 번치 탭으로 감 */
+    targetIsCurrent: targetId !== undefined && me.data?.bunch?.id === targetId,
     /** 지금 번치(처리 중에는 떠나는 번치). 모르면 undefined */
     bunchId,
     // 홈을 못 받았으면 기본 번치 이름(처리 중에는 기본 번치가 바뀌므로 쓰지 않음)

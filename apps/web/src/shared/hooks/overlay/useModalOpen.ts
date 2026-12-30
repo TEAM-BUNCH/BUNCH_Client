@@ -6,6 +6,7 @@ import { isNativeShell } from '@/shared/bridge/client';
 // 바텀시트·대화상자(Base UI)는 열린 동안만 role이 dialog·alertdialog인 요소를 그림
 // 닫힘 애니메이션 중(data-ending-style)은 닫힌 것으로 봄. 네이티브 UI를 다시 보이는 시점은 쓰는 곳이 정함(nativeBottomCover)
 // 사진 상세처럼 화면 위에 겹쳐 띄운 화면(data-screen-overlay)도 모달처럼 봄(닫히면 바로 빠지고 흐려지는 복제본에는 표식이 없음)
+// 창이 닫힌 뒤 화면이 바뀌기를 기다리는 동안에도 같은 표식을 둠(CurrentBunchGate)
 const MODAL_SELECTOR =
   '[role="dialog"]:not([data-ending-style]), [role="alertdialog"]:not([data-ending-style]), [data-screen-overlay]';
 
