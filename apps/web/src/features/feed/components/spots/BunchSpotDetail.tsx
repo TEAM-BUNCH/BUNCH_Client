@@ -11,8 +11,10 @@ import { FEED_PATHS } from '../../constants/paths';
 import { useAdLike } from '../../hooks/useAdLike';
 import { useAdPick } from '../../hooks/useAdPick';
 import { useFeedViewer } from '../../hooks/useFeedViewer';
+import { useHideAdConfirm } from '../../hooks/useHideAdConfirm';
 import { getSpotPreview, spotHeroKey } from '../../lib/spotPreview';
 import { toFeedAd } from '../../model/feed';
+import { useForgetHiddenSpot } from '../../queries/advertisement';
 import { spotDetailQueryOptions } from '../../queries/spotDetail';
 import { BunchSpotDetailScreen } from './BunchSpotDetailScreen';
 import { BunchSpotDetailSkeleton } from './BunchSpotDetailSkeleton';
@@ -21,6 +23,7 @@ import { BunchSpotDetailSkeleton } from './BunchSpotDetailSkeleton';
  * BUNCH SPOT 상세(기능명세서 6.1.8): 광고 조회(명세 024)를 받아 화면에 넘기고 이동·토스트를 맡음
  * 피드 카드로 열면 받는 동안 카드 데이터로 윗부분을 먼저 그림(hero가 첫 사진으로 이어짐). 진입 때마다 콕 여부를 새로 받음(spotDetailQueryOptions `refetchOnEntry`)
  * 볼 수 없게 된 스팟(404·403·400)은 「삭제되었거나 볼 수 없는 내용이에요」, 그 밖의 실패는 오류 안내를 들고 피드로
+ * 헤더 더보기로 숨기면(6.1.6과 같은 시트) 피드로 돌아가 토스트로 알리고, 그 카드는 피드에서 뺌
  */
 export function BunchSpotDetail({ adId }: { adId: string }) {
   const backOr = useBackOr();
@@ -36,6 +39,19 @@ export function BunchSpotDetail({ adId }: { adId: string }) {
     ad ?? { id: adId, title: '', picked: false, pinId: undefined },
   );
   const like = useAdLike(ad ?? { id: adId, liked: false });
+  // 피드로 돌아가기는 한 번만(「볼 수 없음」과 숨기기 성공이 겹쳐도)
+  const left = useRef(false);
+  const { openHideConfirm, hiding, hidden, sheetClosed } = useHideAdConfirm({
+    ad: { id: adId, title: ad?.title ?? '' },
+    onHidden: () => {
+      if (left.current) return;
+      left.current = true;
+      backOr(FEED_PATHS.home);
+      toastAfterNavigation(text.adHidden);
+    },
+    dropCard: true,
+  });
+  useForgetHiddenSpot(adId);
 
   // 볼 수 없게 됐으면(404·403·400) 전에 받은 상세가 남아 있어도 떠남: 노출이 끝난 스팟에 콕하기·길찾기가 눌리지 않게(6.1.8 예외, PR #887 리뷰)
   // 그 밖의 실패는 받은 내용이 없을 때만 떠남(이미 받은 상세는 일시적인 다시 받기 실패에도 그대로 둠)
@@ -45,13 +61,13 @@ export function BunchSpotDetail({ adId }: { adId: string }) {
     viewerId !== undefined && detail.fetchStatus === 'idle' && isUnavailableTarget(detail.error);
   const failed =
     !detail.data && !unavailable && (detail.isError || (viewer === undefined && viewerFailed));
-  const left = useRef(false);
   useEffect(() => {
-    if (left.current || !(unavailable || failed)) return;
+    // 숨기는 중·숨긴 뒤에 다시 받은 「볼 수 없음」은 숨긴 결과라 안내하지 않음(숨기기가 실패하면 그때 판단)
+    if (left.current || hiding || hidden || !(unavailable || failed)) return;
     left.current = true;
     backOr(FEED_PATHS.home);
     toastAfterNavigation(unavailable ? text.bundleUnavailable : text.actionFailed);
-  }, [unavailable, failed, backOr]);
+  }, [unavailable, failed, hiding, hidden, backOr]);
 
   const back = () => backOr(FEED_PATHS.home);
   // 주소로 바로 열어 카드 데이터가 없으면 받는 동안 스켈레톤
@@ -66,6 +82,8 @@ export function BunchSpotDetail({ adId }: { adId: string }) {
       liked={like.liked}
       onLike={like.toggle}
       onBack={back}
+      onMore={openHideConfirm}
+      hiding={(hiding || hidden) && sheetClosed}
       directionsNewTab={!isNativeShell()}
     />
   );

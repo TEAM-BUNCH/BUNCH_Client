@@ -1,3 +1,4 @@
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
@@ -7,7 +8,9 @@ import { server } from '@/mocks/server';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import type { FeedAd } from '../../lib/types';
+import { clearHiddenAds, markAdHidden, readHiddenAds } from '../../lib/hiddenAds';
 import { clearSpotPreviews, rememberSpotPreview } from '../../lib/spotPreview';
+import { feedQueryOptions } from '../../queries/feed';
 import { feedKeys } from '../../queries/keys';
 import { spotDetailQueryOptions } from '../../queries/spotDetail';
 import { BunchSpotDetail } from './BunchSpotDetail';
@@ -68,8 +71,10 @@ const renderDetail = (
 ) => {
   const client = createTestQueryClient();
   client.setQueryData(sharedKeys.me(), { memberId: 'me', bunch });
-  render(<BunchSpotDetail adId="71" />, { wrapper: createQueryWrapper(client) });
-  return client;
+  const { unmount } = render(<BunchSpotDetail adId="71" />, {
+    wrapper: createQueryWrapper(client),
+  });
+  return Object.assign(client, { leave: unmount });
 };
 
 beforeEach(() => {
@@ -78,6 +83,7 @@ beforeEach(() => {
   toast.mockClear();
   toastAfterNavigation.mockClear();
   clearSpotPreviews();
+  clearHiddenAds();
 });
 
 describe('BunchSpotDetail', () => {
@@ -143,9 +149,8 @@ describe('BunchSpotDetail', () => {
     expect(within(photos).getAllByRole('img', { hidden: true })).toHaveLength(2);
     // 줄바꿈을 그대로 둠
     expect(screen.getByRole('region', { name: '장소 소개' }).textContent).toBe('첫 줄\n둘째 줄');
-    // 헤더는 뒤로가기만
     expect(screen.getByRole('button', { name: '뒤로 가기' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /더보기/ })).toBeNull();
+    expect(screen.getByRole('button', { name: '장소 더보기' })).toBeTruthy();
   });
 
   it('연결 링크가 없으면 「길찾기」를, 소개글이 없으면 소개글 카드를 숨긴다', async () => {
@@ -315,5 +320,276 @@ describe('BunchSpotDetail', () => {
     await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalledTimes(1));
     expect(toastAfterNavigation).not.toHaveBeenCalledWith('삭제되었거나 볼 수 없는 내용이에요');
     expect(back.mock.calls.length + replace.mock.calls.length).toBe(1);
+  });
+
+  describe('숨기기', () => {
+    const UNAVAILABLE = '삭제되었거나 볼 수 없는 내용이에요';
+    const HIDDEN = '장소를 숨김 처리 했어요';
+    const serveHide = (handler: Parameters<typeof http.put>[1]) =>
+      server.use(http.put('/api/feed/advertisements/:id/hide', handler));
+    // 응답 시점을 테스트가 정하는 숨기기
+    const deferHide = () => {
+      const pending = { count: 0, finish: (_response: Response) => {} };
+      serveHide(() => {
+        pending.count += 1;
+        return new Promise<Response>((resolve) => {
+          pending.finish = resolve;
+        });
+      });
+      return pending;
+    };
+    const openSheet = async (user: ReturnType<typeof userEvent.setup>) => {
+      await screen.findByRole('link', { name: /길찾기/ });
+      await user.click(screen.getByRole('button', { name: '장소 더보기' }));
+      return screen.findByRole('dialog', { name: '이 장소를 숨길까요? 플로디스튜디오' });
+    };
+    const confirmHide = async (user: ReturnType<typeof userEvent.setup>) =>
+      user.click(within(await openSheet(user)).getByRole('button', { name: '숨기기' }));
+    const sheetGone = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const moves = () => back.mock.calls.length + replace.mock.calls.length;
+    const seedFeed = (client: ReturnType<typeof createTestQueryClient>) =>
+      client.setQueryData(feedKeys.list('b'), {
+        pages: [
+          {
+            items: [
+              { type: 'ADVERTISEMENT', advertisement: response() },
+              { type: 'ADVERTISEMENT', advertisement: response({ id: 72 }) },
+              { type: 'ADVERTISEMENT', advertisement: response() },
+            ],
+          },
+        ],
+        pageParams: [null],
+      });
+    const feedAdIds = (client: ReturnType<typeof createTestQueryClient>) =>
+      client
+        .getQueryData<{ pages: { items: { advertisement: { id: number } }[] }[] }>(
+          feedKeys.list('b'),
+        )
+        ?.pages.flatMap((page) => page.items.map((item) => item.advertisement.id));
+
+    it('성공하면 피드로 한 번 돌아가 숨김 안내만 띄우고, 받아 둔 피드의 모든 자리에서 카드를 뺀다', async () => {
+      let hidden = false;
+      let gets = 0;
+      // 숨긴 뒤의 조회는 서버가 「볼 수 없음」으로 답함
+      serve(() => {
+        gets += 1;
+        return hidden ? fail(404, 'RESOURCE_001') : ok(response());
+      });
+      serveHide(() => {
+        hidden = true;
+        return ok(null);
+      });
+      const client = renderDetail();
+      seedFeed(client);
+      const user = userEvent.setup();
+
+      await confirmHide(user);
+
+      await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalledWith(HIDDEN));
+      expect(readHiddenAds().has('71')).toBe(true);
+      expect(feedAdIds(client)).toEqual([72]);
+
+      // 떠나기 전에 창 복귀 등으로 다시 받아 404가 와도 안내·이동이 겹치지 않음
+      expect(gets).toBe(1);
+      await act(() => client.refetchQueries({ queryKey: feedKeys.spotAll('71') }));
+      expect(gets).toBe(2);
+      expect(screen.getByRole('heading', { level: 1, name: '플로디스튜디오' })).toBeTruthy();
+      expect(toastAfterNavigation).toHaveBeenCalledTimes(1);
+      expect(moves()).toBe(1);
+
+      // 떠날 때 상세 캐시를 비워 다시 열면 서버에 새로 물음
+      client.leave();
+      expect(client.getQueryState(feedKeys.spot('71', 'b'))).toBeUndefined();
+    });
+
+    it('숨기는 중에는 알리고 화면을 막아 다시 누를 수 없으며, 그사이 받은 「볼 수 없음」은 안내하지 않는다', async () => {
+      let hidden = false;
+      serve(() => (hidden ? fail(404, 'RESOURCE_001') : ok(response())));
+      const pending = deferHide();
+      const client = renderDetail();
+      const user = userEvent.setup();
+
+      await confirmHide(user);
+      await sheetGone();
+
+      expect(screen.getByText('장소를 숨기는 중이에요')).toHaveAttribute('role', 'status');
+      await user.click(screen.getByRole('button', { name: '장소 더보기' }));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      // 키보드도 뒤 화면의 버튼으로 가지 못함
+      await user.tab();
+      expect(document.querySelector('[data-page-loading]')).toHaveFocus();
+
+      hidden = true;
+      await act(() => client.refetchQueries({ queryKey: feedKeys.spotAll('71') }));
+      expect(moves()).toBe(0);
+
+      pending.finish(ok(null));
+      await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalledWith(HIDDEN));
+      expect(toastAfterNavigation).not.toHaveBeenCalledWith(UNAVAILABLE);
+      expect(moves()).toBe(1);
+      expect(pending.count).toBe(1);
+    });
+
+    it('실패하면 상세에 남아 오류를 알리고, 다시 숨길 수 있다', async () => {
+      serve(() => ok(response()));
+      const pending = deferHide();
+      const client = renderDetail();
+      seedFeed(client);
+      const user = userEvent.setup();
+
+      await confirmHide(user);
+      await sheetGone();
+      pending.finish(fail(500, 'COMMON_999'));
+
+      await waitFor(() =>
+        expect(toast).toHaveBeenCalledWith('일시적인 오류가 발생했어요. 다시 시도해 주세요'),
+      );
+      await waitFor(() => expect(document.querySelector('[data-page-loading]')).toBeNull());
+      expect(screen.getByRole('button', { name: '장소 더보기' })).toHaveFocus();
+      expect(moves()).toBe(0);
+      expect(toastAfterNavigation).not.toHaveBeenCalled();
+      expect(readHiddenAds().has('71')).toBe(false);
+      expect(feedAdIds(client)).toEqual([71, 72, 71]);
+
+      await openSheet(user);
+    });
+
+    it('응답 전에 상세를 떠나도 숨기고, 이미 그려진 피드에서 카드를 뺀다', async () => {
+      serve(() => ok(response()));
+      const pending = deferHide();
+      const client = renderDetail();
+      seedFeed(client);
+      const user = userEvent.setup();
+
+      await confirmHide(user);
+      await sheetGone();
+      client.leave();
+      pending.finish(ok(null));
+
+      await waitFor(() => expect(feedAdIds(client)).toEqual([72]));
+      expect(readHiddenAds().has('71')).toBe(true);
+      expect(client.getQueryState(feedKeys.spot('71', 'b'))).toBeUndefined();
+      expect(moves()).toBe(0);
+    });
+
+    it.each([
+      ['받아 둔 피드를 다시 받는 중', true],
+      ['피드 첫 쪽을 받는 중', false],
+    ])(
+      '응답 전에 떠나 숨기기 전 목록이 늦게 와도 카드가 되살아나지 않는다(%s)',
+      async (_, seeded) => {
+        const page = (ids: number[]) => ({
+          anchorTime: '2026-11-15T00:00:00Z',
+          canInteract: true,
+          size: 20,
+          bundleCount: 0,
+          items: ids.map((id) => ({ type: 'ADVERTISEMENT', advertisement: response({ id }) })),
+          nextCursor: null,
+          hasNext: false,
+          endReached: true,
+        });
+        serve(() => ok(response()));
+        const pending = deferHide();
+        // 첫 피드 요청은 붙잡아 두고(숨기기 전 목록), 그 뒤 요청은 숨긴 목록
+        const feed = { gets: 0, finishStale: () => {} };
+        server.use(
+          http.get('/api/feed', () => {
+            feed.gets += 1;
+            if (feed.gets > 1) return ok(page([72]));
+            return new Promise<Response>((resolve) => {
+              feed.finishStale = () => resolve(ok(page([71, 72])));
+            });
+          }),
+        );
+        const client = renderDetail();
+        if (seeded) seedFeed(client);
+        const user = userEvent.setup();
+
+        await confirmHide(user);
+        await sheetGone();
+        client.leave();
+        const FeedStub = () => {
+          useInfiniteQuery(feedQueryOptions('b'));
+          return null;
+        };
+        render(<FeedStub />, { wrapper: createQueryWrapper(client) });
+        await waitFor(() => expect(feed.gets).toBe(1));
+
+        pending.finish(ok(null));
+        await waitFor(() => expect(readHiddenAds().has('71')).toBe(true));
+        feed.finishStale();
+
+        await waitFor(() => expect(feed.gets).toBe(2));
+        await waitFor(() => expect(client.isFetching()).toBe(0));
+        expect(feedAdIds(client)).toEqual([72]);
+      },
+    );
+
+    it('숨기는 중 「볼 수 없음」을 받고 숨기기도 실패하면 그때 안내하며 피드로 돌아간다', async () => {
+      let gone = false;
+      serve(() => (gone ? fail(404, 'RESOURCE_001') : ok(response())));
+      const pending = deferHide();
+      const client = renderDetail();
+      const user = userEvent.setup();
+
+      await confirmHide(user);
+      await sheetGone();
+      gone = true;
+      await act(() => client.refetchQueries({ queryKey: feedKeys.spotAll('71') }));
+      expect(moves()).toBe(0);
+      pending.finish(fail(404, 'RESOURCE_001'));
+
+      await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalledWith(UNAVAILABLE));
+      expect(moves()).toBe(1);
+    });
+
+    it('카드로 열어 상세를 받는 중에도 숨길 수 있다', async () => {
+      serve(() => new Promise(() => undefined));
+      serveHide(() => ok(null));
+      rememberSpotPreview(card, 'spot-photo-slot-1', 'b');
+      renderDetail();
+      const user = userEvent.setup();
+
+      await user.click(screen.getByRole('button', { name: '장소 더보기' }));
+      const sheet = await screen.findByRole('dialog', { name: /^이 장소를 숨길까요/ });
+      await user.click(within(sheet).getByRole('button', { name: '숨기기' }));
+
+      await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalledWith(HIDDEN));
+      expect(moves()).toBe(1);
+    });
+
+    it('이 화면이 아닌 곳에서 숨긴 스팟도 떠날 때 상세 캐시를 비운다', async () => {
+      serve(() => ok(response()));
+      const client = renderDetail();
+      await screen.findByRole('link', { name: /길찾기/ });
+
+      markAdHidden('71');
+      client.leave();
+
+      expect(client.getQueryState(feedKeys.spot('71', 'b'))).toBeUndefined();
+    });
+
+    it('시트의 취소는 보내지 않고 상세에 그대로 있다', async () => {
+      serve(() => ok(response()));
+      const pending = deferHide();
+      renderDetail();
+      const user = userEvent.setup();
+
+      await user.click(within(await openSheet(user)).getByRole('button', { name: '취소' }));
+      await sheetGone();
+
+      expect(pending.count).toBe(0);
+      expect(moves()).toBe(0);
+    });
+
+    it('소속 번치가 없어도 숨길 수 있다', async () => {
+      serve(() => ok(response({ canPin: false })));
+      serveHide(() => ok(null));
+      renderDetail(null);
+
+      await confirmHide(userEvent.setup());
+
+      await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalledWith(HIDDEN));
+    });
   });
 });
