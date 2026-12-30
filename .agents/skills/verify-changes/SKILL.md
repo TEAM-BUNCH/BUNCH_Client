@@ -12,7 +12,7 @@ description: 현재 변경 범위에 맞는 근거 기반 검증을 선택하고
 ## 입력 점검
 
 1. `git status --short`와 변경 파일을 확인한다. Git 정보가 없으면 대상 경로와 변경 목적을 기준으로 범위를 명시한다.
-2. `docs/workflows/verification.md`, 대상 workspace `package.json`, 관련 test·build 설정을 읽는다.
+2. `.agents/flows/verification.md`, `docs/workflows/verification.md`, 대상 workspace `package.json`, 관련 test·build 설정을 읽는다.
 3. 변경을 문서·agent, component·hook, API·utility, design system, app route/build, 핵심 사용자 흐름으로 분류한다.
 
 검사 실행 전에 `docs/workflows/verification.md`의 "검증 결과 재사용과 재실행"에 따라 기존 근거를 확인한다. 메인 세션은 검사별 담당자를 정하고, 아래 매트릭스에서 유효한 결과가 없는 검사만 실행 대상으로 남긴다.
@@ -35,7 +35,16 @@ description: 현재 변경 범위에 맞는 근거 기반 검증을 선택하고
 3. lint, typecheck, package/app build를 필요한 workspace 범위로 확장한다.
 4. route·사용자 흐름·browser 설정이 바뀐 경우 수동 UI 또는 Playwright E2E를 선택한다.
 5. 전체 영향이 크거나 release 전 요청된 경우에만 `pnpm verify`를 실행한다.
-6. 인계나 release 전에 메인 세션이 실행 근거를 함께 전달해 `bunch-verifier`를 호출한다. verifier는 근거의 유효성과 공백을 독립 확인하며, 같은 검사를 일괄 재실행하지 않는다.
+6. 다른 세션·담당자에게 인계하거나 `develop` → `main` 릴리스 PR을 올리기 전에 메인 세션이 실행 근거를 함께 전달해 `bunch-verifier`를 호출한다. verifier는 근거의 유효성과 공백을 독립 확인하며, 같은 검사를 일괄 재실행하지 않는다.
+
+## 이어지는 스킬
+
+구현 요청 안에서 빠진 것이 보일 때만 이어간다. 검증만 요청받았거나 `deliver-work`로 작업을 올리는 중이면 빠진 항목으로 보고한다.
+
+- 새 분기·회귀 위험을 지키는 test가 없으면 `gen-tests`
+- Playwright 설정·smoke spec·앱 실행 방식이 바뀌었으면 `verify-e2e-smoke`
+- 가까운 `*.spec.md`가 있는 화면·컴포넌트·hook의 동작이 바뀌었으면 `verify-spec-sync`
+- 결과 보고나 인계는 `.agents/flows/handoff.md`
 
 ## 실패와 미실행 처리
 

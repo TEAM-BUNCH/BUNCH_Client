@@ -20,7 +20,7 @@
 
 ## Skill: 반복 작업의 실행 표면
 
-Skill은 "page 구현", "API 연동", "PR 준비"처럼 반복되는 작업 절차를 담는다. 어떤 작업에 어떤 skill을 쓰는지는 `AGENTS.md`의 "작업 진입점"과 `docs/agent/bootstrap.md`의 Skills 목록이 기준이다.
+Skill은 "page 구현", "API 연동", "PR 준비"처럼 반복되는 작업 절차를 담는다. 어떤 작업에 어떤 skill을 쓰는지는 `AGENTS.md`의 "작업 진입점"과 `docs/agent/bootstrap.md`의 "요청에서 실행까지" 목록이 기준이다.
 
 사용자는 원하는 작업을 자연어로 요청하면 된다. agent가 bootstrap의 "요청에서 실행까지"에 따라 스킬을 선택하고 후속 구현·리뷰·검증을 이어간다. 키워드 추천은 보조 수단이며 질문을 실행 승인으로 바꾸지 않는다.
 
@@ -47,7 +47,7 @@ reviewer, verifier, debugger, api-contract-reviewer, ui-accessibility-reviewer, 
 
 Codex는 기본 모델이 이미 중간 등급이라 verifier 외에는 지정하지 않는다. Codex는 agent별 sandbox를 따로 줄 수 없고 부모 설정을 상속한다. 모델 이름은 설치된 CLI가 제공하는 목록(`codex debug models`)에 있어야 한다.
 
-route·API 계약·UI 접근성·보안 경계에 영향을 주는 변경은 완료 보고 전에 해당 전용 agent를 **최소 한 번 호출해야 한다** — 사용자가 화면을 직접 확인해준 것으로는 대체되지 않는다. 정확한 호출 기준은 `docs/agent/bootstrap.md`의 "필수 호출 기준"을 확인한다.
+route·API 계약·UI 접근성·보안 경계에 영향을 주는 변경은 완료 보고 전에 해당 전용 agent를 **최소 한 번 호출해야 한다** — 사용자가 화면을 직접 확인해준 것으로는 대체되지 않는다. 정확한 호출 기준은 `docs/agent/bootstrap.md`의 "필수 호출 기준", 역할별 호출 위치와 재리뷰 조건은 `docs/agent/agent-calls.md`를 확인한다.
 
 ## Hook: 자동으로 걸리는 안전장치
 

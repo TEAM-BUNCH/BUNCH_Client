@@ -12,6 +12,8 @@
 | side effect | navigation, toast, logging, storage write를 hook이 직접 실행하는지, 호출부로 넘기는지                       |
 | 사용처      | 지금 사용처가 하나인지 여럿인지, 공용 hook 승격 조건을 만족하는지                                           |
 
+반환 계약·side effect를 다른 곳에서 의존하는 hook이면(`docs/workflows/spec-writing.md`의 "작성 시점") 구현 전에 `.agents/templates/hook.spec.md`로 spec 초안을 쓴다.
+
 ## 책임 분리
 
 - React state·lifecycle이 필요 없는 계산은 hook이 아니라 순수 함수로 둔다.
@@ -29,4 +31,4 @@
 
 ## 검증
 
-state 전이, side effect 발생 조건, 반환값 변화를 hook test로 검증한다. UI markup과 style은 hook test 범위가 아니다. 세부 기준은 `docs/workflows/testing.md`를 따른다.
+state 전이, side effect 발생 조건, 반환값 변화를 `gen-tests`로 hook test를 만들어 검증한다. UI markup과 style은 hook test 범위가 아니다. 세부 기준은 `docs/workflows/testing.md`를 따른다.
