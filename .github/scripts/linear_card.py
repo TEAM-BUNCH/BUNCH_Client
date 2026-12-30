@@ -5,6 +5,7 @@
   ISSUE_ACTION — opened, closed, reopened 또는 pr_opened
   ISSUE_TITLE, ISSUE_NUMBER, ISSUE_BODY, ISSUE_URL, ISSUE_AUTHOR_ID — GitHub 이슈 값
   ISSUE_STATE_REASON — closed일 때 completed, not_planned 또는 duplicate
+  CURRENT_STATE, CURRENT_STATE_REASON — opened일 때 지금 이슈 상태(이벤트 값은 이슈를 연 순간의 것)
   REPOSITORY_URL, BRANCH_NAME — pr_opened일 때 저장소 주소와 PR 브랜치(`42-feat/page-shell`)
 """
 
@@ -59,7 +60,14 @@ query Parent($id: String!) {
   issue(id: $id) { id priority labels(first: 50) { nodes { id parent { name } } } }
 }
 """
-CARD_QUERY = 'query Card($id: String!) { issue(id: $id) { id identifier } }'
+# issue(id:)는 없는 카드를 오류로 주어 다른 오류와 구분할 수 없으므로 목록에서 찾음
+CARD_QUERY = """
+query Card($id: ID!, $team: String!) {
+  issues(filter: { id: { eq: $id }, team: { key: { eq: $team } } }, first: 1) {
+    nodes { id identifier state { type } }
+  }
+}
+"""
 CREATE_MUTATION = """
 mutation Create($input: IssueCreateInput!) {
   issueCreate(input: $input) { success issue { id identifier } }
@@ -136,11 +144,8 @@ def find_assignee(call: Call, author_id: str) -> Optional[str]:
 
 
 def find_unlinked_card(call: Call, issue_url: str) -> Optional[Dict[str, Any]]:
-    try:
-        return call(CARD_QUERY, {'id': card_id(issue_url)})['issue']
-    except LinearError:
-        # 없는 카드도 오류로 옴. 다른 오류면 이어지는 카드 생성에서 드러남
-        return None
+    cards = call(CARD_QUERY, {'id': card_id(issue_url), 'team': TEAM_KEY})['issues']['nodes']
+    return cards[0] if cards else None
 
 
 def find_cards(call: Call, issue_url: str) -> List[Dict[str, Any]]:
@@ -188,20 +193,27 @@ def create_card(call: Call, env: Dict[str, str]) -> None:
     # 다시 실행해도 카드를 두 장 만들지 않음
     if find_cards(call, env['ISSUE_URL']):
         print('이미 연결된 카드가 있습니다.')
-        return
-    created = find_unlinked_card(call, env['ISSUE_URL']) or issue_create(call, env, title, branch_type)
+    else:
+        created = find_unlinked_card(call, env['ISSUE_URL']) or issue_create(call, env, title, branch_type)
+        link_card(call, env, created)
+        print(f"{created['identifier']} 카드를 만들었습니다.")
+    # closed 실행이 먼저 끝났거나 닫힌 뒤 다시 실행한 경우
+    if env['CURRENT_STATE'] == 'closed':
+        move_cards(call, {**env, 'ISSUE_ACTION': 'closed', 'ISSUE_STATE_REASON': env['CURRENT_STATE_REASON']})
+
+
+def link_card(call: Call, env: Dict[str, str], card: Dict[str, Any]) -> None:
     # attachmentLinkGitHubIssue는 제목까지 맞추는 동기화로 이어질 수 있어 단순 링크로 붙임
     call(
         ATTACH_MUTATION,
         {
             'input': {
-                'issueId': created['id'],
+                'issueId': card['id'],
                 'url': env['ISSUE_URL'],
                 'title': f"GitHub 이슈 #{env['ISSUE_NUMBER']}",
             }
         },
     )
-    print(f"{created['identifier']} 카드를 만들었습니다.")
 
 
 def issue_create(call: Call, env: Dict[str, str], title: str, branch_type: str) -> Dict[str, Any]:
@@ -241,25 +253,34 @@ def issue_create(call: Call, env: Dict[str, str], title: str, branch_type: str) 
     return call(CREATE_MUTATION, {'input': card})['issueCreate']['issue']
 
 
-def pull_request_issue_url(env: Dict[str, str]) -> str:
-    """작업 브랜치 앞의 번호로 이슈 주소를 만든다. 번호가 없으면(릴리스·자동 PR) ''."""
+def pull_request_issue(env: Dict[str, str]) -> Dict[str, str]:
+    """작업 브랜치 앞의 번호로 이슈를 찾는다. 번호가 없으면(릴리스·자동 PR) 빈 값."""
     match = re.match(r'(\d+)-[a-z]+/', env['BRANCH_NAME'])
-    return f"{env['REPOSITORY_URL']}/issues/{match.group(1)}" if match else ''
+    number = match.group(1) if match else ''
+    return {'ISSUE_NUMBER': number, 'ISSUE_URL': f"{env['REPOSITORY_URL']}/issues/{number}" if number else ''}
 
 
 def move_cards(call: Call, env: Dict[str, str]) -> None:
     action = env['ISSUE_ACTION']
-    issue_url = env['ISSUE_URL']
     # 이미 그 단계이거나 더 나아간 카드는 되돌리지 않도록 옮길 수 있는 상태만 고름
     if action == 'pr_opened':
-        issue_url, target, movable = pull_request_issue_url(env), 'started', NOT_STARTED_TYPES
+        env = {**env, **pull_request_issue(env)}
+        target, movable = 'started', NOT_STARTED_TYPES
     elif action == 'reopened':
         target, movable = 'unstarted', CLOSED_TYPES
     else:
-        target = 'canceled' if env['ISSUE_STATE_REASON'] in ('not_planned', 'duplicate') else 'completed'
-        movable = NOT_STARTED_TYPES | {'started'}
+        target, movable = 'completed', NOT_STARTED_TYPES | {'started'}
+        if env['ISSUE_STATE_REASON'] in ('not_planned', 'duplicate'):
+            target, movable = 'canceled', movable | {'completed'}
 
-    cards = [card for card in find_cards(call, issue_url) if card['state']['type'] in movable] if issue_url else []
+    cards = find_cards(call, env['ISSUE_URL']) if env['ISSUE_URL'] else []
+    if env['ISSUE_URL'] and not cards:
+        # 카드는 만들었는데 링크를 붙이지 못한 경우
+        unlinked = find_unlinked_card(call, env['ISSUE_URL'])
+        if unlinked:
+            link_card(call, env, unlinked)
+            cards = [unlinked]
+    cards = [card for card in cards if card['state']['type'] in movable]
     if not cards:
         print('상태를 바꿀 카드가 없습니다.')
         return
@@ -274,7 +295,7 @@ def main() -> None:
         print('LINEAR_API_KEY가 없어 건너뜁니다.')
         return
     keys = ('ACTION', 'TITLE', 'NUMBER', 'BODY', 'URL', 'AUTHOR_ID', 'STATE_REASON')
-    names = [f'ISSUE_{key}' for key in keys] + ['REPOSITORY_URL', 'BRANCH_NAME']
+    names = [f'ISSUE_{key}' for key in keys] + ['CURRENT_STATE', 'CURRENT_STATE_REASON', 'REPOSITORY_URL', 'BRANCH_NAME']
     env = {name: os.environ.get(name, '') for name in names}
     if env['ISSUE_ACTION'] == 'opened':
         create_card(call_linear, env)

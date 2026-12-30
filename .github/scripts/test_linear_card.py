@@ -17,12 +17,13 @@ def issue_body(option='Feature (feat) - 새 기능', parent='_No response_'):
 
 
 class FakeLinear:
-    def __init__(self, cards=(), parent_error=False, users_error=False, unlinked=None, labels=None):
+    def __init__(self, cards=(), parent_error=False, users_error=False, unlinked=None, labels=None, link_failures=0):
         self.cards = cards
         self.parent_error = parent_error
         self.users_error = users_error
         self.unlinked = unlinked
         self.labels = labels
+        self.link_failures = link_failures
         self.sent = []
 
     def __call__(self, query, variables):
@@ -40,9 +41,7 @@ class FakeLinear:
             nodes = self.labels if self.labels is not None else [{'id': f'label-{name}', 'name': name, 'isGroup': False, 'team': None} for name in variables['names']]
             return {'issueLabels': {'nodes': nodes}}
         if query == linear_card.CARD_QUERY:
-            if not self.unlinked:
-                raise LinearError('Entity not found')
-            return {'issue': self.unlinked}
+            return {'issues': {'nodes': [self.unlinked] if self.unlinked else []}}
         if query == linear_card.USERS_QUERY:
             if self.users_error:
                 raise LinearError('Forbidden')
@@ -53,14 +52,21 @@ class FakeLinear:
             labels = [('s0', '스프린트'), ('track', '트랙'), ('pm', '파트'), ('kind', None)]
             nodes = [{'id': id, 'parent': {'name': group} if group else None} for id, group in labels]
             return {'issue': {'id': 'parent', 'priority': 2, 'labels': {'nodes': nodes}}}
+        if query == linear_card.ATTACH_MUTATION and self.link_failures:
+            self.link_failures -= 1
+            raise LinearError('HTTP 502')
         self.sent.append((query, variables))
-        return {'issueCreate': {'issue': {'id': 'card', 'identifier': 'BUN-1'}}}
+        if query == linear_card.CREATE_MUTATION:
+            self.unlinked = {**card('unstarted'), 'id': variables['input']['id']}
+            return {'issueCreate': {'issue': self.unlinked}}
+        return {}
 
 
 def run(function, linear, **values):
     env = {
         'ISSUE_ACTION': 'opened', 'ISSUE_TITLE': '[작업] 새 기능', 'ISSUE_NUMBER': '42', 'ISSUE_BODY': issue_body(),
         'ISSUE_URL': URL, 'ISSUE_AUTHOR_ID': '7', 'ISSUE_STATE_REASON': '',
+        'CURRENT_STATE': 'open', 'CURRENT_STATE_REASON': '',
         'REPOSITORY_URL': 'https://github.com/TEAM-BUNCH/BUNCH_Client', 'BRANCH_NAME': '', **values,
     }
     output = StringIO()
@@ -114,7 +120,7 @@ class LinearCardTests(unittest.TestCase):
         self.assertEqual(card_input['stateId'], 'todo')
         self.assertEqual(card_input['assigneeId'], 'me')
         self.assertNotIn('parentId', card_input)
-        self.assertEqual(linear.sent[1][1]['input'], {'issueId': 'card', 'url': URL, 'title': 'GitHub 이슈 #42'})
+        self.assertEqual(linear.sent[1][1]['input'], {'issueId': linear_card.card_id(URL), 'url': URL, 'title': 'GitHub 이슈 #42'})
 
     def test_parent_gives_priority_sprint_and_track_only(self):
         linear = FakeLinear()
@@ -147,11 +153,31 @@ class LinearCardTests(unittest.TestCase):
         self.assertEqual(linear.sent[0][1]['input']['labelIds'], [])
 
     def test_rerun_after_failed_link_reuses_card(self):
-        linear = FakeLinear(unlinked={'id': 'card', 'identifier': 'BUN-1'})
+        linear = FakeLinear(link_failures=1)
+        with self.assertRaises(LinearError):
+            run(create_card, linear)
         run(create_card, linear)
-        self.assertEqual([query for query, _ in linear.sent], [linear_card.ATTACH_MUTATION])
-        self.assertEqual(linear_card.card_id(URL), linear_card.card_id(URL))
+        self.assertEqual([query for query, _ in linear.sent], [linear_card.CREATE_MUTATION, linear_card.ATTACH_MUTATION])
+        self.assertEqual(linear.sent[1][1]['input']['issueId'], linear.sent[0][1]['input']['id'])
         self.assertNotEqual(linear_card.card_id(URL), linear_card.card_id(URL + '1'))
+
+    def test_card_without_link_is_linked_and_moved(self):
+        linear = FakeLinear(unlinked=card('unstarted'))
+        run(move_cards, linear, ISSUE_ACTION='pr_opened', ISSUE_NUMBER='', ISSUE_URL='', BRANCH_NAME='42-feat/page-shell')
+        self.assertEqual(linear.sent[0][1]['input'], {'issueId': 'card', 'url': URL, 'title': 'GitHub 이슈 #42'})
+        self.assertEqual(linear.sent[1], (linear_card.UPDATE_MUTATION, {'id': 'card', 'input': {'stateId': 'In Progress'}}))
+
+    def test_issue_closed_before_card_is_created(self):
+        for reason, expected in [('completed', 'done'), ('not_planned', 'cancel')]:
+            with self.subTest(reason=reason):
+                linear = FakeLinear()
+                run(create_card, linear, CURRENT_STATE='closed', CURRENT_STATE_REASON=reason)
+                self.assertEqual(linear.sent[-1][1]['input'], {'stateId': expected})
+
+    def test_rerun_closes_card_linked_before(self):
+        linear = FakeLinear([card('unstarted')])
+        run(create_card, linear, CURRENT_STATE='closed', CURRENT_STATE_REASON='completed')
+        self.assertEqual(linear.sent, [(linear_card.UPDATE_MUTATION, {'id': 'card', 'input': {'stateId': 'done'}})])
 
     def test_api_errors_become_linear_errors(self):
         body = b'{"errors": [{"message": "Entity not found"}]}'
@@ -182,7 +208,8 @@ class LinearCardTests(unittest.TestCase):
     def test_issue_state_moves_card(self):
         for action, reason, state, expected in [
             ('closed', 'completed', 'started', 'done'), ('closed', 'not_planned', 'backlog', 'cancel'),
-            ('closed', 'duplicate', 'backlog', 'cancel'), ('reopened', '', 'completed', 'todo'),
+            ('closed', 'duplicate', 'backlog', 'cancel'), ('closed', 'not_planned', 'completed', 'cancel'),
+            ('reopened', '', 'completed', 'todo'),
         ]:
             with self.subTest(action=action, reason=reason):
                 linear = FakeLinear([card(state)])

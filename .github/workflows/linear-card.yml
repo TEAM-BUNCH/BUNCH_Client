@@ -8,8 +8,9 @@ on:
 
 permissions:
   contents: read
+  issues: read
 
-# 열자마자 닫아도 카드를 만든 뒤 상태를 바꾸도록 이슈·PR마다 차례로 실행
+# 이슈·PR마다 하나씩 실행. 시작 순서는 보장되지 않아 카드를 만들 때 지금 이슈 상태를 다시 읽음
 concurrency:
   group: linear-card-${{ github.event.issue.number || github.event.pull_request.number }}
   cancel-in-progress: false
@@ -40,6 +41,13 @@ jobs:
             *) echo "쓰기 권한이 없는 작성자($permission)라 카드를 만들지 않습니다."; echo "allowed=false" >> "$GITHUB_OUTPUT" ;;
           esac
 
+      - id: current
+        if: github.event.action == 'opened' && steps.permission.outputs.allowed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}
+        run: gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER" --jq '"state=\(.state)\nreason=\(.state_reason // "")"' >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v7
         if: github.event_name == 'pull_request' || steps.permission.outputs.allowed == 'true'
         with:
@@ -57,6 +65,8 @@ jobs:
           ISSUE_URL: ${{ github.event.issue.html_url }}
           ISSUE_AUTHOR_ID: ${{ github.event.issue.user.id }}
           ISSUE_STATE_REASON: ${{ github.event.issue.state_reason }}
+          CURRENT_STATE: ${{ steps.current.outputs.state }}
+          CURRENT_STATE_REASON: ${{ steps.current.outputs.reason }}
           REPOSITORY_URL: ${{ github.event.repository.html_url }}
           BRANCH_NAME: ${{ github.event.pull_request.head.ref }}
         run: python3 .github/scripts/linear_card.py
