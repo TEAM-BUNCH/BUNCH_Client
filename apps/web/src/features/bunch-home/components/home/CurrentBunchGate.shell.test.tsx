@@ -4,9 +4,10 @@ import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as BridgeClient from '@/shared/bridge/client';
 import { mockDb } from '@/mocks/db';
-import { MOCK_BUNCH_ID } from '@/mocks/db/seed';
+import { createSeedFor, MOCK_BUNCH_ID } from '@/mocks/db/seed';
 import { fail } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
+import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import { noAvailableBunch } from '../../lib/noAvailableBunch';
 import { CurrentBunchGate } from './CurrentBunchGate';
@@ -36,7 +37,7 @@ vi.mock('@/shared/bridge/client', async (importOriginal) => ({
   replaceTabPath: (
     path: string,
     _replace: unknown,
-    { onTabSelected }: { onTabSelected?: () => void },
+    { onTabSelected }: { onTabSelected?: () => void } = {},
   ) => {
     calls.push(`탭 이동 ${path}`);
     onTabSelected?.();
@@ -91,5 +92,28 @@ describe('CurrentBunchGate(iOS 앱의 번치 탭 밖)', () => {
 
     await waitFor(() => expect(calls).toEqual(['덮기', '치우기']));
     expect(await screen.findByRole('alertdialog', NOTICE)).toBeInTheDocument();
+  });
+
+  it('탭 밖 화면(번치 검색)은 가려진 동안 옮기지 않고, 다시 보이면 번치 탭으로 간다', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    mockDb.update(() => createSeedFor('all-bunches-suspended'));
+    noAvailableBunch.setConfirmed(String(MOCK_BUNCH_ID));
+    const client = createTestQueryClient();
+    render(
+      <CurrentBunchGate outsideTabs>
+        <p>검색</p>
+      </CurrentBunchGate>,
+      { wrapper: createQueryWrapper(client) },
+    );
+    await waitFor(() => expect(client.getQueryData(sharedKeys.myBunches())).toBeDefined());
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(calls).toEqual([]);
+
+    visibility.mockReturnValue('visible');
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+    });
+    await waitFor(() => expect(calls).toEqual(['탭 이동 /bunch']));
+    expect(screen.getByText('검색')).toBeInTheDocument();
   });
 });

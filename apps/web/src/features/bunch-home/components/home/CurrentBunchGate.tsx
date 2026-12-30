@@ -9,19 +9,30 @@ import { BUNCH_HOME_PATHS } from '../../constants/paths';
 import { useCurrentBunchSuspension } from '../../hooks/useCurrentBunchSuspension';
 import { NoBunchScreen } from './NoBunchScreen';
 
-/** 피드·사진함·번치 탭을 감싸 지금 번치의 이용 제한을 안내(5.2.6)하고, 이용할 수 있는 번치가 없으면 탭 내용 대신 5.2.7 화면을 보임 */
-export function CurrentBunchGate({ children }: { children: ReactNode }) {
+/**
+ * 피드·사진함·번치 탭을 감싸 지금 번치의 이용 제한을 안내(5.2.6)하고, 이용할 수 있는 번치가 없으면 탭 내용 대신 5.2.7 화면을 보임
+ * `outsideTabs`: 탭 막대가 없는 화면(번치 검색). 5.2.7 화면을 여기에 그리지 않고 번치 탭으로 보냄
+ */
+export function CurrentBunchGate({
+  outsideTabs = false,
+  children,
+}: {
+  outsideTabs?: boolean | undefined;
+  children: ReactNode;
+}) {
   const router = useRouter();
   const screenRef = useRef<HTMLDivElement>(null);
-  const { noAvailable, processing, busy, holdNativeUi, atBunchLimit } =
-    useCurrentBunchSuspension(screenRef);
+  const { noAvailable, processing, busy, holdNativeUi, atBunchLimit } = useCurrentBunchSuspension(
+    screenRef,
+    { outsideTabs },
+  );
   const startBunch = (path: string) =>
     atBunchLimit ? toast(BUNCH_HOME_MESSAGES.bunchLimit) : router.push(path);
 
   return (
     <>
       <div ref={screenRef} className="contents">
-        {noAvailable ? (
+        {noAvailable && !outsideTabs ? (
           <NoBunchScreen
             reason="suspended"
             focusTitle={!busy}

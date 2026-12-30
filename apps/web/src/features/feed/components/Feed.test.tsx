@@ -23,6 +23,7 @@ vi.mock('@app/design-system', async (importOriginal) => ({
 }));
 
 const links = {
+  search: '/bunches/search',
   notifications: '/bunch/notifications',
   bunchHome: '/bunch',
   otherBunch: (id: string) => `/bunches/${id}`,
@@ -820,12 +821,16 @@ describe('Feed', () => {
     );
   });
 
-  it('소속 번치가 없으면 헤더에 로고만 있고 좋아요는 안내 토스트', async () => {
+  it('소속 번치가 없으면 헤더에 번치 검색과 로고만 있고 좋아요는 안내 토스트', async () => {
     serveFeed(PUBLIC_ITEMS);
     const user = userEvent.setup();
     renderFeed(null);
     await cardsLoaded();
 
+    expect(screen.getByRole('link', { name: '번치 검색' })).toHaveAttribute(
+      'href',
+      '/bunches/search',
+    );
     expect(screen.getByRole('button', { name: 'BUNCH, 맨 위로' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '알림' })).toBeNull();
 
