@@ -283,6 +283,27 @@ describe('Feed', () => {
     expect(screen.queryByRole('article', { name: '광고 플로디스튜디오' })).toBeNull();
   });
 
+  it('광고 카드를 누르면 상세로 이동하고 클릭을 한 번 기록한다', async () => {
+    const clicks: string[] = [];
+    server.use(
+      http.get('/api/feed/advertisements/:id', () => ok(AD.advertisement)),
+      http.post('/api/feed/advertisements/:id/impressions', () => ok(null)),
+      http.post('/api/feed/advertisements/:id/clicks', ({ params }) => {
+        clicks.push(String(params.id));
+        return ok(null);
+      }),
+    );
+    renderFeed(OWN);
+
+    await userEvent.dblClick(
+      await screen.findByRole('button', { name: '플로디스튜디오 자세히 보기' }),
+    );
+
+    await waitFor(() => expect(clicks).toEqual(['71']));
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith('/bunch-spots/71');
+  });
+
   it('위 번들 3장은 사진을 바로 받고(맨 위는 우선순위까지) 4번째부터는 다가올 때 받으며, 사이의 광고는 장 수에서 빠진다(#534)', async () => {
     const [publicBundle] = PUBLIC_ITEMS;
     const fourth = {
