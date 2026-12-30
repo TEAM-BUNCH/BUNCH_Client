@@ -8,6 +8,7 @@ const requiredFiles = [
   'CLAUDE.md',
   '.coderabbit.yaml',
   'docs/agent/bootstrap.md',
+  'docs/agent/agent-calls.md',
   'docs/agent/maintenance.md',
   'docs/agent/roles/reviewer.md',
   'docs/agent/roles/verifier.md',
@@ -227,6 +228,37 @@ const brokenPaths = [
 if (brokenPaths.length > 0) {
   throw new Error(
     `문서가 가리키는 경로가 없습니다. 경로를 고치거나 서술을 지워 주세요:\n${brokenPaths.map(({ at, path }) => `- ${at} ${path}`).join('\n')}`,
+  );
+}
+
+// 읽으라고 하는 문서가 없는 guide·flow·template·skill 차단
+const agentDocs = [
+  ...markdownFiles('docs'),
+  ...markdownFiles('.agents'),
+  'AGENTS.md',
+  ...workspacePaths.map((path) => `${path}/AGENTS.md`),
+]
+  .filter((file) => !file.startsWith('.agents/future-skills/'))
+  .map((file) => ({ file, text: readFileSync(resolve(root, file), 'utf8') }));
+const skillFolders = readdirSync(resolve(root, '.agents/skills')).filter((name) =>
+  existsSync(resolve(root, `.agents/skills/${name}/SKILL.md`)),
+);
+const unlisted = skillFolders.filter((name) => !skillNames.includes(name));
+if (unlisted.length > 0) {
+  throw new Error(`skillNames에 없는 skill입니다: ${unlisted.join(', ')}`);
+}
+const unlinked = [
+  ...['guides', 'flows', 'templates']
+    .flatMap((dir) => markdownFiles(`.agents/${dir}`))
+    .map((file) => ({ file, key: file })),
+  ...skillFolders.map((name) => ({
+    file: `.agents/skills/${name}/SKILL.md`,
+    key: `\`${name}\``,
+  })),
+].filter(({ file, key }) => !agentDocs.some((doc) => doc.file !== file && doc.text.includes(key)));
+if (unlinked.length > 0) {
+  throw new Error(
+    `어떤 문서·스킬도 가리키지 않는 agent 문서입니다. 읽을 곳에 연결하거나 지워 주세요:\n${unlinked.map(({ file }) => `- ${file}`).join('\n')}`,
   );
 }
 

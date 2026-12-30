@@ -96,6 +96,15 @@ export const memberQueryKeys = {
 | pending | mutation 중복 실행 방지와 진행 상태               |
 | success | 캐시·화면·redirect/reset의 일관된 반영            |
 
+## 이어지는 스킬과 템플릿
+
+해당하는 것만 읽는다.
+
+- 계약이 불명확하면 구현 전에 `assess-api-contract`(`.agents/templates/api-contract-map.md`)
+- 생성 타입이 없거나 오래됐으면 `configure-openapi-types`
+- 로직을 hook으로 뺄 때 `.agents/guides/hook.md`
+- 요청·응답·cache test는 `gen-tests`, 구현 뒤 감사는 `verify-api-integration`
+
 ## 완료 기준
 
 - 계약과 endpoint, type, hook, key, UI 상태의 연결이 추적 가능하다.

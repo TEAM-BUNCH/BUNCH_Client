@@ -32,6 +32,43 @@ const rules = [
   [/review|리뷰/, 'review-changes 또는 review-code-quality - 변경 리뷰'],
   [/performance|성능|느림|느려/, 'diagnose-performance - 측정 기반 성능 진단'],
   [/e2e|playwright/, 'plan-e2e - E2E 범위 설계'],
+  [
+    /(?:스모크|smoke|playwright).*(?:설정|검증|확인|config)/,
+    'verify-e2e-smoke - Playwright 설정·smoke 정렬 확인',
+  ],
+  [
+    /(?:테스트|(?<![a-z])test).{0,15}(?:작성|추가|만들|보강|짜\s?줘|써\s?줘)|\b(?:write|add)\b.{0,20}\btests?\b/,
+    'gen-tests - 단위·컴포넌트 테스트 작성',
+  ],
+  [
+    /(?<!플랫|유니|이슈\s?)폼(?![가-힣]*팩터).{0,20}(?:구현|만들|추가|수정|고쳐)|\b(?:implement|build|add)\b.{0,20}\bform\b/,
+    'implement-form-flow - 폼·검증·제출 구현',
+  ],
+  [
+    /(?:페이지|화면|라우트|\broute\b|\bpage\b)(?:를|을|도)?\s*(?:새로|하나|한 개)?\s*(?:구현|만들어|추가)/,
+    'create-page-feature - page·route 구현',
+  ],
+  [
+    /(?:공용|공통|재사용).{0,10}컴포넌트.{0,15}(?:구현|만들|추가|분리|빼)/,
+    'create-app-component(앱 안 재사용) 또는 create-ds-component(Figma에 정의된 UI)',
+  ],
+  [
+    /(?:\bapi\b|엔드포인트|\bendpoint\b).{0,15}(?:연동|연결|붙여|붙이)/,
+    'integrate-api - API 연동, 계약이 불명확하면 assess-api-contract 먼저',
+  ],
+  [
+    /(?:openapi|swagger|스웨거).{0,20}(?:타입|\btypes?\b)/,
+    'configure-openapi-types - OpenAPI 타입 생성 설정',
+  ],
+  [
+    /(?:기획|기능|도메인|요구사항).{0,15}(?:범위|명세|스펙).{0,10}(?:정리|작성|잡아|나눠)/,
+    'prepare-feature-scope - 구현 전 기능 범위 정리',
+  ],
+  [
+    /아키텍처|(?:폴더|소유|의존|import)\s?(?:구조|위치|경계|방향)|architecture/,
+    'review-architecture - 소유 경계·배치 판단',
+  ],
+  [/\bgen:|\bgenerator\b|제너레이터|생성기/, 'create-generator - Turbo generator 변경'],
 ];
 
 for (const [pattern, suggestion] of rules) {

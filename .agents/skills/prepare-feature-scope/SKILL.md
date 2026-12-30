@@ -17,8 +17,8 @@ description: 기획, Figma, 도메인 정의, API 명세를 현재 monorepo의 r
 
 1. 기획에서 사용자 목적, 완료 동작, 제외 범위와 미확정 사항을 분리한다.
 2. 대상 app·route·접근 조건·URL input·완료 navigation을 정리한다.
-3. 구현을 route-local, feature/domain, app shared, design system 중 가장 작은 현재 owner에 배치한다.
-4. page·component·hook 중 알맞은 `*.spec.md` 템플릿을 선택한다. 여러 feature가 같은 제약을 공유하면 `domain-context.md`를 owner 가까이에 추가한다.
+3. 구현을 route-local, feature/domain, app shared, design system 중 가장 작은 현재 owner에 배치한다. 새 폴더나 공용 경계가 필요하면 `review-architecture`로 정한다.
+4. page·component·hook 중 `.agents/templates/page.spec.md`, `component.spec.md`, `hook.spec.md`에서 알맞은 템플릿을 선택한다. 여러 feature가 같은 제약을 공유하면 `.agents/templates/domain-context.md`를 owner 가까이에 추가한다.
 5. API가 있으면 contract map에 endpoint, query key input, cache 영향, 화면 상태를 정리하고 `assess-api-contract`로 넘긴다.
 6. 구현 단위를 page, form, API, component, test로 나누고 각 단위의 완료 기준과 검증을 명시한다.
 

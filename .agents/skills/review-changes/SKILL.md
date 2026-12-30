@@ -13,7 +13,7 @@ description: 현재 변경을 저장소 구조, 데이터 계층, 테스트, 접
 
 1. `git status --short`, base 대비 commit·diff, 대상 workspace `AGENTS.md`를 확인한다. `git diff --name-only`로 변경 파일 목록을 먼저 확보하고, 리뷰 끝에 이 목록과 실제로 살펴본 파일을 대조해 빠진 파일이 없는지 확인한다.
 2. Git diff를 사용할 수 없으면 검토할 파일 목록과 비교 기준을 먼저 명시한다.
-3. 변경 유형에 맞춰 architecture, data-layer, testing, verification, code-quality 문서를 필요한 만큼만 읽는다.
+3. 소유 경계·폴더 배치가 바뀌었으면 `review-architecture`, 가독성·복잡도를 집중해서 볼 변경이면 `review-code-quality`의 기준을 함께 쓴다. 변경 유형에 맞춰 architecture, data-layer, testing, verification, code-quality 문서를 필요한 만큼만 읽는다.
 4. generated file, lockfile, binary, asset은 변경 의도 또는 consumer 영향이 있을 때만 별도로 살핀다.
 5. 연결된 spec·이슈·PR 설명이 있으면 diff와 대조해 명시된 요구사항 중 빠진 부분과, 요청 범위 밖으로 커진 변경(scope creep)을 확인한다. 연결된 문서가 없으면 이 항목은 생략한다.
 
