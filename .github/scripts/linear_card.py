@@ -1,0 +1,262 @@
+"""GitHub 이슈를 리니어 카드로 잇는 스크립트(linear-card.yml).
+
+환경변수:
+  LINEAR_API_KEY — 리니어 개인 API 키(읽기, 이슈 생성·수정)
+  ISSUE_ACTION — opened, closed 또는 reopened
+  ISSUE_TITLE, ISSUE_NUMBER, ISSUE_BODY, ISSUE_URL, ISSUE_AUTHOR_ID — GitHub 이슈 값
+  ISSUE_STATE_REASON — closed일 때 completed, not_planned 또는 duplicate
+"""
+
+import hashlib
+import json
+import os
+import re
+from typing import Any, Callable, Dict, List, Optional
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+from uuid import UUID
+
+from parse_issue import VALID_TYPES, form_type, parse_form_field
+
+
+API_URL = 'https://api.linear.app/graphql'
+TEAM_KEY = 'BUN'
+PART_LABEL = 'FE'
+KIND_LABELS = {'feat': 'Feature', 'fix': 'Bug', 'hotfix': 'Bug'}
+DEFAULT_KIND_LABEL = 'Improvement'
+# 상위 카드에서 그대로 가져올 라벨 그룹(파트·종류는 이슈 기준으로 붙임)
+INHERITED_GROUPS = {'스프린트', '트랙'}
+CLOSED_TYPES = {'completed', 'canceled', 'duplicate'}
+
+CARDS_QUERY = """
+query Cards($url: String!) {
+  attachmentsForURL(url: $url, first: 20) {
+    nodes { issue { id identifier state { type } team { key } } }
+  }
+}
+"""
+TEAM_QUERY = """
+query Team($key: String!) {
+  teams(filter: { key: { eq: $key } }, first: 1) {
+    nodes { id states(first: 50) { nodes { id type position } } }
+  }
+}
+"""
+LABELS_QUERY = """
+query Labels($names: [String!]!) {
+  issueLabels(filter: { name: { in: $names } }, first: 50) {
+    nodes { id name isGroup team { key } }
+  }
+}
+"""
+USERS_QUERY = 'query Users { users(first: 100) { nodes { id gitHubUserId } } }'
+PARENT_QUERY = """
+query Parent($id: String!) {
+  issue(id: $id) { id priority labels(first: 50) { nodes { id parent { name } } } }
+}
+"""
+CARD_QUERY = 'query Card($id: String!) { issue(id: $id) { id identifier } }'
+CREATE_MUTATION = """
+mutation Create($input: IssueCreateInput!) {
+  issueCreate(input: $input) { success issue { id identifier } }
+}
+"""
+ATTACH_MUTATION = """
+mutation Attach($input: AttachmentCreateInput!) {
+  attachmentCreate(input: $input) { success }
+}
+"""
+UPDATE_MUTATION = """
+mutation Update($id: String!, $input: IssueUpdateInput!) {
+  issueUpdate(id: $id, input: $input) { success }
+}
+"""
+
+Call = Callable[[str, Dict[str, Any]], Dict[str, Any]]
+
+
+class LinearError(RuntimeError):
+    pass
+
+
+def call_linear(query: str, variables: Dict[str, Any]) -> Dict[str, Any]:
+    request = Request(
+        API_URL,
+        data=json.dumps({'query': query, 'variables': variables}).encode(),
+        headers={'Content-Type': 'application/json', 'Authorization': os.environ['LINEAR_API_KEY']},
+    )
+    try:
+        with urlopen(request, timeout=30) as response:
+            result = json.load(response)
+    except HTTPError as error:
+        # 리니어는 잘못된 요청에 4xx와 함께 GraphQL 오류 본문을 줌
+        try:
+            result = json.load(error)
+        except ValueError:
+            result = {}
+        if not result.get('errors'):
+            raise LinearError(f'HTTP {error.code}') from error
+    if result.get('errors'):
+        raise LinearError('; '.join(error.get('message', '') for error in result['errors']))
+    return result['data']
+
+
+def card_title(issue_title: str) -> str:
+    """`[작업] `과 `[Type] #번호 - ` 접두사를 떼고 `[FE]`를 붙인다. 직접 쓴 말머리(`[홈]` 등)는 남긴다."""
+    prefixes = '|'.join(['작업', *sorted(VALID_TYPES)])
+    subject = re.sub(rf'^\[(?:{prefixes})\]\s*(?:#\d+\s*-\s*)?', '', issue_title, flags=re.IGNORECASE).strip()
+    return f'[{PART_LABEL}] {subject}' if subject else ''
+
+
+def parent_identifier(body: str) -> str:
+    """`BUN-14` 또는 카드 주소에서 카드 번호를 찾는다. 없거나 다른 값이면 ''."""
+    value = parse_form_field(body, '리니어 상위 카드 (선택)')
+    match = re.search(rf'(?<![A-Z0-9]){TEAM_KEY}-\d+', value.upper())
+    if value and not match:
+        print(f'::warning::리니어 상위 카드 칸에서 {TEAM_KEY}-번호를 찾지 못했습니다.')
+    return match.group(0) if match else ''
+
+
+def card_id(issue_url: str) -> str:
+    """이슈 주소마다 같은 카드 ID(UUID v4 모양). 링크를 붙이다 실패해 다시 실행해도 같은 카드를 씀."""
+    return str(UUID(bytes=hashlib.sha256(issue_url.encode()).digest()[:16], version=4))
+
+
+def find_assignee(call: Call, author_id: str) -> Optional[str]:
+    try:
+        users = call(USERS_QUERY, {})['users']['nodes']
+    except LinearError as error:
+        print(f'::warning::리니어 사용자를 읽지 못해 담당자 없이 만듭니다: {error}')
+        return None
+    return next((user['id'] for user in users if author_id and user['gitHubUserId'] == author_id), None)
+
+
+def find_unlinked_card(call: Call, issue_url: str) -> Optional[Dict[str, Any]]:
+    try:
+        return call(CARD_QUERY, {'id': card_id(issue_url)})['issue']
+    except LinearError:
+        # 없는 카드도 오류로 옴. 다른 오류면 이어지는 카드 생성에서 드러남
+        return None
+
+
+def find_cards(call: Call, issue_url: str) -> List[Dict[str, Any]]:
+    nodes = call(CARDS_QUERY, {'url': issue_url})['attachmentsForURL']['nodes']
+    cards = {node['issue']['id']: node['issue'] for node in nodes if node['issue']['team']['key'] == TEAM_KEY}
+    return list(cards.values())
+
+
+def find_team(call: Call) -> Dict[str, Any]:
+    teams = call(TEAM_QUERY, {'key': TEAM_KEY})['teams']['nodes']
+    if not teams:
+        raise LinearError(f'리니어 팀 {TEAM_KEY}를 찾지 못했습니다.')
+    return teams[0]
+
+
+def find_parent(call: Call, body: str) -> Optional[Dict[str, Any]]:
+    identifier = parent_identifier(body)
+    if not identifier:
+        return None
+    try:
+        return call(PARENT_QUERY, {'id': identifier})['issue']
+    except LinearError as error:
+        # 상위 카드 번호를 잘못 적어도 카드는 만듦
+        print(f'::warning::상위 카드 {identifier}를 찾지 못해 상위 없이 만듭니다: {error}')
+        return None
+
+
+def create_card(call: Call, env: Dict[str, str]) -> None:
+    title = card_title(env['ISSUE_TITLE'])
+    branch_type = form_type(env['ISSUE_BODY'])
+    if not title or not branch_type:
+        print('이슈 폼으로 만든 이슈가 아니라 카드를 만들지 않습니다.')
+        return
+    # 다시 실행해도 카드를 두 장 만들지 않음
+    if find_cards(call, env['ISSUE_URL']):
+        print('이미 연결된 카드가 있습니다.')
+        return
+    created = find_unlinked_card(call, env['ISSUE_URL']) or issue_create(call, env, title, branch_type)
+    # attachmentLinkGitHubIssue는 제목까지 맞추는 동기화로 이어질 수 있어 단순 링크로 붙임
+    call(
+        ATTACH_MUTATION,
+        {
+            'input': {
+                'issueId': created['id'],
+                'url': env['ISSUE_URL'],
+                'title': f"GitHub 이슈 #{env['ISSUE_NUMBER']}",
+            }
+        },
+    )
+    print(f"{created['identifier']} 카드를 만들었습니다.")
+
+
+def issue_create(call: Call, env: Dict[str, str], title: str, branch_type: str) -> Dict[str, Any]:
+    names = [PART_LABEL, KIND_LABELS.get(branch_type, DEFAULT_KIND_LABEL)]
+    labels = {
+        label['name']: label['id']
+        for label in call(LABELS_QUERY, {'names': names})['issueLabels']['nodes']
+        if not label['isGroup'] and (label['team'] or {'key': TEAM_KEY})['key'] == TEAM_KEY
+    }
+    for name in names:
+        if name not in labels:
+            print(f'::warning::리니어에 {name} 라벨이 없어 붙이지 않습니다.')
+
+    card: Dict[str, Any] = {
+        'id': card_id(env['ISSUE_URL']),
+        'teamId': find_team(call)['id'],
+        'title': title,
+        'description': f"GitHub 이슈: {env['ISSUE_URL']}",
+        'labelIds': list(labels.values()),
+    }
+    assignee = find_assignee(call, env['ISSUE_AUTHOR_ID'])
+    if assignee:
+        card['assigneeId'] = assignee
+    parent = find_parent(call, env['ISSUE_BODY'])
+    if parent:
+        card['parentId'] = parent['id']
+        card['priority'] = parent['priority']
+        card['labelIds'] += [
+            label['id']
+            for label in parent['labels']['nodes']
+            if (label['parent'] or {}).get('name') in INHERITED_GROUPS
+        ]
+
+    return call(CREATE_MUTATION, {'input': card})['issueCreate']['issue']
+
+
+def move_cards(call: Call, env: Dict[str, str]) -> None:
+    reopened = env['ISSUE_ACTION'] == 'reopened'
+    if reopened:
+        target = 'unstarted'
+    else:
+        target = 'canceled' if env['ISSUE_STATE_REASON'] in ('not_planned', 'duplicate') else 'completed'
+
+    # 이미 닫힌 카드를 다시 닫거나, 진행 중인 카드를 Todo로 되돌리지 않음
+    cards = [
+        card for card in find_cards(call, env['ISSUE_URL']) if (card['state']['type'] in CLOSED_TYPES) == reopened
+    ]
+    if not cards:
+        print('상태를 바꿀 카드가 없습니다.')
+        return
+    states = [state for state in find_team(call)['states']['nodes'] if state['type'] == target]
+    if not states:
+        raise LinearError(f'리니어에 {target} 상태가 없습니다.')
+    state_id = min(states, key=lambda state: state['position'])['id']
+    for card in cards:
+        call(UPDATE_MUTATION, {'id': card['id'], 'input': {'stateId': state_id}})
+        print(f"{card['identifier']} 카드를 {target} 상태로 바꿨습니다.")
+
+
+def main() -> None:
+    if not os.environ.get('LINEAR_API_KEY'):
+        print('LINEAR_API_KEY가 없어 건너뜁니다.')
+        return
+    keys = ('ACTION', 'TITLE', 'NUMBER', 'BODY', 'URL', 'AUTHOR_ID', 'STATE_REASON')
+    env = {f'ISSUE_{key}': os.environ.get(f'ISSUE_{key}', '') for key in keys}
+    if env['ISSUE_ACTION'] == 'opened':
+        create_card(call_linear, env)
+    else:
+        move_cards(call_linear, env)
+
+
+if __name__ == '__main__':
+    main()
