@@ -24,6 +24,7 @@
 - 도구별 adapter는 공통 문서의 내용을 복제하지 않는다.
 - workspace의 `CLAUDE.md`는 local `AGENTS.md`만 import한다. root `CLAUDE.md`와 상위 규칙은 Claude Code의 계층적 로드에 맡긴다.
 - 새 guide·flow·template·skill은 그것을 읽을 문서나 스킬에 같은 변경에서 연결한다. 어디서도 가리키지 않으면 `pnpm check:agent-docs`가 실패한다.
+- 매 대화에 읽히는 `AGENTS.md`와 `docs/agent/bootstrap.md`에 규칙을 넣을 때는 필요가 줄어든 내용을 같은 변경에서 빼거나 옮긴다. 특정 작업에만 필요한 규칙은 해당 스킬이나 문서에 둔다.
 - skill은 반복되는 실제 작업에만 추가하고, 일반 규칙은 `docs/`에 둔다.
 - 반복되는 구조·라이브러리·운영 결정만 `docs/decisions/records/`에 기록한다.
 - 단순 질문에는 Tier 1과 Tier 2를 불필요하게 전부 읽지 않는다.
