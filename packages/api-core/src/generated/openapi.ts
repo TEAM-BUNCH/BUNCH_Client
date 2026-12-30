@@ -596,22 +596,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  '/api/v1/bunches/{bunchId}/photos': {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get: operations['list_1'];
-    put?: never;
-    post: operations['upload'];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   '/api/v1/bunches/{bunchId}/photos/presign': {
     parameters: {
       query?: never;
@@ -811,7 +795,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations['list_2'];
+    get: operations['list_1'];
     put?: never;
     post: operations['create_2'];
     delete?: never;
@@ -1067,7 +1051,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations['list_3'];
+    get: operations['list_2'];
     put?: never;
     post: operations['create_3'];
     delete?: never;
@@ -1227,7 +1211,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations['list_4'];
+    get: operations['list_3'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1339,7 +1323,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations['list_5'];
+    get: operations['list_4'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1531,7 +1515,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get: operations['list_6'];
+    get: operations['list_5'];
     put?: never;
     post?: never;
     delete?: never;
@@ -1580,6 +1564,22 @@ export interface paths {
       cookie?: never;
     };
     get: operations['bundle_1'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/bunches/{bunchId}/photos': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get: operations['list_6'];
     put?: never;
     post?: never;
     delete?: never;
@@ -2766,29 +2766,6 @@ export interface components {
       second?: number;
       /** Format: int32 */
       nano?: number;
-    };
-    PhotoUploadRequest: {
-      /** Format: uuid */
-      uploadBatchId: string;
-      /** Format: date */
-      capturedDate?: string;
-      capturedTime?: components['schemas']['LocalTime'];
-      originalFileHash?: string;
-      capturedUtcOffset?: string;
-      sourceType?: string;
-      capturedMillis?: string;
-      deviceModel?: string;
-    };
-    ApiResponsePhotoUploadResponse: {
-      success: boolean;
-      data?: components['schemas']['PhotoUploadResponse'];
-      error?: components['schemas']['ApiError'];
-    };
-    PhotoUploadResponse: {
-      /** Format: int64 */
-      photoId: number;
-      /** @enum {string} */
-      result: 'STORED' | 'MERGED' | 'ALREADY_UPLOADED';
     };
     PhotoPresignRequest: {
       /** Format: uuid */
@@ -5899,62 +5876,6 @@ export interface operations {
       };
     };
   };
-  list_1: {
-    parameters: {
-      query?: {
-        memberId?: number;
-        cursor?: string;
-        size?: number;
-      };
-      header?: never;
-      path: {
-        bunchId: number;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          '*/*': components['schemas']['ApiResponsePhotoListResponse'];
-        };
-      };
-    };
-  };
-  upload: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        bunchId: number;
-      };
-      cookie?: never;
-    };
-    requestBody?: {
-      content: {
-        'multipart/form-data': {
-          /** Format: binary */
-          photo: string;
-          request?: components['schemas']['PhotoUploadRequest'];
-        };
-      };
-    };
-    responses: {
-      /** @description OK */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          '*/*': components['schemas']['ApiResponsePhotoUploadResponse'];
-        };
-      };
-    };
-  };
   presign: {
     parameters: {
       query?: never;
@@ -6267,7 +6188,7 @@ export interface operations {
       };
     };
   };
-  list_2: {
+  list_1: {
     parameters: {
       query: {
         status: 'DRAFT' | 'PUBLISHED';
@@ -6703,7 +6624,7 @@ export interface operations {
       };
     };
   };
-  list_3: {
+  list_2: {
     parameters: {
       query?: {
         status?: 'ALL' | 'LIVE' | 'SCHEDULED' | 'DRAFT' | 'ENDED';
@@ -6989,7 +6910,7 @@ export interface operations {
       };
     };
   };
-  list_4: {
+  list_3: {
     parameters: {
       query?: {
         memberId?: number;
@@ -7137,7 +7058,7 @@ export interface operations {
       };
     };
   };
-  list_5: {
+  list_4: {
     parameters: {
       query?: never;
       header?: never;
@@ -7436,7 +7357,7 @@ export interface operations {
       };
     };
   };
-  list_6: {
+  list_5: {
     parameters: {
       query?: never;
       header?: never;
@@ -7525,6 +7446,32 @@ export interface operations {
         };
         content: {
           '*/*': components['schemas']['ApiResponseBunchPublicBundleDetail'];
+        };
+      };
+    };
+  };
+  list_6: {
+    parameters: {
+      query?: {
+        memberId?: number;
+        cursor?: string;
+        size?: number;
+      };
+      header?: never;
+      path: {
+        bunchId: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description OK */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          '*/*': components['schemas']['ApiResponsePhotoListResponse'];
         };
       };
     };
