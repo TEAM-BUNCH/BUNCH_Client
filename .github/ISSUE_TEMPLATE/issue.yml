@@ -45,6 +45,15 @@ body:
     validations:
       required: false
 
+  - type: input
+    id: linear-parent
+    attributes:
+      label: 리니어 상위 카드 (선택)
+      description: 이 작업이 속한 리니어 카드 번호를 입력하면 그 카드 아래에 만들고 스프린트·트랙 라벨과 우선순위를 가져옵니다. 비우면 상위 카드 없이 만듭니다.
+      placeholder: BUN-14
+    validations:
+      required: false
+
   - type: textarea
     id: description
     attributes:
