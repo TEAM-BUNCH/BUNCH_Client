@@ -27,10 +27,14 @@ class FakeLinear:
 
     def __call__(self, query, variables):
         if query == linear_card.CARDS_QUERY:
+            self.queried_url = variables['url']
             return {'attachmentsForURL': {'nodes': [{'issue': card} for card in self.cards]}}
         if query == linear_card.TEAM_QUERY:
-            states = [('done2', 'completed', 5), ('done', 'completed', 3), ('cancel', 'canceled', 4), ('todo', 'unstarted', 1)]
-            nodes = [{'id': id, 'type': type, 'position': position} for id, type, position in states]
+            states = [
+                ('done2', 'completed', 5), ('done', 'completed', 3), ('cancel', 'canceled', 4), ('todo', 'unstarted', 1),
+                ('In Review', 'started', 1), ('In Progress', 'started', 2),
+            ]
+            nodes = [{'id': id, 'name': id, 'type': type, 'position': position} for id, type, position in states]
             return {'teams': {'nodes': [{'id': 'team', 'states': {'nodes': nodes}}]}}
         if query == linear_card.LABELS_QUERY:
             nodes = self.labels if self.labels is not None else [{'id': f'label-{name}', 'name': name, 'isGroup': False, 'team': None} for name in variables['names']]
@@ -56,7 +60,8 @@ class FakeLinear:
 def run(function, linear, **values):
     env = {
         'ISSUE_ACTION': 'opened', 'ISSUE_TITLE': '[작업] 새 기능', 'ISSUE_NUMBER': '42', 'ISSUE_BODY': issue_body(),
-        'ISSUE_URL': URL, 'ISSUE_AUTHOR_ID': '7', 'ISSUE_STATE_REASON': '', **values,
+        'ISSUE_URL': URL, 'ISSUE_AUTHOR_ID': '7', 'ISSUE_STATE_REASON': '',
+        'REPOSITORY_URL': 'https://github.com/TEAM-BUNCH/BUNCH_Client', 'BRANCH_NAME': '', **values,
     }
     output = StringIO()
     with redirect_stdout(output):
@@ -106,6 +111,7 @@ class LinearCardTests(unittest.TestCase):
         run(create_card, linear)
         card_input = linear.sent[0][1]['input']
         self.assertEqual(card_input['title'], '[FE] 새 기능')
+        self.assertEqual(card_input['stateId'], 'todo')
         self.assertEqual(card_input['assigneeId'], 'me')
         self.assertNotIn('parentId', card_input)
         self.assertEqual(linear.sent[1][1]['input'], {'issueId': 'card', 'url': URL, 'title': 'GitHub 이슈 #42'})
@@ -182,6 +188,24 @@ class LinearCardTests(unittest.TestCase):
                 linear = FakeLinear([card(state)])
                 run(move_cards, linear, ISSUE_ACTION=action, ISSUE_STATE_REASON=reason)
                 self.assertEqual(linear.sent, [(linear_card.UPDATE_MUTATION, {'id': 'card', 'input': {'stateId': expected}})])
+
+    def test_pull_request_starts_card_of_branch_issue(self):
+        for state in ('backlog', 'unstarted'):
+            with self.subTest(state=state):
+                linear = FakeLinear([card(state)])
+                run(move_cards, linear, ISSUE_ACTION='pr_opened', ISSUE_URL='', BRANCH_NAME='42-feat/page-shell')
+                self.assertEqual(linear.queried_url, URL)
+                self.assertEqual(linear.sent[0][1]['input'], {'stateId': 'In Progress'})
+
+    def test_pull_request_keeps_started_or_unrelated_card(self):
+        for branch, state in [
+            ('42-feat/page-shell', 'started'), ('42-feat/page-shell', 'completed'),
+            ('develop', 'backlog'), ('dependabot/npm-42', 'backlog'),
+        ]:
+            with self.subTest(branch=branch, state=state):
+                linear = FakeLinear([card(state)])
+                run(move_cards, linear, ISSUE_ACTION='pr_opened', ISSUE_URL='', BRANCH_NAME=branch)
+                self.assertEqual(linear.sent, [])
 
     def test_settled_or_other_team_card_is_kept(self):
         for action, cards in [

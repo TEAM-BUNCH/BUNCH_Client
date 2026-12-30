@@ -2,9 +2,10 @@
 
 환경변수:
   LINEAR_API_KEY — 리니어 개인 API 키(읽기, 이슈 생성·수정)
-  ISSUE_ACTION — opened, closed 또는 reopened
+  ISSUE_ACTION — opened, closed, reopened 또는 pr_opened
   ISSUE_TITLE, ISSUE_NUMBER, ISSUE_BODY, ISSUE_URL, ISSUE_AUTHOR_ID — GitHub 이슈 값
   ISSUE_STATE_REASON — closed일 때 completed, not_planned 또는 duplicate
+  REPOSITORY_URL, BRANCH_NAME — pr_opened일 때 저장소 주소와 PR 브랜치(`42-feat/page-shell`)
 """
 
 import hashlib
@@ -26,6 +27,9 @@ KIND_LABELS = {'feat': 'Feature', 'fix': 'Bug', 'hotfix': 'Bug'}
 DEFAULT_KIND_LABEL = 'Improvement'
 # 상위 카드에서 그대로 가져올 라벨 그룹(파트·종류는 이슈 기준으로 붙임)
 INHERITED_GROUPS = {'스프린트', '트랙'}
+# In Review도 started라 이름으로 고름
+STARTED_STATE = 'In Progress'
+NOT_STARTED_TYPES = {'triage', 'backlog', 'unstarted'}
 CLOSED_TYPES = {'completed', 'canceled', 'duplicate'}
 
 CARDS_QUERY = """
@@ -38,7 +42,7 @@ query Cards($url: String!) {
 TEAM_QUERY = """
 query Team($key: String!) {
   teams(filter: { key: { eq: $key } }, first: 1) {
-    nodes { id states(first: 50) { nodes { id type position } } }
+    nodes { id states(first: 50) { nodes { id name type position } } }
   }
 }
 """
@@ -152,6 +156,17 @@ def find_team(call: Call) -> Dict[str, Any]:
     return teams[0]
 
 
+def state_id(team: Dict[str, Any], target: str) -> str:
+    states = [
+        state
+        for state in team['states']['nodes']
+        if state['type'] == target and (target != 'started' or state['name'] == STARTED_STATE)
+    ]
+    if not states:
+        raise LinearError(f'리니어에 {target} 상태가 없습니다.')
+    return min(states, key=lambda state: state['position'])['id']
+
+
 def find_parent(call: Call, body: str) -> Optional[Dict[str, Any]]:
     identifier = parent_identifier(body)
     if not identifier:
@@ -200,9 +215,12 @@ def issue_create(call: Call, env: Dict[str, str], title: str, branch_type: str) 
         if name not in labels:
             print(f'::warning::리니어에 {name} 라벨이 없어 붙이지 않습니다.')
 
+    team = find_team(call)
     card: Dict[str, Any] = {
         'id': card_id(env['ISSUE_URL']),
-        'teamId': find_team(call)['id'],
+        'teamId': team['id'],
+        # 이슈를 올렸으면 하기로 정한 일이라 Backlog 대신 Todo
+        'stateId': state_id(team, 'unstarted'),
         'title': title,
         'description': f"GitHub 이슈: {env['ISSUE_URL']}",
         'labelIds': list(labels.values()),
@@ -223,26 +241,31 @@ def issue_create(call: Call, env: Dict[str, str], title: str, branch_type: str) 
     return call(CREATE_MUTATION, {'input': card})['issueCreate']['issue']
 
 
+def pull_request_issue_url(env: Dict[str, str]) -> str:
+    """작업 브랜치 앞의 번호로 이슈 주소를 만든다. 번호가 없으면(릴리스·자동 PR) ''."""
+    match = re.match(r'(\d+)-[a-z]+/', env['BRANCH_NAME'])
+    return f"{env['REPOSITORY_URL']}/issues/{match.group(1)}" if match else ''
+
+
 def move_cards(call: Call, env: Dict[str, str]) -> None:
-    reopened = env['ISSUE_ACTION'] == 'reopened'
-    if reopened:
-        target = 'unstarted'
+    action = env['ISSUE_ACTION']
+    issue_url = env['ISSUE_URL']
+    # 이미 그 단계이거나 더 나아간 카드는 되돌리지 않도록 옮길 수 있는 상태만 고름
+    if action == 'pr_opened':
+        issue_url, target, movable = pull_request_issue_url(env), 'started', NOT_STARTED_TYPES
+    elif action == 'reopened':
+        target, movable = 'unstarted', CLOSED_TYPES
     else:
         target = 'canceled' if env['ISSUE_STATE_REASON'] in ('not_planned', 'duplicate') else 'completed'
+        movable = NOT_STARTED_TYPES | {'started'}
 
-    # 이미 닫힌 카드를 다시 닫거나, 진행 중인 카드를 Todo로 되돌리지 않음
-    cards = [
-        card for card in find_cards(call, env['ISSUE_URL']) if (card['state']['type'] in CLOSED_TYPES) == reopened
-    ]
+    cards = [card for card in find_cards(call, issue_url) if card['state']['type'] in movable] if issue_url else []
     if not cards:
         print('상태를 바꿀 카드가 없습니다.')
         return
-    states = [state for state in find_team(call)['states']['nodes'] if state['type'] == target]
-    if not states:
-        raise LinearError(f'리니어에 {target} 상태가 없습니다.')
-    state_id = min(states, key=lambda state: state['position'])['id']
+    target_id = state_id(find_team(call), target)
     for card in cards:
-        call(UPDATE_MUTATION, {'id': card['id'], 'input': {'stateId': state_id}})
+        call(UPDATE_MUTATION, {'id': card['id'], 'input': {'stateId': target_id}})
         print(f"{card['identifier']} 카드를 {target} 상태로 바꿨습니다.")
 
 
@@ -251,7 +274,8 @@ def main() -> None:
         print('LINEAR_API_KEY가 없어 건너뜁니다.')
         return
     keys = ('ACTION', 'TITLE', 'NUMBER', 'BODY', 'URL', 'AUTHOR_ID', 'STATE_REASON')
-    env = {f'ISSUE_{key}': os.environ.get(f'ISSUE_{key}', '') for key in keys}
+    names = [f'ISSUE_{key}' for key in keys] + ['REPOSITORY_URL', 'BRANCH_NAME']
+    env = {name: os.environ.get(name, '') for name in names}
     if env['ISSUE_ACTION'] == 'opened':
         create_card(call_linear, env)
     else:

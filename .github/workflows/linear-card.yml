@@ -3,24 +3,33 @@ name: Linear Card
 on:
   issues:
     types: [opened, closed, reopened]
+  pull_request:
+    types: [opened, reopened]
 
 permissions:
   contents: read
 
-# 열자마자 닫아도 카드를 만든 뒤 상태를 바꾸도록 이슈마다 차례로 실행
+# 열자마자 닫아도 카드를 만든 뒤 상태를 바꾸도록 이슈·PR마다 차례로 실행
 concurrency:
-  group: linear-card-${{ github.event.issue.number }}
+  group: linear-card-${{ github.event.issue.number || github.event.pull_request.number }}
   cancel-in-progress: false
 
 jobs:
   # create-work-branch.yml과 나눠 두어 리니어 오류가 브랜치 생성을 막지 않음
   sync:
-    if: github.event.issue.user.type != 'Bot'
+    # PR은 이 저장소의 브랜치만(fork에는 secret이 없음). 봇이 올린 AI 작업 PR도 카드를 옮기되 dependabot은 제외
+    if: >-
+      (github.event_name == 'issues' && github.event.issue.user.type != 'Bot') ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       # 공개 저장소라 누구나 이슈를 열 수 있어, 쓰기 권한이 있는 사람이 연 이슈만 카드로 만듦
+      # PR은 이 저장소에 push된 브랜치만 오고 카드를 진행 중으로 옮기기만 하므로 건너뜀
       - id: permission
+        if: github.event_name == 'issues'
         env:
           GH_TOKEN: ${{ github.token }}
           AUTHOR: ${{ github.event.issue.user.login }}
@@ -32,20 +41,22 @@ jobs:
           esac
 
       - uses: actions/checkout@v7
-        if: steps.permission.outputs.allowed == 'true'
+        if: github.event_name == 'pull_request' || steps.permission.outputs.allowed == 'true'
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
       - name: Sync Linear card
-        if: steps.permission.outputs.allowed == 'true'
+        if: github.event_name == 'pull_request' || steps.permission.outputs.allowed == 'true'
         env:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
-          ISSUE_ACTION: ${{ github.event.action }}
+          ISSUE_ACTION: ${{ github.event_name == 'pull_request' && 'pr_opened' || github.event.action }}
           ISSUE_TITLE: ${{ github.event.issue.title }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           ISSUE_BODY: ${{ github.event.issue.body }}
           ISSUE_URL: ${{ github.event.issue.html_url }}
           ISSUE_AUTHOR_ID: ${{ github.event.issue.user.id }}
           ISSUE_STATE_REASON: ${{ github.event.issue.state_reason }}
+          REPOSITORY_URL: ${{ github.event.repository.html_url }}
+          BRANCH_NAME: ${{ github.event.pull_request.head.ref }}
         run: python3 .github/scripts/linear_card.py
