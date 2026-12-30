@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRef } from 'react';
 import type { PhotoBoxPreview } from '@/shared/lib/photos/preview';
+import { CurrentBunchGate } from '@/features/bunch-home/components';
 import { useBunchSwitcher } from '@/features/bunch-home/hooks/useBunchSwitcher';
 import { useBundleEntryCheck } from '@/features/bundle/hooks/useBundleEntryCheck';
 import { startFromPhotoBox } from '@/features/bundle/lib/photoBoxEntry';
@@ -28,12 +29,14 @@ export function PhotosRoute({ preview }: PhotosRouteProps) {
   const checkBundleEntry = useBundleEntryCheck();
   return (
     <div ref={screenRef} className="contents">
-      <PhotoBox
-        preview={preview}
-        bunchSwitcher={switcher}
-        checkBundleEntry={checkBundleEntry}
-        startBundle={startFromPhotoBox}
-      />
+      <CurrentBunchGate>
+        <PhotoBox
+          preview={preview}
+          bunchSwitcher={switcher}
+          checkBundleEntry={checkBundleEntry}
+          startBundle={startFromPhotoBox}
+        />
+      </CurrentBunchGate>
     </div>
   );
 }

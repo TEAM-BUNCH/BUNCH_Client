@@ -1,5 +1,6 @@
 'use client';
 
+import { CurrentBunchGate } from '@/features/bunch-home/components';
 import { BUNCH_HOME_PATHS } from '@/features/bunch-home/constants/paths';
 import { usePrefetchOtherBunchHome } from '@/features/bunch-home/queries/otherBunch';
 import { Feed } from '@/features/feed/components';
@@ -14,5 +15,9 @@ const links = {
 export function FeedRoute() {
   // 번들 상세가 쓰는 번치 이름(번치 홈 응답)을 미리 받음. 상세 route와 같은 query
   const prefetchBunch = usePrefetchOtherBunchHome();
-  return <Feed links={links} prefetchBunch={prefetchBunch} />;
+  return (
+    <CurrentBunchGate>
+      <Feed links={links} prefetchBunch={prefetchBunch} />
+    </CurrentBunchGate>
+  );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { BunchHome } from '@/features/bunch-home/components';
+import { BunchHome, CurrentBunchGate } from '@/features/bunch-home/components';
 import { usePrefetchOtherBunchHome } from '@/features/bunch-home/queries/otherBunch';
 import { usePrefetchPinnedPlaces } from '@/features/bunch-places/queries/pinnedPlaces';
 import { rememberGridBundlePreview } from '@/features/feed/lib/bundlePreview';
@@ -19,11 +19,13 @@ export function BunchHomeRoute({ initialTab }: { initialTab: 'completed' | 'draf
       prefetchBunch(bunchId, viewerId).catch(() => undefined),
     ]);
   return (
-    <BunchHome
-      initialTab={initialTab}
-      prefetchBundle={prefetchBundle}
-      rememberPreview={rememberGridBundlePreview}
-      prefetchPlaces={prefetchPlaces}
-    />
+    <CurrentBunchGate>
+      <BunchHome
+        initialTab={initialTab}
+        prefetchBundle={prefetchBundle}
+        rememberPreview={rememberGridBundlePreview}
+        prefetchPlaces={prefetchPlaces}
+      />
+    </CurrentBunchGate>
   );
 }

@@ -47,6 +47,24 @@ describe('createBrowserApi', () => {
     expect(onMemberSuspended).toHaveBeenCalledTimes(1);
   });
 
+  it('403 BUNCH_012는 회원이 아니라 번치 이용 제한으로 알린다', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(json({ data: null, error: { code: 'BUNCH_012' } }, 403)),
+    );
+    const onMemberSuspended = vi.fn();
+    const onBunchSuspended = vi.fn();
+    const api = createBrowserApi({
+      baseUrl: 'https://app.example.com/api/',
+      onMemberSuspended,
+      onBunchSuspended,
+    });
+
+    await expect(api.get('bunches/1/photos').json()).rejects.toThrow();
+    expect(onBunchSuspended).toHaveBeenCalledTimes(1);
+    expect(onMemberSuspended).not.toHaveBeenCalled();
+  });
+
   it('다른 403은 이용 제한으로 알리지 않는다', async () => {
     vi.stubGlobal(
       'fetch',

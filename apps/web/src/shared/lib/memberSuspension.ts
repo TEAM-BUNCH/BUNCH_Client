@@ -1,5 +1,5 @@
 import { isApiError } from '@app/api-core';
-import { MEMBER_SUSPENDED_CODE } from '../api/sessionCodes';
+import { BUNCH_SUSPENDED_CODE, MEMBER_SUSPENDED_CODE } from '../api/sessionCodes';
 import { createListeners } from './listeners';
 
 /** 이용 제한 거절(403 `USER_008`)로 끝난 요청의 오류인지 */
@@ -34,3 +34,13 @@ export const memberSuspension = {
     emit();
   },
 };
+
+/** 이용 제한된 번치라 거절된(403 `BUNCH_012`) 요청의 오류인지 */
+export const isBunchSuspendedError = (error: unknown) =>
+  isApiError(error) && error.status === 403 && error.code === BUNCH_SUSPENDED_CODE;
+
+/**
+ * 이용 제한된 번치라 요청이 거절됐다는 신호(기능명세서 5.2.6). 요청 클라이언트가 알리고 탭 화면이 받음
+ * 응답에 번치 ID가 없어, 받는 쪽이 소속 번치 목록을 다시 받아 지금 번치인지 판단
+ */
+export const bunchSuspension = createListeners();
