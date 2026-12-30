@@ -1,6 +1,6 @@
 // 번치 스팟 요청 함수(기능명세 9.4). 백엔드 확인 대기 항목은 spots.spec.md 「API 계약」
 
-import type { operations } from '@app/api-core/generated';
+import type { paths } from '@app/api-core/generated';
 import { fitPhoto } from '@/lib/photo';
 import type {
   SpotDetail,
@@ -15,7 +15,8 @@ import { toSpotDetail, toSpotRequest, toSpotRow } from './mappers';
 import { emptySchema, savedSpotSchema, spotDetailSchema, spotListSchema } from './schemas';
 
 // 서버 query 값은 생성 타입에서(Swagger enum이 바뀌면 typecheck가 잡음)
-type ListQuery = NonNullable<operations['list_3']['parameters']['query']>;
+// operations의 `list_3` 같은 번호는 다른 API가 늘거나 줄면 바뀌므로 주소로 찾음
+type ListQuery = NonNullable<paths['/api/v1/admin/spots']['get']['parameters']['query']>;
 
 const TAB_TO_SERVER: Record<SpotTab, NonNullable<ListQuery['status']>> = {
   all: 'ALL',
