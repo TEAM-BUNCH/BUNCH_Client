@@ -9,7 +9,7 @@ import { viewerBunchId } from './follows';
 import { kokResponse } from './koks';
 
 // 피드 광고 조회·콕·숨기기(명세 024·022·023)·노출·사진 클릭 기록(#730)·좋아요(#871). 콕 취소는 번들 장소와 같은 `DELETE /pinned-places/{pinId}`
-// 좋아요는 서버 API가 없어 번들 좋아요(명세 011·012)와 같은 모양으로 둔 가짜 경로(실서버 확인 전)
+// 좋아요 응답은 Swagger `AdvertisementLikeResponse`(번들 좋아요와 달리 currentBunchId 없음)
 
 const adOf = (value: Parameters<typeof toWireId>[0]) => {
   const id = toWireId(value);
@@ -86,7 +86,6 @@ export const advertisementHandlers = [
       }));
       return ok({
         advertisementId: ad.id,
-        currentBunchId: viewer,
         ...adLikeOf(mockDb.get(), viewer, ad.id),
       });
     }),
