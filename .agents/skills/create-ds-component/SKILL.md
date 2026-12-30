@@ -20,7 +20,7 @@ description: 저장소 generator, test, Storybook story, 생성 export 검증으
 4. token·기존 primitive를 조합하고, 임의 색상·spacing·새 styling 규칙을 추가하지 않는다.
 5. props, variant, size, disabled·loading·error 상태를 명시적 타입으로 제한한다.
 6. accessible name, keyboard/focus, semantic HTML, ref와 className 확장 정책을 확인한다.
-7. story는 지원 variant·상태를 드러내고 test는 사용자 관찰 동작을 검증한다.
+7. story는 지원 variant·상태를 드러내고 test는 `gen-tests` 기준으로 사용자 관찰 동작을 검증한다.
 
 ## 완료·출력
 

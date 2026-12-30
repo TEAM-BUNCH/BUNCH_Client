@@ -20,6 +20,14 @@ description: 명확한 소유 경계와 집중 테스트를 갖춘 앱 공용 Re
 4. 접근 가능한 name, keyboard 동작, focus, disabled·error 상태와 className·ref forwarding 필요성을 확인한다.
 5. interactive 또는 분기 있는 컴포넌트는 가까이에 동작 중심 test를 둔다.
 
+## 이어지는 스킬과 템플릿
+
+해당하는 것만 읽는다.
+
+- `docs/workflows/spec-writing.md`의 "작성 시점"에 해당하면 구현 전에 `.agents/templates/component.spec.md`로 spec 초안
+- 로직을 hook으로 뺄 때 `.agents/guides/hook.md`
+- 상호작용·분기 test는 `gen-tests`
+
 ## 완료·출력
 
 - 소유 앱, public import 위치, props 계약, 지원 상태, 검증 결과를 적는다.

@@ -57,6 +57,7 @@
 
 - [AI Agent 활용 가이드](./agent/overview.md)
 - [Agent Bootstrap](./agent/bootstrap.md)
+- [전용 에이전트 호출](./agent/agent-calls.md)
 - [Agent Maintenance](./agent/maintenance.md)
 - [Serena MCP](./agent/serena-mcp.md)
 - [Agent Browser MCP](./agent/agent-browser-mcp.md)

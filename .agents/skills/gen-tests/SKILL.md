@@ -13,7 +13,7 @@ description: 관찰 가능한 component, hook, API boundary, utility 동작을 �
 
 - 대상 source 전체와 export·사용처를 읽는다.
 - 수정 전 동작, 새로 보장할 동작, regression 위험, 외부 경계를 구분한다.
-- 가까운 test와 app의 `vitest.setup.ts`, `docs/workflows/testing.md`를 읽는다.
+- 가까운 test와 app의 `vitest.setup.ts`, `docs/workflows/testing.md`, `.agents/guides/testing.md`를 읽는다.
 
 ## 테스트 층 선택
 

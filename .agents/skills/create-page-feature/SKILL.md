@@ -65,6 +65,17 @@ route, 권한, 완료 이동, API 계약이 모호하면 route scaffold만 만�
 6. responsive·a11y pass를 수행한다: 390px, 긴 텍스트, overflow, keyboard, focus, heading 구조, accessible name, error announcement.
 7. params/search, route ownership, data dependencies가 문서화되어 있으면 spec을 함께 갱신한다.
 
+## 이어지는 스킬과 템플릿
+
+해당하는 것만 읽는다.
+
+- `docs/workflows/spec-writing.md`의 "작성 시점"에 해당하면 구현 전에 `.agents/templates/page.spec.md`로 spec 초안
+- web에 새 route나 새 진입 경로가 생기면 `docs/architecture/motion.md`를 읽고 `apps/web/src/app/(app)/AppTransitions.tsx`에 전환 규칙을 확인. 규칙이 없으면 화면이 애니메이션 없이 바뀜
+- 폼·제출은 `implement-form-flow`, 서버 상태는 `integrate-api`
+- 앱 안에서 재사용할 UI는 `create-app-component`
+- 로직을 hook으로 뺄 때 `.agents/guides/hook.md`
+- 화면 상태 test는 `gen-tests`, 여러 화면을 지나는 흐름은 `plan-e2e`
+
 ## 완료 기준
 
 - 직접 URL 진입, params/search 변경, 권한 redirect, layout 영향이 확인됐다.

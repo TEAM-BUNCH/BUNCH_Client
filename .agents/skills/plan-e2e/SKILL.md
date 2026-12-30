@@ -29,6 +29,8 @@ unit/component test로 증명하기 어려운 navigation, route guard, 인증, m
 - browser·port·base URL은 root Playwright config와 app script에 맞춘다.
 - screenshot 비교는 viewport, browser, font, data, animation을 통제할 수 있을 때만 도입한다.
 
+Playwright 설정, smoke spec, 앱 실행 방식을 바꿨으면 `verify-e2e-smoke`로 확인한다.
+
 ## 완료 기준
 
 실행 command, 환경 전제, 성공 assertion, 제외한 흐름, artifact·flaky 위험을 함께 보고한다. 존재하지 않는 backend fixture·운영 credential을 가정하지 않는다.

@@ -1,0 +1,64 @@
+name: Linear Card
+
+on:
+  issues:
+    types: [opened, closed, reopened]
+  pull_request:
+    types: [opened, reopened]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+# 이슈·PR마다 하나씩 실행. 시작 순서가 바뀌거나 이슈와 PR 실행이 겹칠 수 있어 스크립트가 지금 GitHub 상태를 다시 읽음
+concurrency:
+  group: linear-card-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  # create-work-branch.yml과 나눠 두어 리니어 오류가 브랜치 생성을 막지 않음
+  sync:
+    # PR은 이 저장소의 브랜치만(fork에는 secret이 없음). 봇이 올린 AI 작업 PR도 카드를 옮기되 dependabot은 제외
+    if: >-
+      (github.event_name == 'issues' && github.event.issue.user.type != 'Bot') ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # 공개 저장소라 누구나 이슈를 열 수 있어, 쓰기 권한이 있는 사람이 연 이슈만 카드로 만듦
+      # PR은 이 저장소에 push된 브랜치만 오고 이미 닫힌 이슈의 카드는 옮기지 않으므로 건너뜀
+      - id: permission
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+        run: |
+          permission=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR/permission" --jq .permission || echo none)
+          case "$permission" in
+            admin|maintain|write) echo "allowed=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "쓰기 권한이 없는 작성자($permission)라 카드를 만들지 않습니다."; echo "allowed=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request' || steps.permission.outputs.allowed == 'true'
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Sync Linear card
+        if: github.event_name == 'pull_request' || steps.permission.outputs.allowed == 'true'
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_ACTION: ${{ github.event_name == 'pull_request' && 'pr_opened' || github.event.action }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+          ISSUE_AUTHOR_ID: ${{ github.event.issue.user.id }}
+          REPOSITORY_URL: ${{ github.event.repository.html_url }}
+          BRANCH_NAME: ${{ github.event.pull_request.head.ref }}
+        run: python3 .github/scripts/linear_card.py
