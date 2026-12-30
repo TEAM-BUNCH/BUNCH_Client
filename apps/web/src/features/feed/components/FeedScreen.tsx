@@ -31,7 +31,12 @@ type BundleDetailOpener = ReturnType<typeof useOpenBundleDetail>;
 
 type FeedScreenProps = {
   /** 다른 기능의 화면 주소(route가 조합) */
-  links: { notifications: string; bunchHome: string; otherBunch: (_bunchId: string) => string };
+  links: {
+    search: string;
+    notifications: string;
+    bunchHome: string;
+    otherBunch: (_bunchId: string) => string;
+  };
   /** 지금 번치(받기 전 undefined, 소속 번치 없음 null) */
   viewer: FeedViewer | null | undefined;
   viewerPending: boolean;
@@ -198,6 +203,7 @@ export function FeedScreen({
           viewerPending={viewerPending}
           // scrollIntoView는 바깥 틀까지 함께 스크롤해 화면이 헤더만큼 밀려서 피드 목록(main)만 올림(탭 다시 누르기와 같음)
           onLogoClick={scrollPageToTop}
+          searchHref={links.search}
           notificationsHref={links.notifications}
           hasUnreadNotifications={hasUnreadNotifications}
           bunchHomeHref={links.bunchHome}
