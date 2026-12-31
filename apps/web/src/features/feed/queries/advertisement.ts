@@ -17,6 +17,7 @@ import { unpinPlace } from '../api/kok';
 import { FEED_MESSAGES } from '../constants/messages';
 import { markAdHidden, readHiddenAds } from '../lib/hiddenAds';
 import { toggledLike, type LikeState } from '../lib/likeCache';
+import { dropFeedItems } from './feed';
 import { feedKeys } from './keys';
 import { isAlreadyUnpinned, KOK_KEY, KOK_SCOPE, refreshKoksWhenIdle } from './kok';
 
@@ -49,7 +50,7 @@ const patchAd = (data: InfiniteData<FeedPage> | undefined, adId: string, next: A
   };
 
 /**
- * 받아 둔 피드 쪽에서 그 광고의 모든 자리를 뺌(번들 dropFromFeed와 같은 방식)
+ * 받아 둔 피드 쪽에서 그 광고의 모든 자리를 뺌
  * 받는 중이던 피드는 숨기기 전 목록일 수 있어 멈추고, 뺀 뒤 다시 받음(늦게 온 옛 목록이 카드를 되살리지 않게)
  * 연결이 끊겨 보류된(paused) 피드도 함께 멈추므로 다시 받음(`isFetching`은 보류를 세지 않음)
  */
@@ -61,18 +62,9 @@ const dropAdFromFeed = async (client: QueryClient, adId: string) => {
     .some((query) => query.state.fetchStatus !== 'idle');
   // 멈추면 받기 전 값으로 돌아가므로 다 멈춘 뒤에 뺌
   await client.cancelQueries(lists);
-  client.setQueriesData<InfiniteData<FeedPage>>(
-    lists,
-    (data) =>
-      data && {
-        ...data,
-        pages: data.pages.map((page) => ({
-          ...page,
-          items: page.items.filter(
-            (item) => !('advertisement' in item && toDomainId(item.advertisement.id) === adId),
-          ),
-        })),
-      },
+  dropFeedItems(
+    client,
+    (item) => 'advertisement' in item && toDomainId(item.advertisement.id) === adId,
   );
   if (wasFetching) void client.invalidateQueries(lists);
 };

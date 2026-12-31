@@ -1,5 +1,12 @@
-import { infiniteQueryOptions, skipToken, useQueryClient } from '@tanstack/react-query';
+import {
+  type InfiniteData,
+  infiniteQueryOptions,
+  type QueryClient,
+  skipToken,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { persistedFirstPage } from '@/shared/query/persistence';
+import type { FeedPage } from '../model/feed';
 import { getFeedPage } from '../api/feed';
 import { feedKeys } from './keys';
 
@@ -24,6 +31,23 @@ export const feedQueryOptions = (viewerId: string | null | undefined) =>
         ? lastPage.nextCursor
         : undefined,
   });
+
+/** 받아 둔 모든 피드 목록에서 조건에 맞는 자리를 뺌(번들·광고 공용). 받는 중인 요청은 건드리지 않음 */
+export const dropFeedItems = (
+  client: QueryClient,
+  shouldDrop: (_item: FeedPage['items'][number]) => boolean,
+) =>
+  client.setQueriesData<InfiniteData<FeedPage>>(
+    { queryKey: feedKeys.lists() },
+    (data) =>
+      data && {
+        ...data,
+        pages: data.pages.map((page) => ({
+          ...page,
+          items: page.items.filter((item) => !shouldDrop(item)),
+        })),
+      },
+  );
 
 /** 처음부터 다시 받기(받은 쪽을 버림). 번치·팔로우가 바뀌어 커서를 이어 쓸 수 없을 때 */
 export const useRestartFeed = (viewerId: string | null | undefined) => {
