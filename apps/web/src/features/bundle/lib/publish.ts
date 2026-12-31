@@ -73,6 +73,7 @@ export const getEditingMemberIds = (editing: DraftEditing): ReadonlySet<string> 
 /** 발행 실패를 화면 결과·안내 문구·요청 키 유지 여부로 분류 */
 export const classifyPublishError = (
   error: unknown,
+  { validating = false } = {},
 ): { outcome: 'blocked' | 'failed'; message: string; keepKey: boolean } => {
   // 확정 거절(408·429를 뺀 4xx)이면 같은 요청이 다시 거절될 수 있어 키를 비움
   // 응답 없음·5xx·408·429와 서버 응답이 아닌 오류는 서버가 이미 발행했을 수 있어 같은 키로 다시 보냄
@@ -81,10 +82,14 @@ export const classifyPublishError = (
   if (prohibitedFieldsOf(error) !== null) {
     return { outcome: 'blocked', message: BUNDLE_MESSAGES.publishProhibited, keepKey };
   }
-  if (readPublishBlockers(error) !== undefined) {
+  const code = apiErrorCode(error);
+  // 확인 API는 원본 사진이 READY가 아닐 때 COMMON_001을 반환함
+  if (readPublishBlockers(error) !== undefined || (validating && code === 'COMMON_001')) {
     return { outcome: 'blocked', message: BUNDLE_MESSAGES.uploadIncomplete, keepKey };
   }
-  const code = apiErrorCode(error);
+  if (code === 'AUTH_002') {
+    return { outcome: 'blocked', message: BUNDLE_MESSAGES.uploadForbidden, keepKey };
+  }
   // 충돌(BUNDLE_003)과 이미 발행됨·본문 불일치(BUNDLE_002)는 최신 내용을 확인하고 다시 해야 하는 같은 상황
   const conflict = code === 'BUNDLE_003' || code === 'BUNDLE_002';
   return {

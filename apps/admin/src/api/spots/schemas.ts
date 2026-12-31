@@ -70,6 +70,7 @@ const performanceSchema = z.object({
   aggregatedAt: z.string().nullish(),
 }) satisfies z.ZodType<ApiContract<Schemas['AdminSpotPerformance']>>;
 
+// 사진 여러 장(photoUrls·photoIds)과 상세 소개(description)는 화면에서 쓰기 전이라 뺌(#976)
 export const spotDetailSchema = z.object({
   id: z.number(),
   status: serverSpotStatus,
@@ -86,7 +87,7 @@ export const spotDetailSchema = z.object({
   updatedAt: z.string(),
   changes: z.array(changeSchema),
   performance: performanceSchema.nullish(),
-}) satisfies z.ZodType<ApiContract<Schemas['AdminSpotResponse']>>;
+}) satisfies z.ZodType<ApiContract<Omit<Schemas['AdminSpotResponse'], 'photoUrls' | 'photoIds'>>>;
 
 // 명세와 Swagger의 저장 응답 모양이 달라 ID만 검사(상세는 저장 뒤 재조회)
 export const savedSpotSchema = z.object({ id: z.number() });

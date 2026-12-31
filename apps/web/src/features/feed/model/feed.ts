@@ -17,7 +17,7 @@ const placeSchema = z.object({
   address: z.string().nullish(),
 });
 
-// 계약 미연결: Swagger AdvertisementResponse에 BUNCH SPOT 상세(6.1.8)의 photoUrls·description이 없음(실서버 필드 이름 확인 전, 가짜 서버 기준)
+// 계약 미연결: 피드 카드와 상세(6.1.8)가 함께 씀. photoUrls·description은 상세 응답(Swagger AdvertisementDetailResponse)에만 와 선택으로 받음
 export const advertisementSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
@@ -83,6 +83,8 @@ const feedItemSchema = z.union([
   z.object({
     type: z.literal('BUNDLE'),
     segment: z.enum(['FOLLOWING', 'PUBLIC']),
+    // 우리 번치가 방금 올린 번들. 서버가 회원마다 한 번만 줌(6.1.1 로직 7). 생성 타입과 운영 서버에 아직 없어 선택 값
+    justUploaded: z.boolean().nullish(),
     bundle: bundleCardSchema,
   }),
   z.object({ type: z.literal('ADVERTISEMENT'), advertisement: advertisementSchema }),
@@ -102,6 +104,38 @@ export const feedPageSchema = z.object({
   endReached: z.boolean(),
 }) satisfies z.ZodType<ApiContract<components['schemas']['FeedResponse']>>;
 export type FeedPage = z.infer<typeof feedPageSchema>;
+
+type FeedItem = FeedPage['items'][number];
+type FeedBundleItem = Extract<FeedItem, { bundle: unknown }>;
+
+const isJustUploaded = (item: FeedItem): item is FeedBundleItem =>
+  'bundle' in item && item.justUploaded === true;
+
+/** 그 쪽에서 방금 올린 번들만 */
+export const justUploadedOf = (page: FeedPage | undefined) =>
+  page?.items.filter(isJustUploaded) ?? [];
+
+/** 앞서 받은 방금 올린 번들을 첫 쪽 맨 앞 구간에 발행 최신순으로 다시 넣음(이미 있으면 그대로) */
+export const keepJustUploaded = (page: FeedPage, kept: readonly FeedBundleItem[]): FeedPage => {
+  const items = [...page.items];
+  for (const item of kept) {
+    if (items.some((other) => 'bundle' in other && other.bundle.id === item.bundle.id)) continue;
+    // 사이에 낀 광고는 자리로 보지 않음
+    const at = items.findIndex(
+      (other) =>
+        !('advertisement' in other) &&
+        !(isJustUploaded(other) && other.bundle.publishedAt >= item.bundle.publishedAt),
+    );
+    items.splice(at < 0 ? items.length : at, 0, item);
+  }
+  return { ...page, items };
+};
+
+/** 방금 올린 번들을 뺀 쪽(앱을 다시 열 때 보이는 저장본용) */
+export const withoutJustUploaded = (page: FeedPage): FeedPage => ({
+  ...page,
+  items: page.items.filter((item) => !isJustUploaded(item)),
+});
 
 /** 화면이 그리는 피드 한 줄: 번들 카드, 광고 카드, 팔로우 구간 끝 안내 */
 export type FeedEntry =

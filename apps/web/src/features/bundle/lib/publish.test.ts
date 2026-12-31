@@ -136,6 +136,13 @@ describe('classifyPublishError', () => {
     });
   });
 
+  it('권한이 사라졌으면(AUTH_002) 막힘으로 권한 안내를 한다', () => {
+    expect(classifyPublishError(apiError(403, 'AUTH_002'))).toMatchObject({
+      outcome: 'blocked',
+      message: BUNDLE_MESSAGES.uploadForbidden,
+    });
+  });
+
   it('버전 충돌·이미 발행됨은 충돌 안내로 실패 처리한다', () => {
     expect(classifyPublishError(apiError(409, 'BUNDLE_002'))).toMatchObject({
       outcome: 'failed',

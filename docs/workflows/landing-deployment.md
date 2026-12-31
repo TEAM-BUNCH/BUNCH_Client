@@ -57,7 +57,7 @@ web·어드민과 같은 environment를 쓴다(Deployment branches는 `main`으�
 ## 검색 노출과 메타데이터
 
 - 운영 배포만 검색에 노출한다. 빌드 환경 변수 `SITE_INDEXING=enabled`일 때만 `robots.txt`가 수집을 열고, 그 밖(미리보기 `bunch-landing-dev.vercel.app`, 로컬 빌드)은 `robots.txt`가 전부 막고 페이지에 `noindex`를 넣는다(`src/constants/site.ts`의 `IS_INDEXABLE`). 수집을 막으면 로봇이 페이지의 `noindex`를 읽지 못해, 다른 곳에 링크된 미리보기 주소는 내용 없이 주소만 검색 결과에 남을 수 있다. 수집 차단은 색인 제외를 보장하지 않는다.
-- 제목은 「번치(BUNCH) - 함께한 순간이 모이는 곳」, 설명은 03 장면의 소개 문구(`SITE_DESCRIPTION`)다. 한글 이름으로도 찾고 무슨 서비스인지 읽히게 하려는 것이라 web 제목(`BUNCH`)과 다르다. canonical은 `https://bunch.kr/`이다. 공유 이미지·탭 아이콘은 web과 같은 파일(`public/images/og/default.png`, `src/app/favicon.ico`, `public/icons/`)이다. 상대 주소를 운영 주소로 바꾸는 기준은 `metadataBase`다(web의 [SEO](./seo.md) 「Metadata」와 같은 이유).
+- 제목은 「번치 (BUNCH) - 함께한 순간이 모이는 곳」, 설명은 03 장면의 소개 문구(`SITE_DESCRIPTION`)다. 한글 이름으로도 찾고 무슨 서비스인지 읽히게 하려는 것이라 web 제목(`BUNCH`)과 다르다. canonical은 `https://bunch.kr/`이다. 공유 이미지·탭 아이콘은 web과 같은 파일(`public/images/og/default.png`, `src/app/favicon.ico`, `public/icons/`)이다. 상대 주소를 운영 주소로 바꾸는 기준은 `metadataBase`다(web의 [SEO](./seo.md) 「Metadata」와 같은 이유).
 - 03~10 장면 글은 화면 크기를 잰 뒤 그려져 서버 HTML에 없다. 스크립트를 덜 실행하는 검색 로봇(네이버 등)을 위해 `src/app/(main)/_scenes/stage/SceneOutline.tsx`가 배치를 모를 때(서버 HTML, hydration 전)만 같은 문구를 숨긴 글로 담고, 장면이 그려지면 뺀다. 장면 문구를 바꾸면 이 파일도 고치며, `page.test.tsx`가 숨긴 글이 장면에 모두 있는지 대조한다.
 - 첫 페이지는 구조화 데이터(JSON-LD)로 운영 주체, 사이트, iOS 앱을 알린다(`src/constants/structuredData.ts`). 무료 여부는 App Store 표시를 따르고, 평점처럼 확인되지 않은 값은 넣지 않는다.
 - `public/llms.txt`는 AI가 읽는 짧은 서비스 소개다. AI 답변에 주는 효과는 검증되지 않았다. 용어나 기능 설명이 바뀌면 같이 고친다.

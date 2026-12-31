@@ -61,8 +61,18 @@ test('멤버·사진을 골라 제목·위치·날짜·코멘트를 채우고 �
   await expect(
     page.getByRole('status').filter({ hasText: /번들이 업로드되었어요!$/ }),
   ).toBeVisible();
+  // 새 번들이 첫 카드로 보이고, 다른 탭에 다녀와 피드를 다시 받아도 남음(#951)
+  const firstCard = page.getByRole('article').first();
+  await expect(firstCard).toContainText('설악 단풍 산책');
   // 새로고침하면 가짜 서버의 늦은 저장 전 상태로 돌아갈 수 있어 하단 탭으로 이동
   await page.getByRole('link', { name: '번치', exact: true }).click();
   await expect(page).toHaveURL(/\/bunch$/);
   await expect(page.getByRole('link', { name: '설악 단풍 산책', exact: true })).toBeVisible();
+
+  const refreshedCard = page.waitForResponse((response) =>
+    new URL(response.url()).pathname.endsWith(`/published-bundles/${bundleId}`),
+  );
+  await page.getByRole('link', { name: '피드', exact: true }).click();
+  expect((await refreshedCard).ok()).toBe(true);
+  await expect(firstCard).toContainText('설악 단풍 산책');
 });

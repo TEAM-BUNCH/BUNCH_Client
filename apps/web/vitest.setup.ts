@@ -16,7 +16,12 @@ configure({ asyncUtilTimeout: 3000 });
 
 // 번들 제목 CRDT의 wasm 파일 받기(titleCrdt.ts): 테스트 fetch는 file 주소를 못 받아 디스크에서 읽음
 // happy-dom의 Response는 WebAssembly가 받지 않아 바이트를 그대로 돌려줌(wasm 초기화가 바이트로 컴파일)
-const baseFetch = globalThis.fetch;
+const happyFetch = globalThis.fetch;
+// happy-dom은 204에도 본문 스트림을 붙여, ky가 읽지 않은 본문을 취소하면 처리되지 않은 오류가 남. 브라우저처럼 본문 없는 응답으로 맞춤
+const baseFetch: typeof fetch = async (input, init) => {
+  const response = await happyFetch(input, init);
+  return response.status === 204 ? new Response(null, response) : response;
+};
 globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'object' && 'url' in input ? input.url : String(input);
   if (!url.startsWith('file:')) return baseFetch(input, init);

@@ -105,7 +105,10 @@ export const toSpotDetail = (detail: z.infer<typeof spotDetailSchema>): SpotDeta
 
 const emptyToNull = (value: string) => (value === '' ? null : value);
 
-/** 저장 요청의 spot 파트. 빈 값은 null, 수정은 폼 전체를 보냄 */
+/**
+ * 저장 요청의 spot 파트. 빈 값은 null, 수정은 폼 전체를 보냄
+ * 입력 칸이 없는 상세 소개·사진 순서는 보내지 않음(서버가 저장된 값을 유지, #976)
+ */
 export const toSpotRequest = (input: SpotInput, mode: 'DRAFT' | 'REGISTER', removePhoto: boolean) =>
   ({
     mode,
@@ -125,4 +128,7 @@ export const toSpotRequest = (input: SpotInput, mode: 'DRAFT' | 'REGISTER', remo
     startDate: input.startDate,
     endDate: input.endDate,
     removePhoto,
-  }) satisfies Record<keyof components['schemas']['AdminSpotRequest'], unknown>;
+  }) satisfies Record<
+    Exclude<keyof components['schemas']['AdminSpotRequest'], 'description' | 'photoOrder'>,
+    unknown
+  >;
