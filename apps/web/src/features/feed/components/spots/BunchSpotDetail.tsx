@@ -19,6 +19,9 @@ import { spotDetailQueryOptions } from '../../queries/spotDetail';
 import { BunchSpotDetailScreen } from './BunchSpotDetailScreen';
 import { BunchSpotDetailSkeleton } from './BunchSpotDetailSkeleton';
 
+// 기기·브라우저 뒤로 가기는 주소가 먼저 바뀌고 화면은 조금 뒤 사라짐: 그사이 온 응답으로 한 번 더 뒤로 가지 않게 주소를 봄
+const isOnSpot = (adId: string) => window.location.pathname === FEED_PATHS.spot(adId);
+
 /**
  * BUNCH SPOT 상세(기능명세서 6.1.8): 광고 조회(명세 024)를 받아 화면에 넘기고 이동·토스트를 맡음
  * 피드 카드로 열면 받는 동안 카드 데이터로 윗부분을 먼저 그림(hero가 첫 사진으로 이어짐). 진입 때마다 콕 여부를 새로 받음(spotDetailQueryOptions `refetchOnEntry`)
@@ -44,7 +47,7 @@ export function BunchSpotDetail({ adId }: { adId: string }) {
   const { openHideConfirm, hiding, hidden, sheetClosed } = useHideAdConfirm({
     ad: { id: adId, title: ad?.title ?? '' },
     onHidden: () => {
-      if (left.current) return;
+      if (left.current || !isOnSpot(adId)) return;
       left.current = true;
       backOr(FEED_PATHS.home);
       toastAfterNavigation(text.adHidden);
@@ -63,11 +66,11 @@ export function BunchSpotDetail({ adId }: { adId: string }) {
     !detail.data && !unavailable && (detail.isError || (viewer === undefined && viewerFailed));
   useEffect(() => {
     // 숨기는 중·숨긴 뒤에 다시 받은 「볼 수 없음」은 숨긴 결과라 안내하지 않음(숨기기가 실패하면 그때 판단)
-    if (left.current || hiding || hidden || !(unavailable || failed)) return;
+    if (left.current || hiding || hidden || !(unavailable || failed) || !isOnSpot(adId)) return;
     left.current = true;
     backOr(FEED_PATHS.home);
     toastAfterNavigation(unavailable ? text.bundleUnavailable : text.actionFailed);
-  }, [unavailable, failed, hiding, hidden, backOr]);
+  }, [adId, unavailable, failed, hiding, hidden, backOr]);
 
   const back = () => backOr(FEED_PATHS.home);
   // 주소로 바로 열어 카드 데이터가 없으면 받는 동안 스켈레톤

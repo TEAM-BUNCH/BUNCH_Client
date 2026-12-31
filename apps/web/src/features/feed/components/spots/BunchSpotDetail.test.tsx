@@ -77,6 +77,9 @@ const renderDetail = (
   return Object.assign(client, { leave: unmount });
 };
 
+// 일어나지 않아야 하는 이동을 확인하기 전에, 받은 응답이 화면(effect)까지 반영되길 기다림
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+
 beforeEach(() => {
   back.mockClear();
   replace.mockClear();
@@ -84,6 +87,7 @@ beforeEach(() => {
   toastAfterNavigation.mockClear();
   clearSpotPreviews();
   clearHiddenAds();
+  window.history.replaceState(null, '', '/bunch-spots/71');
 });
 
 describe('BunchSpotDetail', () => {
@@ -259,6 +263,23 @@ describe('BunchSpotDetail', () => {
       expect(toastAfterNavigation).toHaveBeenCalledWith('삭제되었거나 볼 수 없는 내용이에요'),
     );
     expect(back.mock.calls.length + replace.mock.calls.length).toBe(1);
+  });
+
+  it('뒤로 가기로 주소가 바뀐 뒤 화면이 사라지기 전에 볼 수 없게 돼도 더 이동하지 않는다', async () => {
+    let gone = false;
+    serve(() => (gone ? fail(404, 'RESOURCE_001') : ok(response())));
+    const client = renderDetail();
+    await screen.findByRole('link', { name: /길찾기/ });
+
+    gone = true;
+    window.history.replaceState(null, '', '/feed');
+    await act(() => client.refetchQueries({ queryKey: feedKeys.spotAll('71') }));
+
+    await settle();
+
+    expect(client.getQueryState(feedKeys.spot('71', 'b'))?.status).toBe('error');
+    expect(back.mock.calls.length + replace.mock.calls.length).toBe(0);
+    expect(toastAfterNavigation).not.toHaveBeenCalled();
   });
 
   it('전에 받은 상세가 남아 있어도 다시 받을 때 볼 수 없게 됐으면 피드로 돌아간다', async () => {
@@ -497,6 +518,26 @@ describe('BunchSpotDetail', () => {
       expect(readHiddenAds().has('71')).toBe(true);
       expect(client.getQueryState(feedKeys.spot('71', 'b'))).toBeUndefined();
       expect(moves()).toBe(0);
+    });
+
+    it('뒤로 가기로 주소가 바뀐 뒤 화면이 사라지기 전에 성공해도 더 이동하거나 토스트를 띄우지 않는다', async () => {
+      serve(() => ok(response()));
+      const pending = deferHide();
+      const client = renderDetail();
+      seedFeed(client);
+      const user = userEvent.setup();
+
+      await confirmHide(user);
+      await sheetGone();
+      window.history.replaceState(null, '', '/feed');
+      pending.finish(ok(null));
+      await waitFor(() => expect(feedAdIds(client)).toEqual([72]));
+      await waitFor(() => expect(client.isMutating()).toBe(0));
+      await settle();
+
+      expect(readHiddenAds().has('71')).toBe(true);
+      expect(moves()).toBe(0);
+      expect(toastAfterNavigation).not.toHaveBeenCalled();
     });
 
     it.each([
