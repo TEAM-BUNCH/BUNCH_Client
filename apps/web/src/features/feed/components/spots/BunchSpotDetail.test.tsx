@@ -386,7 +386,23 @@ describe('BunchSpotDetail', () => {
         .getQueryData<{ pages: { items: { advertisement: { id: number } }[] }[] }>(
           feedKeys.list('b'),
         )
-        ?.pages.flatMap((page) => page.items.map((item) => item.advertisement.id));
+        ?.pages.flatMap(({ items }) => items.map((item) => item.advertisement.id));
+    // 피드 응답 한 쪽
+    const page = (ids: number[]) => ({
+      anchorTime: '2026-11-15T00:00:00Z',
+      canInteract: true,
+      size: 20,
+      bundleCount: 0,
+      items: ids.map((id) => ({ type: 'ADVERTISEMENT', advertisement: response({ id }) })),
+      nextCursor: null,
+      hasNext: false,
+      endReached: true,
+    });
+    // 돌아간 피드 화면(들어올 때 다시 받음)
+    const FeedStub = () => {
+      useInfiniteQuery(feedQueryOptions('b'));
+      return null;
+    };
 
     it('성공하면 피드로 한 번 돌아가 숨김 안내만 띄우고, 받아 둔 피드의 모든 자리에서 카드를 뺀다', async () => {
       let hidden = false;
@@ -500,6 +516,37 @@ describe('BunchSpotDetail', () => {
 
         await openSheet(user);
       });
+
+      it('응답 전에 떠난 피드의 다시 받기가 보류됐어도, 숨긴 뒤 연결이 돌아오면 다시 받는다', async () => {
+        serve(() => ok(response()));
+        const pending = deferHide();
+        let gets = 0;
+        server.use(
+          http.get('/api/feed', () => {
+            gets += 1;
+            return ok(page([72, 73]));
+          }),
+        );
+        const client = renderDetail();
+        seedFeed(client);
+        const user = userEvent.setup();
+
+        await confirmHide(user);
+        await sheetGone();
+        client.leave();
+        onlineManager.setOnline(false);
+        render(<FeedStub />, { wrapper: createQueryWrapper(client) });
+        expect(client.getQueryState(feedKeys.list('b'))?.fetchStatus).toBe('paused');
+
+        pending.finish(ok(null));
+        await waitFor(() => expect(feedAdIds(client)).toEqual([72]));
+        await waitFor(() => expect(client.isMutating()).toBe(0));
+        expect(gets).toBe(0);
+
+        act(() => onlineManager.setOnline(true));
+        await waitFor(() => expect(feedAdIds(client)).toEqual([72, 73]));
+        expect(gets).toBe(1);
+      });
     });
 
     it('응답 전에 상세를 떠나도 숨기고, 이미 그려진 피드에서 카드를 뺀다', async () => {
@@ -546,16 +593,6 @@ describe('BunchSpotDetail', () => {
     ])(
       '응답 전에 떠나 숨기기 전 목록이 늦게 와도 카드가 되살아나지 않는다(%s)',
       async (_, seeded) => {
-        const page = (ids: number[]) => ({
-          anchorTime: '2026-11-15T00:00:00Z',
-          canInteract: true,
-          size: 20,
-          bundleCount: 0,
-          items: ids.map((id) => ({ type: 'ADVERTISEMENT', advertisement: response({ id }) })),
-          nextCursor: null,
-          hasNext: false,
-          endReached: true,
-        });
         serve(() => ok(response()));
         const pending = deferHide();
         // 첫 피드 요청은 붙잡아 두고(숨기기 전 목록), 그 뒤 요청은 숨긴 목록
@@ -576,10 +613,6 @@ describe('BunchSpotDetail', () => {
         await confirmHide(user);
         await sheetGone();
         client.leave();
-        const FeedStub = () => {
-          useInfiniteQuery(feedQueryOptions('b'));
-          return null;
-        };
         render(<FeedStub />, { wrapper: createQueryWrapper(client) });
         await waitFor(() => expect(feed.gets).toBe(1));
 
