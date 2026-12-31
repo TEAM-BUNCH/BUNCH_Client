@@ -14,7 +14,7 @@ import { useFeedViewer } from '../../hooks/useFeedViewer';
 import { useHideAdConfirm } from '../../hooks/useHideAdConfirm';
 import { getSpotPreview, spotHeroKey } from '../../lib/spotPreview';
 import { toFeedAd } from '../../model/feed';
-import { useForgetHiddenSpot } from '../../queries/advertisement';
+import { useForgetHiddenSpot } from '../../queries/hideAd';
 import { spotDetailQueryOptions } from '../../queries/spotDetail';
 import { BunchSpotDetailScreen } from './BunchSpotDetailScreen';
 import { BunchSpotDetailSkeleton } from './BunchSpotDetailSkeleton';

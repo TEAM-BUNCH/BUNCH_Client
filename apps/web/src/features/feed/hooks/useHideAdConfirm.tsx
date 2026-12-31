@@ -7,7 +7,7 @@ import placeHidden from '@/shared/assets/images/empty/place-hidden.svg';
 import { useScreenOverlay } from '@/shared/hooks/overlay/useScreenOverlay';
 import type { FeedAd } from '../lib/types';
 import { FEED_MESSAGES as text } from '../constants/messages';
-import { useHideAdMutation } from '../queries/advertisement';
+import { useHideAdMutation } from '../queries/hideAd';
 
 /**
  * BUNCH SPOT 더보기 → 「이 장소를 숨길까요?」 확인 시트 → 숨기기(기능명세서 6.1.6, Figma `5367:102664`). 피드 카드와 상세가 함께 씀
