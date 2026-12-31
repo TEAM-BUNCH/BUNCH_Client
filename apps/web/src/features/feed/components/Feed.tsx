@@ -16,7 +16,12 @@ import { FeedScreen } from './FeedScreen';
 
 type FeedProps = {
   /** 다른 기능의 화면 주소(route가 조합) */
-  links: { notifications: string; bunchHome: string; otherBunch: (_bunchId: string) => string };
+  links: {
+    search: string;
+    notifications: string;
+    bunchHome: string;
+    otherBunch: (_bunchId: string) => string;
+  };
   /** 번들 상세가 쓰는 번치 정보를 미리 받음(다른 기능의 query라 route가 조합) */
   prefetchBunch?: ((_bunchId: string, _viewerId: string | null) => Promise<unknown>) | undefined;
 };

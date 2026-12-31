@@ -22,6 +22,13 @@ description: 이 저장소의 디자인 시스템, token, 컴포넌트 배치, �
 5. 390px 수준의 좁은 폭, 긴 텍스트, truncate/min-width, dynamic content와 empty·loading·error 상태를 확인한다.
 6. semantic HTML, accessible name, focus·keyboard, color만으로 전달된 정보가 없는지 확인한다.
 
+## 이어지는 스킬과 템플릿
+
+해당하는 것만 읽는다.
+
+- 소유 위치별 스킬은 `docs/workflows/development.md`의 "Figma·스크린샷 구현" 표
+- 상태·상호작용 test는 `gen-tests`
+
 ## 완료·출력
 
 - 사용한 token·기존 component, 새 UI의 소유 위치, 지원 화면 상태, 시각·접근성 검증 결과를 적는다.

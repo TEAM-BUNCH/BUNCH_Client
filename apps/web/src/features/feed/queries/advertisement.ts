@@ -233,15 +233,6 @@ export const useAdLikeMutation = () => {
     },
     onSuccess: (saved, vars) => {
       const pending = pendingFor(vars);
-      // 서버의 지금 번치가 화면 명의와 다르면(다른 기기에서 전환) 명의와 목록을 다시 받음
-      if (
-        (saved.currentBunchId == null ? null : toDomainId(saved.currentBunchId)) !==
-        (vars.viewerId && isWireId(vars.viewerId) ? vars.viewerId : null)
-      ) {
-        if (pending <= 1) confirmedAdLikes.delete(adLikeKey(vars));
-        invalidateViewer(vars);
-        return;
-      }
       const like = { likedByCurrentBunch: saved.likedByCurrentBunch, likeCount: saved.likeCount };
       // 뒤 요청이 남았으면 화면은 그대로 두고, 그 요청이 실패할 때 되돌릴 기준만 이 응답으로
       if (pending > 1) {

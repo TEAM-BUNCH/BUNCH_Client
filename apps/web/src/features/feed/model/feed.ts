@@ -22,6 +22,7 @@ export const advertisementSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
   introduction: z.string(),
+  locationGuide: z.string().nullish(),
   photoUrl: z.string(),
   photoUrls: z.array(z.string()).nullish(),
   description: z.string().nullish(),
@@ -31,7 +32,7 @@ export const advertisementSchema = z.object({
   pinned: z.boolean(),
   pinId: z.number().int().positive().nullish(),
   canPin: z.boolean(),
-  // 계약 미연결: 광고 좋아요(6.1.5 상세 6, IMP-001)는 서버 API가 없어 가짜 서버 기준 이름. 실서버가 주지 않으면 0·false로 봄
+  // Swagger는 필수지만 좋아요가 없는 서버(운영 배포 전)의 피드도 읽게 선택으로 받음. 없으면 0·false로 봄
   likeCount: z.number().int().nonnegative().nullish(),
   likedByCurrentBunch: z.boolean().nullish(),
 });
@@ -212,7 +213,7 @@ const externalLinkOf = (value: string | null | undefined) => {
   }
 };
 
-// 광고 이름은 카드 제목, 소개는 장소 이름 아래 한 줄 소개, 위치는 주소(주소 없는 지역은 장소 이름)
+// 광고 이름은 카드 제목, 소개는 장소 이름 아래 한 줄 소개, 위치는 위치 안내(없거나 비면 주소, 주소도 없으면 장소 이름)
 // 사진 목록이 없거나 안전하지 않은 주소는 빼고, 하나도 없으면 대표 사진만
 export const toFeedAd = (ad: z.infer<typeof advertisementSchema>): FeedAd => {
   const imageSrc = imageOrUndefined(ad.photoUrl) ?? '';
@@ -224,7 +225,7 @@ export const toFeedAd = (ad: z.infer<typeof advertisementSchema>): FeedAd => {
     photos: photos.length > 0 ? photos : imageSrc ? [imageSrc] : [],
     logoSrc: '/images/feed/bunch-spot-logo.svg',
     introduction: ad.introduction || undefined,
-    location: ad.place.address ?? ad.place.name,
+    location: ad.locationGuide?.trim() || (ad.place.address ?? ad.place.name),
     tags: ad.tags,
     about: ad.description?.trim() ? ad.description : undefined,
     picked: ad.pinned,
