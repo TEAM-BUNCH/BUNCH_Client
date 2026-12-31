@@ -7,10 +7,9 @@ import { isWireId, toDomainId } from '@/shared/api/client/ids';
 import { readField } from '@/shared/lib/readField';
 import { sharedKeys } from '@/shared/query/keys';
 import type { advertisementSchema, FeedPage } from '../model/feed';
-import { hideAd, pinAd, recordAdClick, recordAdImpression, setAdLike } from '../api/advertisement';
+import { pinAd, recordAdClick, recordAdImpression, setAdLike } from '../api/advertisement';
 import { unpinPlace } from '../api/kok';
 import { FEED_MESSAGES } from '../constants/messages';
-import { markAdHidden } from '../lib/hiddenAds';
 import { toggledLike, type LikeState } from '../lib/likeCache';
 import { feedKeys } from './keys';
 import { isAlreadyUnpinned, KOK_KEY, KOK_SCOPE, refreshKoksWhenIdle } from './kok';
@@ -255,22 +254,6 @@ export const useAdLikeMutation = () => {
         refetchType: 'all',
       });
     },
-  });
-};
-
-/**
- * 광고 숨기기(명세 023). 성공하면 앱이 켜져 있는 동안 기억(화면을 떠난 뒤 성공해도), 실패하면 공통 토스트
- * 받아 둔 BUNCH SPOT 상세도 지움(숨긴 스팟을 상세로 다시 열면 옛 내용 대신 서버의 「볼 수 없음」을 받게)
- */
-export const useHideAdMutation = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: hideAd,
-    onSuccess: (_data, adId) => {
-      markAdHidden(adId);
-      queryClient.removeQueries({ queryKey: feedKeys.spotAll(adId) });
-    },
-    meta: { errorMessage: FEED_MESSAGES.actionFailed },
   });
 };
 

@@ -20,35 +20,37 @@ import {
 import { feedKeys } from './keys';
 
 type FeedData = InfiniteData<FeedPage, string | undefined>;
+type ShouldDrop = (_item: FeedPage['items'][number]) => boolean;
 type JustUploaded = ReturnType<typeof justUploadedOf>[number];
 const releaseVersions = new WeakMap<Query, number>();
-const pendingRemovals = new WeakMap<QueryClient, Set<Set<string>>>();
+const pendingRemovals = new WeakMap<QueryClient, Set<Set<ShouldDrop>>>();
 
-const withoutRemovedBundles = (page: FeedPage, removed: ReadonlySet<string>) =>
+const withoutItems = (page: FeedPage, removed: ReadonlySet<ShouldDrop>) =>
   removed.size === 0
     ? page
     : {
         ...page,
-        items: page.items.filter(
-          (item) => !('bundle' in item && removed.has(toDomainId(item.bundle.id))),
-        ),
+        items: page.items.filter((item) => ![...removed].some((shouldDrop) => shouldDrop(item))),
       };
 
-/** 지운·멤버 공개·신고한 카드를 받은 페이지와 아직 도착하지 않은 첫 응답에서 뺌 */
-export const dropFromFeed = (client: QueryClient, bundleId: string) => {
-  for (const removed of pendingRemovals.get(client) ?? []) removed.add(bundleId);
-  const removed = new Set([bundleId]);
+/** 조건에 맞는 자리를 받은 페이지와 아직 도착하지 않은 첫 응답에서 뺌(번들·광고 공용) */
+export const dropFeedItems = (client: QueryClient, shouldDrop: ShouldDrop) => {
+  for (const removed of pendingRemovals.get(client) ?? []) removed.add(shouldDrop);
+  const removed = new Set([shouldDrop]);
   client.setQueriesData<FeedData>(
     { queryKey: feedKeys.lists() },
-    (data) =>
-      data && { ...data, pages: data.pages.map((page) => withoutRemovedBundles(page, removed)) },
+    (data) => data && { ...data, pages: data.pages.map((page) => withoutItems(page, removed)) },
   );
 };
 
+/** 지운·멤버 공개·신고한 번들 카드를 피드에서 뺌 */
+export const dropFromFeed = (client: QueryClient, bundleId: string) =>
+  dropFeedItems(client, (item) => 'bundle' in item && toDomainId(item.bundle.id) === bundleId);
+
 const trackFirstPageRemovals = (client: QueryClient) => {
-  const pending = pendingRemovals.get(client) ?? new Set<Set<string>>();
+  const pending = pendingRemovals.get(client) ?? new Set<Set<ShouldDrop>>();
   pendingRemovals.set(client, pending);
-  const removed = new Set<string>();
+  const removed = new Set<ShouldDrop>();
   pending.add(removed);
   return {
     removed,
@@ -95,7 +97,7 @@ const getFirstPage = async (client: QueryClient, viewerId: string | null) => {
   const tracking = trackFirstPageRemovals(client);
   let page: FeedPage;
   try {
-    page = withoutRemovedBundles(await getFeedPage(undefined), tracking.removed);
+    page = withoutItems(await getFeedPage(undefined), tracking.removed);
   } finally {
     tracking.stop();
   }
