@@ -77,8 +77,12 @@ const renderDetail = (
   return Object.assign(client, { leave: unmount });
 };
 
-// 일어나지 않아야 하는 이동을 확인하기 전에, 받은 응답이 화면(effect)까지 반영되길 기다림
-const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)));
+// 일어나지 않아야 하는 이동을 확인하기 전에, 예약된 query 알림과 그 뒤 effect까지 가짜 타이머로 끝냄
+const setupSteppedTimers = () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  return userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+};
+const settle = () => act(() => vi.advanceTimersByTimeAsync(100));
 
 beforeEach(() => {
   back.mockClear();
@@ -88,6 +92,10 @@ beforeEach(() => {
   clearSpotPreviews();
   clearHiddenAds();
   window.history.replaceState(null, '', '/bunch-spots/71');
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('BunchSpotDetail', () => {
@@ -266,6 +274,7 @@ describe('BunchSpotDetail', () => {
   });
 
   it('뒤로 가기로 주소가 바뀐 뒤 화면이 사라지기 전에 볼 수 없게 돼도 더 이동하지 않는다', async () => {
+    setupSteppedTimers();
     let gone = false;
     serve(() => (gone ? fail(404, 'RESOURCE_001') : ok(response())));
     const client = renderDetail();
@@ -568,11 +577,11 @@ describe('BunchSpotDetail', () => {
     });
 
     it('뒤로 가기로 주소가 바뀐 뒤 화면이 사라지기 전에 성공해도 더 이동하거나 토스트를 띄우지 않는다', async () => {
+      const user = setupSteppedTimers();
       serve(() => ok(response()));
       const pending = deferHide();
       const client = renderDetail();
       seedFeed(client);
-      const user = userEvent.setup();
 
       await confirmHide(user);
       await sheetGone();
