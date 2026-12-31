@@ -297,6 +297,8 @@ export const useAdLikeMutation = () => {
 export const useHideAdMutation = ({ dropCard }: { dropCard: boolean }) => {
   const queryClient = useQueryClient();
   return useMutation({
+    // 연결이 끊겨 있어도 보류하지 않고 바로 실패로 끝냄(보류되면 숨기는 중 덮개가 상세를 계속 막음)
+    networkMode: 'always',
     mutationFn: hideAd,
     onSuccess: async (_data, adId) => {
       markAdHidden(adId);

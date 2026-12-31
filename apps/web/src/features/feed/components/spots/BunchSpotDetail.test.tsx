@@ -1,8 +1,8 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { onlineManager, useInfiniteQuery } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { sharedKeys } from '@/shared/query/keys';
@@ -452,6 +452,33 @@ describe('BunchSpotDetail', () => {
       expect(feedAdIds(client)).toEqual([71, 72, 71]);
 
       await openSheet(user);
+    });
+
+    describe('연결이 끊겼을 때', () => {
+      afterEach(() => onlineManager.setOnline(true));
+
+      it('보류하지 않고 바로 실패를 알려 화면을 풀고, 다시 숨길 수 있다', async () => {
+        serve(() => ok(response()));
+        serveHide(() => HttpResponse.error());
+        const client = renderDetail();
+        seedFeed(client);
+        const user = userEvent.setup();
+        await openSheet(user);
+        onlineManager.setOnline(false);
+
+        await user.click(screen.getByRole('button', { name: '숨기기' }));
+        await sheetGone();
+
+        await waitFor(() =>
+          expect(toast).toHaveBeenCalledWith('일시적인 오류가 발생했어요. 다시 시도해 주세요'),
+        );
+        await waitFor(() => expect(document.querySelector('[data-page-loading]')).toBeNull());
+        expect(moves()).toBe(0);
+        expect(readHiddenAds().has('71')).toBe(false);
+        expect(feedAdIds(client)).toEqual([71, 72, 71]);
+
+        await openSheet(user);
+      });
     });
 
     it('응답 전에 상세를 떠나도 숨기고, 이미 그려진 피드에서 카드를 뺀다', async () => {
