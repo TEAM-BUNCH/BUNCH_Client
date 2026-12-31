@@ -258,6 +258,8 @@ export type MockDbState = {
   /** 내가 숨긴 광고(사용자 단위) */
   hiddenAdIds: number[];
   adLikes: MockAdLike[];
+  /** 내 피드 맨 위에 이미 한 번 보인 우리 번치 번들(사용자 단위) */
+  seenJustUploadedIds: number[];
   /** 마지막에 준 콕 ID(지운 콕의 ID를 새 콕에 다시 주지 않게) */
   lastKokId: number;
   socialComments: MockSocialComment[];

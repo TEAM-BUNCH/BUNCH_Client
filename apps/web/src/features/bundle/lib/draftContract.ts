@@ -32,12 +32,15 @@ export type DraftState =
       retryTitle: () => void;
     };
 
-/** 발행 시도 결과(안내는 이미 나감). 넘겨받는 쪽이 있으면 화면은 보내는 즉시 이동함(#791) */
-export type PublishOutcome = 'published' | 'blocked' | 'failed';
+/**
+ * 발행 시도 결과(안내는 이미 나감). 넘겨받는 쪽이 있으면 화면은 보내는 즉시 이동함(#791)
+ * rejected는 발행 전 서버 확인에서 조건·권한이 거절된 것(작성 화면으로 돌아감, #951)
+ */
+export type PublishOutcome = 'published' | 'blocked' | 'rejected' | 'failed';
 
 /** 요청을 보낸 뒤 화면을 떠나는 발행(#791): 응답을 기다리지 않고 이동하고, 실패 안내는 넘겨받은 쪽이 맡음 */
 export type PublishHandOff = {
-  /** 앞 단계(위치·사진·저장)를 모두 통과해 발행 요청을 보내기 직전 */
+  /** 앞 단계(위치·사진·저장·서버 확인)를 모두 통과해 발행 요청을 보내기 직전 */
   onSend: () => void;
   /** 보낸 요청이 실패함. 떠난 화면에 토스트를 띄우지 않고 이 함수로 안내를 넘김 */
   onFail: (_message: string) => void;

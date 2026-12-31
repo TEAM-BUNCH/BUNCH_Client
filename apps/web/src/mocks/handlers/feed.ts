@@ -15,6 +15,7 @@ export const mockLocationId = (bundleId: number, index: number) => bundleId * 10
 const DEFAULT_SIZE = 20;
 const MAX_SIZE = 50;
 const FOLLOWING_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+const JUST_UPLOADED_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 // 누적 번들 6개마다 광고
 const AD_EVERY = 6;
 
@@ -152,6 +153,20 @@ const feedBundles = (state: MockDbState, viewer: number | undefined, anchor: str
     ...publicBundles.map((bundle) => ({ segment: 'PUBLIC' as const, bundle })),
   ];
 };
+
+/** 아직 보지 않은 우리 번치의 공개 번들(발행 7일 안, 최신순). 첫 쪽에 한 번만 보임 */
+const justUploadedBundles = (state: MockDbState, viewer: number | undefined, anchor: string) =>
+  state.bundles
+    .filter(
+      (bundle) =>
+        bundle.bunchId === viewer &&
+        bundle.status === 'PUBLISHED' &&
+        bundle.visibility === 'PUBLIC' &&
+        bundle.publishedAt !== null &&
+        Date.parse(bundle.publishedAt) >= Date.parse(anchor) - JUST_UPLOADED_WINDOW_MS &&
+        !state.seenJustUploadedIds.includes(bundle.id),
+    )
+    .sort(newestFirst);
 
 const cardOf = (state: MockDbState, bundle: MockBundle) => {
   const bunch = state.bunches.find((item) => item.id === bundle.bunchId);
@@ -321,12 +336,33 @@ export const feedHandlers = [
     const all = feedBundles(state, viewer, anchor);
     const lastFollowing = all.findLastIndex((entry) => entry.segment === 'FOLLOWING');
     const page = all.slice(offset, offset + size);
-    const items: unknown[] = [];
+    // ponytail: 광고 자리 계산에는 넣지 않음(실서버는 번들 1개로 셈)
+    const justUploaded = cursorParam === null ? justUploadedBundles(state, viewer, anchor) : [];
+    const items: unknown[] = justUploaded.map((bundle) => ({
+      type: 'BUNDLE',
+      segment: 'PUBLIC',
+      justUploaded: true,
+      bundle: cardOf(state, bundle),
+    }));
+    if (justUploaded.length > 0) {
+      mockDb.update((current) => ({
+        ...current,
+        seenJustUploadedIds: [
+          ...current.seenJustUploadedIds,
+          ...justUploaded.map((bundle) => bundle.id),
+        ],
+      }));
+    }
     // 내가 숨긴 광고는 뺌
     const ads = MOCK_ADS.filter((ad) => !state.hiddenAdIds.includes(ad.id));
     page.forEach((entry, index) => {
       const position = offset + index;
-      items.push({ type: 'BUNDLE', segment: entry.segment, bundle: cardOf(state, entry.bundle) });
+      items.push({
+        type: 'BUNDLE',
+        segment: entry.segment,
+        justUploaded: false,
+        bundle: cardOf(state, entry.bundle),
+      });
       if ((position + 1) % AD_EVERY === 0) {
         const ad = ads[((position + 1) / AD_EVERY - 1) % ads.length];
         if (ad) items.push({ type: 'ADVERTISEMENT', advertisement: adResponse(state, ad) });

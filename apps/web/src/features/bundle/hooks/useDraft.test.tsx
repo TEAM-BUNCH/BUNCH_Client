@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mockDb } from '@/mocks/db';
 import { MOCK_BUNCH_ID, MOCK_MEMBER_IDS, MOCK_PHOTO_IDS } from '@/mocks/db/seed';
 import { changeBundle, snapshotOf } from '@/mocks/handlers/bundles';
-import { fail } from '@/mocks/lib/envelope';
+import { fail, noContent } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { createIdempotencyKey, IDEMPOTENCY_KEY_HEADER } from '@/shared/api/client/idempotencyKey';
 import { sharedKeys } from '@/shared/query/keys';
@@ -464,6 +464,7 @@ describe('useDraft 저장', () => {
   it('이미 발행됨·본문 불일치(BUNDLE_002)는 충돌과 같은 안내로 알린다', async () => {
     const { result } = await renderReady();
     server.use(
+      http.post('/api/bunches/:bunchId/bundles/:id/publish/validate', () => noContent()),
       http.post('/api/bunches/:bunchId/bundles/:id/publish', () => fail(409, 'BUNDLE_002')),
     );
 
@@ -480,6 +481,7 @@ describe('useDraft 저장', () => {
   it('넘겨받는 쪽이 있으면 보내기 직전에 알리고, 실패 안내는 토스트 대신 그쪽으로 넘긴다(#791)', async () => {
     const { result } = await renderReady();
     server.use(
+      http.post('/api/bunches/:bunchId/bundles/:id/publish/validate', () => noContent()),
       http.post('/api/bunches/:bunchId/bundles/:id/publish', () => fail(409, 'BUNDLE_003')),
     );
     const onSend = vi.fn();
@@ -501,6 +503,7 @@ describe('useDraft 저장', () => {
     const first = await renderReady();
     const keys: (string | null)[] = [];
     server.use(
+      http.post('/api/bunches/:bunchId/bundles/:id/publish/validate', () => noContent()),
       http.post('/api/bunches/:bunchId/bundles/:id/publish', ({ request }) => {
         keys.push(request.headers.get(IDEMPOTENCY_KEY_HEADER));
         return HttpResponse.error();
@@ -532,6 +535,7 @@ describe('useDraft 저장', () => {
       respond = resolve;
     });
     server.use(
+      http.post('/api/bunches/:bunchId/bundles/:id/publish/validate', () => noContent()),
       http.post('/api/bunches/:bunchId/bundles/:id/publish', async () => {
         requests += 1;
         await responded;
@@ -565,6 +569,7 @@ describe('useDraft 저장', () => {
   it('발행 때 다시 검사한 금칙어로 거부(COMMON_003)되면 내용을 확인하라고 알리고 blocked로 끝낸다', async () => {
     const { result } = await renderReady();
     server.use(
+      http.post('/api/bunches/:bunchId/bundles/:id/publish/validate', () => noContent()),
       http.post('/api/bunches/:bunchId/bundles/:id/publish', () =>
         fail(400, 'COMMON_003', { fields: ['title'] }),
       ),
@@ -600,8 +605,8 @@ describe('useDraft 저장', () => {
       outcome = await result.current.actions.publish();
     });
 
-    // 저장은 성공했고 발행 조건(제목·코멘트 등)만 모자라 blocked
-    expect(outcome).toBe('blocked');
+    // 저장은 성공했고 발행 조건(제목·코멘트 등)만 모자라 서버 확인에서 거절
+    expect(outcome).toBe('rejected');
     expect(toast).not.toHaveBeenCalledWith(BUNDLE_MESSAGES.saveFailed);
   });
 
@@ -1122,6 +1127,7 @@ describe('useDraft 발행', () => {
     let dateReceived = false;
     const published: number[] = [];
     server.use(
+      http.post('/api/bunches/:bunchId/bundles/:id/publish/validate', () => noContent()),
       http.put('/api/bunches/:bunchId/bundles/:id/date', async ({ request }) => {
         const body = (await request.json()) as { value?: string };
         changeBundle(bundleId, (bundle) => ({
@@ -1322,6 +1328,104 @@ describe('useDraft 발행', () => {
     // fill()이 고른 「멤버 공개」가 서버 초안에는 저장되지 않고 발행 요청에만 실림
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).toMatchObject({ visibility: 'PRIVATE' });
+  });
+
+  // 확인·발행 요청을 순서대로 기록(처리는 가짜 서버나 넘긴 응답)
+  const recordUpload = (reply: { validate?: () => Response; publish?: () => Response } = {}) => {
+    const sent: { step: 'validate' | 'publish'; key: string | null; body: unknown }[] = [];
+    const record = async (step: 'validate' | 'publish', request: Request) => {
+      sent.push({
+        step,
+        key: request.headers.get(IDEMPOTENCY_KEY_HEADER),
+        body: await request.clone().json(),
+      });
+    };
+    server.use(
+      http.post('/api/bunches/:bunchId/bundles/:id/publish/validate', async ({ request }) => {
+        await record('validate', request);
+        return reply.validate?.();
+      }),
+      http.post('/api/bunches/:bunchId/bundles/:id/publish', async ({ request }) => {
+        await record('publish', request);
+        return reply.publish?.();
+      }),
+    );
+    return sent;
+  };
+
+  it('서버 확인을 통과한 뒤에 화면을 떠나고, 확인과 발행에 같은 요청 키와 본문을 보낸다(#951)', async () => {
+    const { id, result } = await renderReady();
+    await fill(result, id);
+    const sent = recordUpload();
+    const onSend = vi.fn(() => expect(sent.map(({ step }) => step)).toEqual(['validate']));
+
+    await act(async () => {
+      expect(await result.current.actions.publish({ onSend, onFail: vi.fn() })).toBe('published');
+    });
+
+    expect(onSend).toHaveBeenCalledOnce();
+    expect(sent.map(({ step }) => step)).toEqual(['validate', 'publish']);
+    expect(sent[1]).toMatchObject({ key: sent[0]!.key, body: sent[0]!.body });
+  });
+
+  it.each([
+    () => fail(409, 'BUNDLE_005', { reasons: ['COMMENTS_REQUIRED'] }),
+    () => fail(400, 'COMMON_001'),
+  ])(
+    '확인에서 필수 조건이 걸리면 발행하지 않고 작성 화면으로 돌아간다(#951) %#',
+    async (validate) => {
+      const { id, result } = await renderReady();
+      await fill(result, id);
+      const sent = recordUpload({ validate });
+      const handOff = { onSend: vi.fn(), onFail: vi.fn() };
+
+      await act(async () => {
+        expect(await result.current.actions.publish(handOff)).toBe('rejected');
+      });
+
+      expect(sent.map(({ step }) => step)).toEqual(['validate']);
+      expect(handOff.onSend).not.toHaveBeenCalled();
+      expect(handOff.onFail).not.toHaveBeenCalled();
+      expect(toast).toHaveBeenCalledWith(BUNDLE_MESSAGES.uploadIncomplete);
+    },
+  );
+
+  it('확인이 서버 오류로 끝나면 남아서 안내하고, 다시 누르면 같은 요청 키로 확인부터 보낸다(#951)', async () => {
+    const { id, result } = await renderReady();
+    await fill(result, id);
+    const sent = recordUpload({ validate: () => fail(500, 'COMMON_500') });
+    const handOff = { onSend: vi.fn(), onFail: vi.fn() };
+
+    await act(async () => {
+      expect(await result.current.actions.publish(handOff)).toBe('failed');
+    });
+    await act(async () => {
+      await result.current.actions.publish(handOff);
+    });
+
+    expect(handOff.onSend).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(BUNDLE_MESSAGES.publishFailed);
+    expect(sent.map(({ step }) => step)).toEqual(['validate', 'validate']);
+    expect(sent[1]!.key).toBe(sent[0]!.key);
+  });
+
+  it('발행 응답이 유실되면 revision이 바뀌어도 확인한 키와 본문으로 발행만 다시 보낸다(#951)', async () => {
+    const { id, result } = await renderReady();
+    await fill(result, id);
+    const sent = recordUpload({ publish: () => HttpResponse.error() });
+
+    await act(async () => {
+      await result.current.actions.publish();
+    });
+    const previousRevision = serverBundle(id)!.revision;
+    act(() => result.current.actions.setTitle('수정한 번들 제목'));
+    await act(async () => {
+      await result.current.actions.publish();
+    });
+
+    expect(serverBundle(id)!.revision).toBeGreaterThan(previousRevision);
+    expect(sent.map(({ step }) => step)).toEqual(['validate', 'publish', 'publish']);
+    expect(sent[2]).toMatchObject({ key: sent[0]!.key, body: sent[0]!.body });
   });
 
   it('네트워크 오류 뒤 같은 내용으로 다시 업로드하면 같은 요청 키로 보낸다', async () => {

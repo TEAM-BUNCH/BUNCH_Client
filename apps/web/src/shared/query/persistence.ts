@@ -45,7 +45,12 @@ const keepFirstPages = (client: PersistedClient): PersistedClient => ({
     queries: client.clientState.queries.map((query) => {
       const { data } = query.state;
       if (!query.meta?.persistFirstPageOnly || !isPaged(data)) return query;
-      const firstPage = { pages: data.pages.slice(0, 1), pageParams: data.pageParams.slice(0, 1) };
+      // 저장본에는 함수가 남지 않아 meta는 그대로 둠
+      const toStored = query.meta.persistPage ?? ((page: unknown) => page);
+      const firstPage = {
+        pages: data.pages.slice(0, 1).map((page) => toStored(page)),
+        pageParams: data.pageParams.slice(0, 1),
+      };
       return { ...query, state: { ...query.state, data: firstPage } };
     }),
   },
