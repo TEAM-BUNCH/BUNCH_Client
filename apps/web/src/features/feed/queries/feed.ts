@@ -51,21 +51,21 @@ const applyThroughFetch = (client: QueryClient, query: Query, apply: () => void)
   });
 };
 
+const dropFromList = (client: QueryClient, query: Query, removed: ReadonlySet<string>) =>
+  applyThroughFetch(client, query, () =>
+    client.setQueryData<FeedData>(
+      query.queryKey,
+      (data) =>
+        data && { ...data, pages: data.pages.map((page) => withoutRemovedBundles(page, removed)) },
+    ),
+  );
+
 /** 지운·멤버 공개·신고한 카드를 받은 페이지와 아직 도착하지 않은 첫 응답에서 뺌 */
 export const dropFromFeed = (client: QueryClient, bundleId: string) => {
   for (const removed of pendingRemovals.get(client) ?? []) removed.add(bundleId);
   const removed = new Set([bundleId]);
   for (const query of client.getQueryCache().findAll({ queryKey: feedKeys.lists() })) {
-    applyThroughFetch(client, query, () =>
-      client.setQueryData<FeedData>(
-        query.queryKey,
-        (data) =>
-          data && {
-            ...data,
-            pages: data.pages.map((page) => withoutRemovedBundles(page, removed)),
-          },
-      ),
-    );
+    dropFromList(client, query, removed);
   }
 };
 
@@ -142,11 +142,16 @@ const getFirstPage = async (client: QueryClient, viewerId: string | null) => {
   if (kept.length === 0) return page;
   const latest = await Promise.all(kept.map(refreshKept));
   if (cache.find({ queryKey: key }) !== query || wasReleased()) return withoutJustUploaded(page);
+  // 볼 수 없게 된 카드는 앞 요청이 끝난 뒤 다시 넣지 못하게 지운 카드처럼 뺌
+  const gone = kept.filter((_, index) => !latest[index]);
+  if (query && gone.length > 0) {
+    dropFromList(client, query, new Set(gone.map((item) => toDomainId(item.bundle.id))));
+  }
   const refreshed = new Map(kept.map((item, index) => [item.bundle.id, latest[index]]));
   // 상세를 기다리는 사이 추가되거나 제거된 카드는 지금 캐시를 기준으로 삼음
-  const stillKept = justUploadedOf(client.getQueryData<FeedData>(key)?.pages[0])
-    .map((item) => (refreshed.has(item.bundle.id) ? refreshed.get(item.bundle.id) : item))
-    .filter((item) => item !== undefined);
+  const stillKept = justUploadedOf(client.getQueryData<FeedData>(key)?.pages[0]).map(
+    (item) => refreshed.get(item.bundle.id) ?? item,
+  );
   const currentIds = new Set(stillKept.map((item) => item.bundle.id));
   const items = page.items.filter(
     (item) => !('bundle' in item) || !item.justUploaded || currentIds.has(item.bundle.id),

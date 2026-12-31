@@ -299,6 +299,33 @@ describe('방금 올린 번들 카드(6.1.1 로직 7)', () => {
     expect(ids()).toEqual([101, 100, 1]);
   });
 
+  it('늦게 받은 새 카드도 뒤 요청이 상세로 볼 수 없음을 확인했으면 되살리지 않는다', async () => {
+    const late = deferred();
+    const latest = deferred();
+    const calls = serveOnce(
+      { items: [OLD] },
+      { items: [MINE, OLD], gate: late.promise },
+      { items: [OLD], gate: latest.promise },
+    );
+    serveDetail({ visibility: 'PRIVATE' });
+    const { result, ids } = render();
+    await waitFor(() => expect(ids()).toEqual([1]));
+    act(() => void result.current.feed.refetch());
+    await waitFor(() => expect(calls()).toBe(2));
+    let refetch: Promise<unknown> | undefined;
+    act(() => {
+      refetch = result.current.feed.refetch();
+    });
+    await waitFor(() => expect(calls()).toBe(3));
+    late.resolve();
+    await waitFor(() => expect(ids()).toEqual([100, 1]));
+
+    latest.resolve();
+    await act(async () => void (await refetch));
+
+    expect(ids()).toEqual([1]);
+  });
+
   describe('다음 쪽을 받는 중', () => {
     // 첫 쪽을 다시 받다 취소하고(좋아요) 다음 쪽을 부른 상태. 첫 쪽의 늦은 응답에만 새 번들이 있음
     const startNextPage = async (nextFails = false) => {
