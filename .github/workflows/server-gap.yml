@@ -112,13 +112,13 @@ jobs:
     steps:
       - name: 보내기
         env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_SERVER_GAP_WEBHOOK_URL }}
           MESSAGE: ${{ needs.compare.outputs.message }}
           RESULT: ${{ needs.compare.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [ -z "$DISCORD_WEBHOOK_URL" ]; then
-            echo '::error::DISCORD_WEBHOOK_URL이 없어 알리지 못함'
+            echo '::error::DISCORD_SERVER_GAP_WEBHOOK_URL이 없어 알리지 못함'
             exit 1
           fi
           if [ "$RESULT" != 'success' ]; then
