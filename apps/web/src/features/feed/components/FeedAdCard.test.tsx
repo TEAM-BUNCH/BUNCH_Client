@@ -1,7 +1,7 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { onlineManager, useInfiniteQuery } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
@@ -148,6 +148,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  onlineManager.setOnline(true);
 });
 
 describe('FeedAdCard', () => {
@@ -231,6 +232,25 @@ describe('FeedAdCard', () => {
     expect(screen.queryByText('장소를 숨김 처리 했어요')).toBeNull();
     expect(screen.getByRole('button', { name: /더보기/ })).toBeTruthy();
     expect(readHiddenAds().has('71')).toBe(false);
+  });
+
+  it('연결이 끊겼을 때 숨기면 보류하지 않고 바로 실패를 알리며, 카드는 그대로 다시 숨길 수 있다', async () => {
+    server.use(http.put('/api/feed/advertisements/:id/hide', () => HttpResponse.error()));
+    const user = await setup();
+    const sheet = await openConfirm(user);
+    onlineManager.setOnline(false);
+
+    await user.click(within(sheet).getByRole('button', { name: '숨기기' }));
+
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith('일시적인 오류가 발생했어요. 다시 시도해 주세요'),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByText('장소를 숨기는 중이에요')).toBeNull();
+    expect(screen.queryByText('장소를 숨김 처리 했어요')).toBeNull();
+    expect(readHiddenAds().has('71')).toBe(false);
+
+    await openConfirm(user);
   });
 
   it('숨김 안내를 3초 보여 준 뒤 접히기 시작하고, 끝나면 사라졌다고 알린다', async () => {

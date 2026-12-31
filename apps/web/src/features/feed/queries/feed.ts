@@ -20,18 +20,17 @@ import {
 import { feedKeys } from './keys';
 
 type FeedData = InfiniteData<FeedPage, string | undefined>;
+type ShouldDrop = (_item: FeedPage['items'][number]) => boolean;
 type JustUploaded = ReturnType<typeof justUploadedOf>[number];
 const releaseVersions = new WeakMap<Query, number>();
-const pendingRemovals = new WeakMap<QueryClient, Set<Set<string>>>();
+const pendingRemovals = new WeakMap<QueryClient, Set<Set<ShouldDrop>>>();
 
-const withoutRemovedBundles = (page: FeedPage, removed: ReadonlySet<string>) =>
+const withoutItems = (page: FeedPage, removed: ReadonlySet<ShouldDrop>) =>
   removed.size === 0
     ? page
     : {
         ...page,
-        items: page.items.filter(
-          (item) => !('bundle' in item && removed.has(toDomainId(item.bundle.id))),
-        ),
+        items: page.items.filter((item) => ![...removed].some((shouldDrop) => shouldDrop(item))),
       };
 
 /**
@@ -51,28 +50,36 @@ const applyThroughFetch = (client: QueryClient, query: Query, apply: () => void)
   });
 };
 
-const dropFromList = (client: QueryClient, query: Query, removed: ReadonlySet<string>) =>
+const dropFromList = (client: QueryClient, query: Query, removed: ReadonlySet<ShouldDrop>) =>
   applyThroughFetch(client, query, () =>
     client.setQueryData<FeedData>(
       query.queryKey,
-      (data) =>
-        data && { ...data, pages: data.pages.map((page) => withoutRemovedBundles(page, removed)) },
+      (data) => data && { ...data, pages: data.pages.map((page) => withoutItems(page, removed)) },
     ),
   );
 
-/** 지운·멤버 공개·신고한 카드를 받은 페이지와 아직 도착하지 않은 첫 응답에서 뺌 */
-export const dropFromFeed = (client: QueryClient, bundleId: string) => {
-  for (const removed of pendingRemovals.get(client) ?? []) removed.add(bundleId);
-  const removed = new Set([bundleId]);
+const isBundle =
+  (bundleId: string): ShouldDrop =>
+  (item) =>
+    'bundle' in item && toDomainId(item.bundle.id) === bundleId;
+
+/** 조건에 맞는 자리를 받은 페이지와 아직 도착하지 않은 첫 응답에서 뺌(번들·광고 공용) */
+export const dropFeedItems = (client: QueryClient, shouldDrop: ShouldDrop) => {
+  for (const removed of pendingRemovals.get(client) ?? []) removed.add(shouldDrop);
+  const removed = new Set([shouldDrop]);
   for (const query of client.getQueryCache().findAll({ queryKey: feedKeys.lists() })) {
     dropFromList(client, query, removed);
   }
 };
 
+/** 지운·멤버 공개·신고한 번들 카드를 피드에서 뺌 */
+export const dropFromFeed = (client: QueryClient, bundleId: string) =>
+  dropFeedItems(client, isBundle(bundleId));
+
 const trackFirstPageRemovals = (client: QueryClient) => {
-  const pending = pendingRemovals.get(client) ?? new Set<Set<string>>();
+  const pending = pendingRemovals.get(client) ?? new Set<Set<ShouldDrop>>();
   pendingRemovals.set(client, pending);
-  const removed = new Set<string>();
+  const removed = new Set<ShouldDrop>();
   pending.add(removed);
   return {
     removed,
@@ -119,7 +126,7 @@ const getFirstPage = async (client: QueryClient, viewerId: string | null) => {
   const tracking = trackFirstPageRemovals(client);
   let page: FeedPage;
   try {
-    page = withoutRemovedBundles(await getFeedPage(undefined), tracking.removed);
+    page = withoutItems(await getFeedPage(undefined), tracking.removed);
   } finally {
     tracking.stop();
   }
@@ -145,7 +152,7 @@ const getFirstPage = async (client: QueryClient, viewerId: string | null) => {
   // 볼 수 없게 된 카드는 앞 요청이 끝난 뒤 다시 넣지 못하게 지운 카드처럼 뺌
   const gone = kept.filter((_, index) => !latest[index]);
   if (query && gone.length > 0) {
-    dropFromList(client, query, new Set(gone.map((item) => toDomainId(item.bundle.id))));
+    dropFromList(client, query, new Set(gone.map((item) => isBundle(toDomainId(item.bundle.id)))));
   }
   const refreshed = new Map(kept.map((item, index) => [item.bundle.id, latest[index]]));
   // 상세를 기다리는 사이 추가되거나 제거된 카드는 지금 캐시를 기준으로 삼음

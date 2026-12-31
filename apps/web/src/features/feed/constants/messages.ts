@@ -110,6 +110,10 @@ export const FEED_MESSAGES = {
   adHide: '숨기기',
   adHideTitle: '이 장소를 숨길까요?',
   adHiding: '장소를 숨기는 중이에요',
+  // 상세에서 숨기고 피드로 돌아간 뒤 토스트(설계서에 없어 사용자 결정 #968, 카드 자리의 숨김 안내와 같은 문구)
+  adHidden: '장소를 숨김 처리 했어요',
+  // 상세 헤더 더보기 버튼 이름(화면 읽기용, 명세에 문구 없음)
+  spotMore: '장소 더보기',
   // BUNCH SPOT 카드·상세 위쪽 문구(6.1.5 상세 2, IMP-005 고정 문구)
   spotTagline: '여기서 뭉쳐봐요!',
   spotBadge: 'BUNCH SPOT',

@@ -7,6 +7,7 @@ import { server } from '@/mocks/server';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import type { FeedPage } from '../model/feed';
 import {
+  dropFeedItems,
   dropFromFeed,
   feedQueryOptions,
   useRefreshFeedLists,
@@ -247,6 +248,41 @@ describe('방금 올린 번들 카드(6.1.1 로직 7)', () => {
     await act(async () => void (await result.current.feed.refetch()));
     expect(calls()).toBe(2);
     expect(ids()).toEqual([100, 1]);
+  });
+
+  it('첫 피드 응답 전에 뺀 광고는 취소한 요청의 응답이 늦게 와도 나타나지 않고, 새 번들은 보존한다', async () => {
+    const ad = {
+      type: 'ADVERTISEMENT',
+      advertisement: {
+        id: 71,
+        name: '플로디스튜디오',
+        introduction: '도자기 원데이 클래스',
+        photoUrl: '/ad.jpg',
+        tags: [],
+        externalLink: 'https://example.com/ad-71',
+        place: { provider: 'kakao', externalId: 'ad-71', name: '플로디스튜디오' },
+        pinned: false,
+        pinId: null,
+        canPin: true,
+        likeCount: 0,
+        likedByCurrentBunch: false,
+      },
+    };
+    const slow = deferred();
+    const calls = serveOnce({ items: [MINE, ad, OLD], gate: slow.promise });
+    const { client } = render();
+    await waitFor(() => expect(calls()).toBe(1));
+
+    await act(async () => void (await client.cancelQueries({ queryKey: feedKeys.lists() })));
+    act(() => dropFeedItems(client, (item) => 'advertisement' in item));
+    slow.resolve();
+
+    const received = () =>
+      client
+        .getQueriesData<InfiniteData<FeedPage>>({ queryKey: feedKeys.lists() })
+        .flatMap(([, data]) => data?.pages.flatMap((page) => page.items) ?? [])
+        .map((item) => ('bundle' in item ? item.bundle.id : item.type));
+    await waitFor(() => expect(received()).toEqual([100, 1]));
   });
 
   it('새 번들을 담은 응답이 오는 중에 다시 받아도 잃지 않는다', async () => {
