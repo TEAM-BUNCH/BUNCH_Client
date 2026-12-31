@@ -2,7 +2,7 @@
   "expo": {
     "name": "Bunch",
     "slug": "mobile-shell",
-    "version": "1.3.0",
+    "version": "1.3.1",
     "orientation": "portrait",
     "icon": "./assets/icon-christmas.png",
     "userInterfaceStyle": "light",
@@ -60,7 +60,7 @@
       "expo-apple-authentication"
     ],
     "ios": {
-      "buildNumber": "3",
+      "buildNumber": "1",
       "config": { "usesNonExemptEncryption": false },
       "supportsTablet": true,
       "requireFullScreen": true,
