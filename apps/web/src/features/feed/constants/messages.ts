@@ -12,7 +12,7 @@ export const FEED_MESSAGES = {
   bundleUploadedHint: '함께한 순간이 모였어요.',
   /** 로고 버튼(맨 위로) */
   scrollTop: 'BUNCH, 맨 위로',
-  /** 새 피드 헤더 왼쪽 아이콘(번치 검색 6.4.1, IMP-006). 명세에 문구가 없어 화면 이름으로 제안 */
+  /** 피드 헤더 왼쪽 아이콘(번치 검색 6.4.1, IMP-006). 명세에 문구가 없어 화면 이름으로 제안 */
   bunchSearch: '번치 검색',
   notifications: '알림',
   // 읽지 않은 알림이 있을 때 헤더 알림 링크 이름(명세에 문구가 없어 제안, 번치 홈 헤더와 같음)
@@ -113,9 +113,6 @@ export const FEED_MESSAGES = {
   // BUNCH SPOT 카드·상세 위쪽 문구(6.1.5 상세 2, IMP-005 고정 문구)
   spotTagline: '여기서 뭉쳐봐요!',
   spotBadge: 'BUNCH SPOT',
-  // 상세가 꺼져 있을 때 카드 버튼 이름(화면 읽기용, 명세에 문구 없음, #896)
-  adLinkLabel: (title: string, newTab: boolean) =>
-    newTab ? `${title} 링크 열기, 새 탭에서 열림` : `${title} 링크 열기`,
   // 카드 버튼 이름(화면 읽기용, 명세에 문구 없음)
   spotOpenLabel: (title: string) => `${title} 자세히 보기`,
   // 피드에 스팟이 여럿이어도 어느 장소의 하트인지 알 수 있게(명세에 문구 없음)

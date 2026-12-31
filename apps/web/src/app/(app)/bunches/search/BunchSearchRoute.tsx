@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import type { FollowChange } from '@/shared/lib/followStatus';
+import { CurrentBunchGate } from '@/features/bunch-home/components';
 import { BUNCH_HOME_PATHS } from '@/features/bunch-home/constants/paths';
 import { useFollowBunchMutation } from '@/features/bunch-home/queries/otherBunch';
 import { BunchSearch } from '@/features/bunch-search/components';
@@ -21,5 +22,9 @@ export function BunchSearchRoute({ initialQuery }: { initialQuery: string }) {
   const followBunch = useFollowBunchMutation(me === undefined ? undefined : (me.bunch?.id ?? null));
   const follow = (targetId: string, change: FollowChange) =>
     followBunch.mutateAsync({ targetId, change });
-  return <BunchSearch initialQuery={initialQuery} links={links} follow={follow} />;
+  return (
+    <CurrentBunchGate outsideTabs>
+      <BunchSearch initialQuery={initialQuery} links={links} follow={follow} />
+    </CurrentBunchGate>
+  );
 }

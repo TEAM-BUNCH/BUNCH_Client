@@ -1,7 +1,7 @@
 'use client';
 
 import type { ChangeEvent, CompositionEvent, RefObject } from 'react';
-import { GraphicNoResultInversedIcon, Header, SearchField } from '@app/design-system';
+import { Button, GraphicNoResultInversedIcon, Header, SearchField } from '@app/design-system';
 import { ErrorBanner } from '@app/design-system/web';
 import { HeaderBackButton } from '@/shared/components/layout/HeaderBackButton';
 import { PageShell } from '@/shared/components/layout/PageShell';
@@ -15,7 +15,7 @@ import { SearchMessage } from './SearchMessage';
 import { SearchResultList, type SearchMoreState } from './SearchResultList';
 
 /**
- * 화면 상태. 검색어가 없으면 `idle`(최근 검색·추천), 있으면 받는 중·실패·결과 없음·결과
+ * 화면 상태. 검색어가 없으면 `idle`(최근 검색·추천), 있으면 받는 중·실패·이용 제한(지금 번치)·결과 없음·결과
  * 목록이 `undefined`면 받는 중, 추천이 `null`이면 실패라 영역을 숨김
  */
 export type BunchSearchView =
@@ -26,6 +26,7 @@ export type BunchSearchView =
     }
   | { kind: 'loading' }
   | { kind: 'failed'; onRetry: () => void }
+  | { kind: 'suspended'; onRetry: () => void }
   | { kind: 'empty'; recommended: readonly RecommendedBunch[] | null | undefined }
   | {
       kind: 'results';
@@ -164,6 +165,23 @@ export function BunchSearchScreen({
         return (
           <div className="pb-s18 flex flex-1 items-center justify-center">
             <SearchMessage title={text.failedTitle} description={text.failedDescription} />
+          </div>
+        );
+      case 'suspended':
+        return (
+          <div className="gap-s8 pb-s18 flex flex-1 flex-col items-center justify-center">
+            <SearchMessage title={text.suspendedTitle} />
+            <Button
+              variant="tertiary"
+              size="md"
+              onClick={() => {
+                // 다시 받는 동안 버튼이 사라지므로 초점을 제목으로
+                titleRef.current?.focus();
+                view.onRetry();
+              }}
+            >
+              {text.retry}
+            </Button>
           </div>
         );
       case 'empty':

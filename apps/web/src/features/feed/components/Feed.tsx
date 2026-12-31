@@ -11,12 +11,17 @@ import { useFeedUnreadNotifications } from '../hooks/useFeedUnreadNotifications'
 import { useFeedViewer } from '../hooks/useFeedViewer';
 import { useLikeToggle } from '../hooks/useLikeToggle';
 import { useOpenBundleDetail } from '../hooks/useOpenBundleDetail';
-import { feedQueryOptions } from '../queries/feed';
+import { feedQueryOptions, useReleaseJustUploaded } from '../queries/feed';
 import { FeedScreen } from './FeedScreen';
 
 type FeedProps = {
   /** 다른 기능의 화면 주소(route가 조합) */
-  links: { notifications: string; bunchHome: string; otherBunch: (_bunchId: string) => string };
+  links: {
+    search: string;
+    notifications: string;
+    bunchHome: string;
+    otherBunch: (_bunchId: string) => string;
+  };
   /** 번들 상세가 쓰는 번치 정보를 미리 받음(다른 기능의 query라 route가 조합) */
   prefetchBunch?: ((_bunchId: string, _viewerId: string | null) => Promise<unknown>) | undefined;
 };
@@ -27,6 +32,7 @@ export function Feed({ links, prefetchBunch }: FeedProps) {
   const { viewer, viewerPending, viewerFailed, retryViewer, asBunch } = useFeedViewer();
   const hasUnreadNotifications = useFeedUnreadNotifications(viewer);
   const refresh = useRefreshActiveQueries();
+  const releaseJustUploaded = useReleaseJustUploaded();
   const likes = useLikeToggle(viewer);
 
   // 구간·좋아요 상태는 지금 번치 명의로 정해짐(소속 번치가 없으면 공개 구간만, 기능명세서 6.1.7)
@@ -62,9 +68,10 @@ export function Feed({ links, prefetchBunch }: FeedProps) {
         setRetrying(true);
         void run().finally(() => setRetrying(false));
       }}
-      // 당겨서 새로고침하면 붙잡은 업로드 완료 줄도 내려놓음(기능명세서 6.1.1)
+      // 당겨서 새로고침하면 붙잡은 업로드 완료 줄과 방금 올린 번들 카드도 내려놓음(기능명세서 6.1.1)
       onRefresh={() => {
         bundleUploadStore.release();
+        releaseJustUploaded();
         return refresh();
       }}
       onRetryFirst={() => (feed.isError ? feed.refetch() : retryViewer())}

@@ -1,5 +1,5 @@
 import type { components } from '@app/api-core/generated';
-import { type ApiContract } from '@app/api-core';
+import { type ApiContract, normalizeError } from '@app/api-core';
 import { z } from 'zod';
 import { bffApi, requestData } from '@/shared/api/client/bffApi';
 import { IDEMPOTENCY_KEY_HEADER } from '@/shared/api/client/idempotencyKey';
@@ -204,3 +204,23 @@ export const publishBundle = (
     }),
     'publish bundle',
   );
+
+/**
+ * 발행 전 확인: 권한·필수 조건·금칙어를 발행과 같은 기준으로 검사하고 그때 내용을 요청 키에 고정(성공 204)
+ * 이어지는 발행은 같은 키와 같은 본문으로 보내야 함(다른 키는 BUNDLE_002, 다른 본문은 REQUEST_001)
+ */
+export const validateBundlePublish = async (
+  bunchId: string,
+  bundleId: string,
+  { visibility, expectedRevision }: { visibility: BundleVisibility; expectedRevision: number },
+  idempotencyKey: string,
+): Promise<void> => {
+  try {
+    await bffApi.post(`${bundlePath(bunchId, bundleId)}/publish/validate`, {
+      headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
+      json: { visibility, expectedRevision } satisfies Schemas['PublishBundleRequest'],
+    });
+  } catch (error) {
+    throw normalizeError(error);
+  }
+};

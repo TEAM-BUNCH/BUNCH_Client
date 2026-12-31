@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mockDb } from '../db';
-import { MOCK_BUNCH_ID, MOCK_MY_MEMBER_ID } from '../db/seed';
+import { MOCK_MY_MEMBER_ID } from '../db/seed';
 // handler 변경 때 PR CI(`--changed`)가 이 테스트를 고르게 서버를 import
 import '@/mocks/server';
 
@@ -97,13 +97,13 @@ describe('가짜 서버 피드 광고', () => {
       const start = (await call<Like>('GET', '/feed/advertisements/71')).data;
       expect(start).toMatchObject({ likedByCurrentBunch: false, likeCount: 2 });
 
-      const liked = await call<Like & { advertisementId: number; currentBunchId: number }>(
+      const liked = await call<Like & { advertisementId: number }>(
         'PUT',
         '/feed/advertisements/71/like',
       );
-      expect(liked.data).toMatchObject({
+      // 서버 응답과 같은 필드만(currentBunchId 없음)
+      expect(liked.data).toEqual({
         advertisementId: 71,
-        currentBunchId: MOCK_BUNCH_ID,
         likedByCurrentBunch: true,
         likeCount: 3,
       });

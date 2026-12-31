@@ -5,7 +5,12 @@ import { MOCK_BUNCH_ID, MOCK_MY_MEMBER_ID, MOCK_SECOND_BUNCH_ID } from '../db/se
 // handler 변경 때 PR CI(`--changed`)가 이 테스트를 고르게 서버를 import
 import '@/mocks/server';
 
-type FeedItem = { type: string; segment?: string; bundle?: { id: number; bunch: { id: number } } };
+type FeedItem = {
+  type: string;
+  segment?: string;
+  justUploaded?: boolean;
+  bundle?: { id: number; bunch: { id: number } };
+};
 type FeedPage = {
   currentBunchId: number | null;
   canInteract: boolean;
@@ -56,7 +61,7 @@ describe('가짜 서버 피드', () => {
     });
   });
 
-  it('내가 속한 다른 번치의 공개 번들은 보이고, 지금 번치가 올린 번들만 뺀다', async () => {
+  it('내가 속한 다른 번치의 공개 번들은 보이고, 지금 번치가 올린 번들은 처음 한 번만 맨 위에 보인다', async () => {
     mockDb.update((state) => ({
       ...state,
       bunches: state.bunches.map((bunch) =>
@@ -68,6 +73,9 @@ describe('가짜 서버 피드', () => {
         publicCopy(961, 1, MOCK_BUNCH_ID),
       ],
     }));
+
+    const first = (await getFeed()).data;
+    expect(first.items[0]).toMatchObject({ justUploaded: true, bundle: { id: 961 } });
 
     const ids = bundleIds((await getFeed()).data);
 

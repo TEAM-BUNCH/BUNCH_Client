@@ -19,6 +19,7 @@ import {
   saveBundleComment,
   mergeBundleTitle,
   saveBundleDate,
+  validateBundlePublish,
 } from '../api/bundles';
 import { changeBundlePhotos, moveBundlePhoto } from '../api/photos';
 import { mergeFetchedDetail } from '../lib/bundleEvents';
@@ -261,6 +262,28 @@ export const useMovePhotoMutation = (bunchId: string | undefined, bundleId: stri
     },
     ...usePhotoCacheSync(bunchId, bundleId),
   });
+
+/** 발행 전 확인(발행과 같은 키·본문). 거절되면 발행과 같은 기준으로 최신 상세를 다시 받음 */
+export const useValidateBundlePublishMutation = (
+  bunchId: string | undefined,
+  bundleId: string | undefined,
+) => {
+  const sync = useBundleCacheSync(bunchId, bundleId);
+  return useMutation({
+    mutationFn: ({
+      idempotencyKey,
+      ...input
+    }: {
+      visibility: 'PUBLIC' | 'PRIVATE';
+      expectedRevision: number;
+      idempotencyKey: string;
+    }) => {
+      const ids = requireIds(bunchId, bundleId);
+      return validateBundlePublish(ids.bunchId, ids.bundleId, input, idempotencyKey);
+    },
+    onError: sync.onError,
+  });
+};
 
 /**
  * 발행. 성공 응답으로 상세 캐시를 발행본으로 바꾸고 번치 홈 데이터 전체(프로필 개수·완성된 번들)를 무효화해 새 번들이 앞에 쌓이게 함

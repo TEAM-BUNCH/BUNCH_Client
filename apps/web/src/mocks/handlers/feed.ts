@@ -15,6 +15,7 @@ export const mockLocationId = (bundleId: number, index: number) => bundleId * 10
 const DEFAULT_SIZE = 20;
 const MAX_SIZE = 50;
 const FOLLOWING_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
+const JUST_UPLOADED_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 // 누적 번들 6개마다 광고
 const AD_EVERY = 6;
 
@@ -24,8 +25,9 @@ export const MOCK_ADS = [
     id: 71,
     name: '플로디스튜디오',
     introduction: '도자기 원데이 클래스',
+    locationGuide: '서울숲역 도보 7분',
     photoUrl: '/mock/photos/AD1.webp',
-    // BUNCH SPOT 상세(6.1.8)의 사진 목록(1~4, 첫 장이 카드 대표)·소개글·연결 링크. 실서버 필드 이름은 확인 전
+    // BUNCH SPOT 상세(6.1.8)의 사진 목록(1~4, 첫 장이 카드 대표)·소개글은 서버에 아직 없는 필드(이름 확인 전)
     photoUrls: ['/mock/photos/AD1.webp', '/mock/photos/S1.webp', '/mock/photos/P1.webp'],
     description:
       '성수동 골목의 작은 도자기 공방이에요.\n친구들과 함께 컵이나 접시를 빚고, 3주 뒤 구워진 작품을 받아 가요.',
@@ -35,7 +37,7 @@ export const MOCK_ADS = [
       provider: 'kakao',
       externalId: 'ad-71',
       name: '플로디스튜디오',
-      address: '서울숲역 도보 7분',
+      address: '서울 성동구 성수동1가',
     },
   },
 ];
@@ -151,6 +153,20 @@ const feedBundles = (state: MockDbState, viewer: number | undefined, anchor: str
     ...publicBundles.map((bundle) => ({ segment: 'PUBLIC' as const, bundle })),
   ];
 };
+
+/** 아직 보지 않은 우리 번치의 공개 번들(발행 7일 안, 최신순). 첫 쪽에 한 번만 보임 */
+const justUploadedBundles = (state: MockDbState, viewer: number | undefined, anchor: string) =>
+  state.bundles
+    .filter(
+      (bundle) =>
+        bundle.bunchId === viewer &&
+        bundle.status === 'PUBLISHED' &&
+        bundle.visibility === 'PUBLIC' &&
+        bundle.publishedAt !== null &&
+        Date.parse(bundle.publishedAt) >= Date.parse(anchor) - JUST_UPLOADED_WINDOW_MS &&
+        !state.seenJustUploadedIds.includes(bundle.id),
+    )
+    .sort(newestFirst);
 
 const cardOf = (state: MockDbState, bundle: MockBundle) => {
   const bunch = state.bunches.find((item) => item.id === bundle.bunchId);
@@ -320,12 +336,33 @@ export const feedHandlers = [
     const all = feedBundles(state, viewer, anchor);
     const lastFollowing = all.findLastIndex((entry) => entry.segment === 'FOLLOWING');
     const page = all.slice(offset, offset + size);
-    const items: unknown[] = [];
+    // ponytail: 광고 자리 계산에는 넣지 않음(실서버는 번들 1개로 셈)
+    const justUploaded = cursorParam === null ? justUploadedBundles(state, viewer, anchor) : [];
+    const items: unknown[] = justUploaded.map((bundle) => ({
+      type: 'BUNDLE',
+      segment: 'PUBLIC',
+      justUploaded: true,
+      bundle: cardOf(state, bundle),
+    }));
+    if (justUploaded.length > 0) {
+      mockDb.update((current) => ({
+        ...current,
+        seenJustUploadedIds: [
+          ...current.seenJustUploadedIds,
+          ...justUploaded.map((bundle) => bundle.id),
+        ],
+      }));
+    }
     // 내가 숨긴 광고는 뺌
     const ads = MOCK_ADS.filter((ad) => !state.hiddenAdIds.includes(ad.id));
     page.forEach((entry, index) => {
       const position = offset + index;
-      items.push({ type: 'BUNDLE', segment: entry.segment, bundle: cardOf(state, entry.bundle) });
+      items.push({
+        type: 'BUNDLE',
+        segment: entry.segment,
+        justUploaded: false,
+        bundle: cardOf(state, entry.bundle),
+      });
       if ((position + 1) % AD_EVERY === 0) {
         const ad = ads[((position + 1) / AD_EVERY - 1) % ads.length];
         if (ad) items.push({ type: 'ADVERTISEMENT', advertisement: adResponse(state, ad) });

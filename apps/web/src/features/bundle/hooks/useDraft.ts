@@ -21,6 +21,7 @@ import {
   useChangePhotosMutation,
   useMovePhotoMutation,
   usePublishBundleMutation,
+  useValidateBundlePublishMutation,
   useRemoveParticipantMutation,
   useSaveCommentMutation,
   useSaveDateMutation,
@@ -90,6 +91,7 @@ export function useDraft(draftId: string | undefined): {
   const movePhotoMutation = useMovePhotoMutation(bunchId, bundleId);
   const addParticipant = useAddParticipantMutation(bunchId, bundleId);
   const removeParticipant = useRemoveParticipantMutation(bunchId, bundleId);
+  const validateMutation = useValidateBundlePublishMutation(bunchId, bundleId);
   const publishMutation = usePublishBundleMutation(bunchId, bundleId);
   // 초안이 열려 있는 동안 실시간으로 연결(발행·삭제되면 끊음). 끊긴 사이의 변경은 다시 연결될 때 최신 상세로 맞춤
   const presenceState = usePresence(bunchId, bundleId);
@@ -167,6 +169,7 @@ export function useDraft(draftId: string | undefined): {
     readDetail,
     writeDetail,
     visibilityChoice,
+    validateMutation,
     publishMutation,
   });
   const { publishPhase } = draftPublish;
@@ -217,6 +220,7 @@ export function useDraft(draftId: string | undefined): {
     photoQueue.busy ||
     addParticipant.isPending ||
     removeParticipant.isPending ||
+    validateMutation.isPending ||
     publishMutation.isPending;
 
   // 화면에 보이는 사진 목록(서버 값 또는 보내는 중인 화면 값)을 연속 조작의 기준으로 둠
