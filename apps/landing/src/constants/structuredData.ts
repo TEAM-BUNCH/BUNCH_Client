@@ -16,7 +16,7 @@ export const STRUCTURED_DATA = {
       url: `${SITE_ORIGIN}/`,
       logo: `${SITE_ORIGIN}/icons/icon-192.png`,
       email: CONTACT_EMAIL,
-      sameAs: [INSTAGRAM_URL, APP_STORE_URL],
+      sameAs: [INSTAGRAM_URL],
     },
     {
       '@type': 'WebSite',
