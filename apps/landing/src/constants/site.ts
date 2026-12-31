@@ -9,7 +9,7 @@ export const SITE_NAME = 'BUNCH';
 /** 한글 이름. 한글 검색에도 잡히도록 제목과 구조화 데이터에 함께 씀 */
 export const SITE_NAME_KO = '번치';
 
-export const SITE_NAME_FULL = `${SITE_NAME_KO}(${SITE_NAME})`;
+export const SITE_NAME_FULL = `${SITE_NAME_KO} (${SITE_NAME})`;
 
 export const SITE_SLOGAN = '함께한 순간이 모이는 곳';
 
