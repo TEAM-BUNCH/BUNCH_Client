@@ -62,11 +62,14 @@ const canMoveScreen = () =>
 
 /**
  * 지금 번치의 이용 제한(5.2.6·5.2.7). 탭에 들어올 때·돌아올 때·요청이 제한으로 거절될 때 소속 번치 목록을 다시 받아 판단
+ * 번치 검색도 `outsideTabs`로 같은 판단을 씀(6.4)
  * 피드 목록 조회는 서버가 막지 않고 거절 응답에는 번치 ID가 없어, 목록의 제한 정보만 기준으로 삼음
  */
 export function useCurrentBunchSuspension(
   /** 「확인」으로 바뀌는 모션이 움직일 화면을 찾는 기준(탭 내용을 감싼 요소) */
   screenRef: RefObject<HTMLElement | null>,
+  /** 탭 막대가 없는 화면인지. 이용할 수 있는 번치가 없으면 5.2.7 화면을 그리는 번치 탭으로 감 */
+  { outsideTabs = false }: { outsideTabs?: boolean } = {},
 ) {
   const router = useRouter();
   const mounted = useMountedRef();
@@ -150,6 +153,8 @@ export function useCurrentBunchSuspension(
     setProcessing(null);
   };
 
+  // 나간 뒤처럼 결과를 알리며 이미 옮겼으면 아래 `leaveForBunchTab`이 다시 옮기지 않게
+  const movedToBunchTab = useRef(false);
   /** 번치 탭으로 가며 결과를 알림. 이미 번치 탭이거나 화면을 떠났으면 알리기만 함 */
   const showBunchTab = (message: string) => {
     if (!mounted.current || document.visibilityState !== 'visible' || onBunchTab()) {
@@ -158,6 +163,7 @@ export function useCurrentBunchSuspension(
       toast(message);
       return;
     }
+    movedToBunchTab.current = true;
     replaceTabPath(BUNCH_HOME_PATHS.home, (path) => router.replace(path), {
       toast: message,
       onTabSelected: screenMotion.finishInOtherTab,
@@ -227,8 +233,8 @@ export function useCurrentBunchSuspension(
   );
   const confirm = usePreservedCallback(() => {
     // 지금 화면을 붙잡은 뒤 바꿔야 모션이 빠지지 않음
-    const covered =
-      nextId === undefined || canMoveScreen() ? screenMotion.begin() : Promise.resolve();
+    const moves = nextId === undefined ? !outsideTabs : canMoveScreen();
+    const covered = moves ? screenMotion.begin() : Promise.resolve();
     void covered.then(() => leaveSuspended(currentId, nextId));
   });
 
@@ -252,6 +258,20 @@ export function useCurrentBunchSuspension(
       },
     );
   });
+
+  // 이동은 되돌릴 수 없어 `noAvailable`과 달리, 보이는 화면에서 새로 받은 목록으로 확인됐을 때만
+  const leaveForBunchTab =
+    outsideTabs &&
+    onScreen &&
+    checked &&
+    suspension !== undefined &&
+    confirmed &&
+    nextId === undefined &&
+    !busy;
+  useEffect(() => {
+    if (leaveForBunchTab && !movedToBunchTab.current)
+      replaceTabPath(BUNCH_HOME_PATHS.home, (path) => router.replace(path));
+  }, [leaveForBunchTab, router]);
 
   const switchBack = usePreservedCallback(() => {
     if (busyRef.current || nextId === undefined) return;

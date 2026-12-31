@@ -477,6 +477,7 @@ export const createSeed = (): MockDbState => ({
   ],
   koks: KOK_SEEDS,
   hiddenAdIds: [],
+  seenJustUploadedIds: [],
   // 플로디스튜디오(71)에 공개 번치(3)·책방산책(4)이 누른 좋아요(지금 번치는 누르지 않음)
   adLikes: [
     { bunchId: MOCK_EXTERNAL_BUNCH_IDS.public, advertisementId: 71 },

@@ -7,7 +7,10 @@ import { createIdempotencyKey } from '@/shared/api/client/idempotencyKey';
 import type { PublishHandOff, PublishOutcome } from '../lib/draftContract';
 import type { DraftVisibility } from '../lib/types';
 import type { BundleDetail } from '../model/bundle';
-import type { usePublishBundleMutation } from '../queries/bundles';
+import type {
+  usePublishBundleMutation,
+  useValidateBundlePublishMutation,
+} from '../queries/bundles';
 import type { useDraftAutosave } from './useDraftAutosave';
 import { BUNDLE_MESSAGES } from '../constants/messages';
 import { pickNewerDetail } from '../lib/draftMapping';
@@ -18,7 +21,9 @@ const toDraftVisibility = (value: 'PUBLIC' | 'PRIVATE' | null): DraftVisibility 
 
 // 화면을 떠난 뒤(#791 발행 요청 직후 피드로 이동) 다시 들어와도 이어지도록 초안별로 hook 밖에 둠
 // 네트워크 오류 뒤 같은 내용으로 다시 업로드할 때 같은 요청 키를 써서 한 번만 발행되게 함(기능 spec 4.3.9·4.3.12)
-const publishAttempts = new Map<string, { signature: string; key: string }>();
+// validated: 서버 확인을 통과해 내용이 키에 고정됨. 발행 응답을 못 받은 뒤에는 확인 없이 발행만 다시 보냄(#951)
+type PublishRequest = Parameters<Options['validateMutation']['mutateAsync']>[0];
+const publishAttempts = new Map<string, { request: PublishRequest; validated: boolean }>();
 // 응답을 기다리는 초안: 다시 들어와 업로드를 눌러도 두 번째 요청을 보내지 않음
 const publishing = new Set<string>();
 
@@ -34,11 +39,12 @@ type Options = {
   writeDetail: (_next: BundleDetail) => void;
   /** 업로드 직전 공개 범위 화면에서 고른 값(고르기 전에는 서버의 초안 값) */
   visibilityChoice: DraftVisibility | undefined;
+  validateMutation: ReturnType<typeof useValidateBundlePublishMutation>;
   publishMutation: ReturnType<typeof usePublishBundleMutation>;
 };
 
 /**
- * 번들 발행: 보내는 중인 위치·사진 변경과 저장하지 못한 입력이 모두 끝난 서버 구성으로 발행(기능 spec 4.3.9·4.3.12)
+ * 번들 발행: 보내는 중인 위치·사진 변경과 저장하지 못한 입력이 모두 끝난 서버 구성을 확인받은 뒤 발행(기능 spec 4.3.9·4.3.12)
  * 발행 단계(`publishPhase`)는 응답 전 캐시가 먼저 PUBLISHED로 바뀌어도 「업로드됐어요」 창을 띄우지 않는 데 씀
  */
 export function useDraftPublish({
@@ -49,6 +55,7 @@ export function useDraftPublish({
   readDetail,
   writeDetail,
   visibilityChoice,
+  validateMutation,
   publishMutation,
 }: Options) {
   // 발행 요청 중(publishing): 응답 전에 캐시가 먼저 PUBLISHED로 바뀌어도 「업로드됐어요」 창을 띄우지 않음
@@ -98,34 +105,44 @@ export function useDraftPublish({
       toast(BUNDLE_MESSAGES.uploadIncomplete);
       return 'blocked';
     }
-    // 같은 키에 다른 내용을 보내면 서버가 거절하므로 범위나 revision이 바뀌면 새 키를 씀
+    // 응답을 잃은 요청은 서버가 이미 내용을 고정했을 수 있어 revision이 바뀌어도 같은 본문을 보냄
     const visibility = chosen === 'public' ? 'PUBLIC' : 'PRIVATE';
-    const signature = `${visibility}:${latest.revision}`;
     let attempt = publishAttempts.get(latest.id);
-    if (attempt?.signature !== signature) {
-      attempt = { signature, key: createIdempotencyKey() };
+    if (attempt?.request.visibility !== visibility) {
+      attempt = {
+        request: {
+          visibility,
+          expectedRevision: latest.revision,
+          idempotencyKey: createIdempotencyKey(),
+        },
+        validated: false,
+      };
       publishAttempts.set(latest.id, attempt);
     }
+    const { request } = attempt;
     publishing.add(latest.id);
     setPublishPhase('publishing');
-    handOff?.onSend();
     try {
-      await publishMutation.mutateAsync({
-        visibility,
-        expectedRevision: latest.revision,
-        idempotencyKey: attempt.key,
-      });
+      if (!attempt.validated) {
+        await validateMutation.mutateAsync(request);
+        attempt.validated = true;
+      }
+      handOff?.onSend();
+      await publishMutation.mutateAsync(request);
       publishAttempts.delete(latest.id);
       setPublishPhase('published');
       return 'published';
     } catch (error) {
       // 먼저 끝난 발행이 있으면 발행 완료 상태 유지
       setPublishPhase((phase) => (phase === 'published' ? phase : 'idle'));
-      const { outcome, message, keepKey } = classifyPublishError(error);
+      const { outcome, message, keepKey } = classifyPublishError(error, {
+        validating: !attempt.validated,
+      });
       if (!keepKey) publishAttempts.delete(latest.id);
-      if (handOff) handOff.onFail(message);
+      // 확인에서 걸리면 아직 화면을 떠나지 않아 여기서 안내함
+      if (handOff && attempt.validated) handOff.onFail(message);
       else toast(message);
-      return outcome;
+      return outcome === 'blocked' && !attempt.validated ? 'rejected' : outcome;
     } finally {
       publishing.delete(latest.id);
     }

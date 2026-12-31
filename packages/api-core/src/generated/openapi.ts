@@ -2529,6 +2529,8 @@ export interface components {
       /** Format: date */
       endDate?: string;
       removePhoto: boolean;
+      description?: string;
+      photoOrder?: string[];
     };
     AdminSpotChange: {
       /** Format: date-time */
@@ -2582,6 +2584,9 @@ export interface components {
       updatedAt: string;
       changes: components['schemas']['AdminSpotChange'][];
       performance?: components['schemas']['AdminSpotPerformance'];
+      description?: string;
+      photoUrls: string[];
+      photoIds: string[];
     };
     ApiResponseAdminSpotResponse: {
       success: boolean;
@@ -3499,9 +3504,30 @@ export interface components {
       hasNext: boolean;
       endReached: boolean;
     };
-    ApiResponseAdvertisementResponse: {
+    AdvertisementDetailResponse: {
+      card?: components['schemas']['AdvertisementResponse'];
+      photoUrls: string[];
+      description?: string;
+      /** Format: int64 */
+      id: number;
+      name: string;
+      introduction: string;
+      locationGuide?: string;
+      photoUrl: string;
+      tags: string[];
+      externalLink?: string;
+      place: components['schemas']['PlaceDetails'];
+      pinned: boolean;
+      /** Format: int64 */
+      pinId?: number;
+      canPin: boolean;
+      /** Format: int64 */
+      likeCount: number;
+      likedByCurrentBunch: boolean;
+    };
+    ApiResponseAdvertisementDetailResponse: {
       success: boolean;
-      data?: components['schemas']['AdvertisementResponse'];
+      data?: components['schemas']['AdvertisementDetailResponse'];
       error?: components['schemas']['ApiError'];
     };
     ApiResponseBundleKoksResponse: {
@@ -5506,8 +5532,7 @@ export interface operations {
       content: {
         'multipart/form-data': {
           spot: components['schemas']['AdminSpotRequest'];
-          /** Format: binary */
-          photo?: string;
+          photo?: string[];
         };
       };
     };
@@ -6662,8 +6687,7 @@ export interface operations {
       content: {
         'multipart/form-data': {
           spot: components['schemas']['AdminSpotRequest'];
-          /** Format: binary */
-          photo?: string;
+          photo?: string[];
         };
       };
     };
@@ -7204,7 +7228,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          '*/*': components['schemas']['ApiResponseAdvertisementResponse'];
+          '*/*': components['schemas']['ApiResponseAdvertisementDetailResponse'];
         };
       };
     };

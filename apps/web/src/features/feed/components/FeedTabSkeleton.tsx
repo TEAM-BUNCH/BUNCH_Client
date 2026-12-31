@@ -9,9 +9,11 @@ const noop = () => {};
  * 데이터 없이 고정 모양만 그려 확인 전에도 보일 수 있음. 누를 수 없게 바깥(AuthGate)이 막음
  */
 export function FeedTabSkeleton({
+  searchHref,
   notificationsHref,
   bunchHomeHref,
 }: {
+  searchHref: string;
   notificationsHref: string;
   bunchHomeHref: string;
 }) {
@@ -24,6 +26,7 @@ export function FeedTabSkeleton({
           viewer={undefined}
           viewerPending
           onLogoClick={noop}
+          searchHref={searchHref}
           notificationsHref={notificationsHref}
           bunchHomeHref={bunchHomeHref}
         />

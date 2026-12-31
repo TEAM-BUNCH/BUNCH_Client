@@ -14,8 +14,8 @@ import { toWireId } from '@/shared/api/client/ids';
 import type { MockBundle, MockBundlePhoto, MockDbState, MockLocation } from '../db/types';
 import { mockDb } from '../db';
 import { MOCK_MY_MEMBER_ID } from '../db/seed';
-import { fail, ok } from '../lib/envelope';
-import { runIdempotent } from '../lib/idempotency';
+import { fail, noContent, ok } from '../lib/envelope';
+import { runIdempotent, type StoredResponse } from '../lib/idempotency';
 import { hasMockProhibitedWord } from '../lib/prohibitedWord';
 import { findMockRecommendationTitle } from './recommendations';
 
@@ -111,6 +111,45 @@ const publishBlockers = (bundle: MockBundle, finalVisibility?: 'PUBLIC' | 'PRIVA
     reasons.push('PHOTOS_REQUIRED');
   return reasons;
 };
+
+/** 발행과 발행 전 확인이 함께 쓰는 거절 판단(통과면 undefined) */
+const publishRejection = (
+  bundle: MockBundle,
+  { allowed, finalVisibility }: { allowed: boolean; finalVisibility: 'PUBLIC' | 'PRIVATE' | null },
+): StoredResponse | undefined => {
+  // 생성자 또는 관리자만, 초안에서는 호출자도 참여자여야 함
+  if (!allowed) return { status: 403, body: { code: 'AUTH_002' } };
+  if (bundle.status === 'PUBLISHED') return { status: 409, body: { code: 'BUNDLE_002' } };
+  const reasons = publishBlockers(bundle, finalVisibility);
+  // 금칙어 위반은 일반 발행 차단(BUNDLE_005) 대신 COMMON_003(걸린 칸과 코멘트 멤버)
+  const profanity = profanityOf(bundle);
+  const commentMemberIds = profanity.comments
+    .filter((comment) => comment.hasProhibitedWord)
+    .map((comment) => comment.memberId);
+  if (profanity.titleHasProhibitedWord || commentMemberIds.length > 0) {
+    const fields = [
+      ...(profanity.titleHasProhibitedWord ? ['title'] : []),
+      ...(commentMemberIds.length > 0 ? ['comments'] : []),
+    ];
+    return {
+      status: 400,
+      body: {
+        code: 'COMMON_003',
+        detail: { fields, ...(commentMemberIds.length > 0 ? { commentMemberIds } : {}) },
+      },
+    };
+  }
+  if (reasons.length > 0) return { status: 409, body: { code: 'BUNDLE_005', detail: { reasons } } };
+  return undefined;
+};
+
+const failStored = ({ status, body }: StoredResponse) => {
+  const error = body as { code: string; detail?: Record<string, unknown> };
+  return fail(status, error.code, (error.detail ?? null) as never);
+};
+
+const isVisibility = (value: unknown): value is 'PUBLIC' | 'PRIVATE' =>
+  value === 'PUBLIC' || value === 'PRIVATE';
 
 // 날짜를 아직 고르지 않았을 때 보여 주는 추천 촬영일(사진함 원본의 촬영일, 많은 순 최대 3개)
 const dateChips = (bundle: MockBundle, state: MockDbState): string[] => {
@@ -910,6 +949,24 @@ export const bundleHandlers = [
     return snapshotOf(bundle.id);
   }),
 
+  // POST /api/v1/bunches/{bunchId}/bundles/{id}/publish/validate
+  // ponytail: 확인한 내용을 키에 고정하거나 다른 키의 발행을 막지 않고 거절 판단만 모사
+  http.post('/api/bunches/:bunchId/bundles/:id/publish/validate', async ({ params, request }) => {
+    const scope = findScope(params.bunchId, params.id);
+    if ('error' in scope) return scope.error;
+    const { bundle, isCreator, isAdmin, isParticipant } = scope;
+    const key = request.headers.get(IDEMPOTENCY_KEY_HEADER);
+    const visibility = (await readJson(request))?.visibility ?? null;
+    if (!key || !UUID.test(key) || (visibility !== null && !isVisibility(visibility))) {
+      return fail(400, 'COMMON_001');
+    }
+    const rejection = publishRejection(bundle, {
+      allowed: (isCreator || isAdmin) && isParticipant,
+      finalVisibility: visibility ?? bundle.visibility,
+    });
+    return rejection ? failStored(rejection) : noContent();
+  }),
+
   // POST /api/v1/bunches/{bunchId}/bundles/{id}/publish
   http.post('/api/bunches/:bunchId/bundles/:id/publish', async ({ params, request }) => {
     const scope = findScope(params.bunchId, params.id);
@@ -924,9 +981,7 @@ export const bundleHandlers = [
       !key ||
       !UUID.test(key) ||
       (expectedRevision !== null && !isVersion(expectedRevision)) ||
-      (requestedVisibility !== null &&
-        requestedVisibility !== 'PUBLIC' &&
-        requestedVisibility !== 'PRIVATE')
+      (requestedVisibility !== null && !isVisibility(requestedVisibility))
     ) {
       return fail(400, 'COMMON_001');
     }
@@ -938,34 +993,12 @@ export const bundleHandlers = [
       () => {
         const current = mockDb.get().bundles.find((item) => item.id === bundle.id);
         if (!current) return { status: 404, body: { code: 'RESOURCE_001' } };
-        // 생성자 또는 관리자만, 초안에서는 호출자도 참여자여야 함
-        if (!(isCreator || isAdmin) || !isParticipant) {
-          return { status: 403, body: { code: 'AUTH_002' } };
-        }
-        if (current.status === 'PUBLISHED') return { status: 409, body: { code: 'BUNDLE_002' } };
         const finalVisibility = requestedVisibility ?? current.visibility;
-        const reasons = publishBlockers(current, finalVisibility);
-        // 금칙어 위반은 일반 발행 차단(BUNDLE_005) 대신 COMMON_003(걸린 칸과 코멘트 멤버)
-        const profanity = profanityOf(current);
-        const commentMemberIds = profanity.comments
-          .filter((comment) => comment.hasProhibitedWord)
-          .map((comment) => comment.memberId);
-        if (profanity.titleHasProhibitedWord || commentMemberIds.length > 0) {
-          const fields = [
-            ...(profanity.titleHasProhibitedWord ? ['title'] : []),
-            ...(commentMemberIds.length > 0 ? ['comments'] : []),
-          ];
-          return {
-            status: 400,
-            body: {
-              code: 'COMMON_003',
-              detail: { fields, ...(commentMemberIds.length > 0 ? { commentMemberIds } : {}) },
-            },
-          };
-        }
-        if (reasons.length > 0) {
-          return { status: 409, body: { code: 'BUNDLE_005', detail: { reasons } } };
-        }
+        const rejection = publishRejection(current, {
+          allowed: (isCreator || isAdmin) && isParticipant,
+          finalVisibility,
+        });
+        if (rejection) return rejection;
         changeBundle(bundle.id, (latest) => ({
           ...latest,
           status: 'PUBLISHED',
@@ -981,10 +1014,7 @@ export const bundleHandlers = [
     );
     if (outcome.kind === 'conflict') return fail(409, 'REQUEST_001');
     const stored = outcome.response;
-    if (stored.status !== 200) {
-      const error = stored.body as { code: string; detail?: Record<string, unknown> };
-      return fail(stored.status, error.code, (error.detail ?? null) as never);
-    }
+    if (stored.status !== 200) return failStored(stored);
     return snapshotOf(bundle.id);
   }),
 ];

@@ -31,12 +31,17 @@ describe('번치 검색 응답 변환', () => {
   it('추천 이유는 서버 값으로 문구를 만들고, 값이 빠졌으면 서버 message를 쓴다', () => {
     const reasons = toRecommendedBunches({
       items: [
-        { type: 'FOLLOWED_BY_ONE', bunchName: '산책클럽' },
-        { type: 'FOLLOWED_BY_MANY', count: 3 },
-        { type: 'MEMBER_IN', nickname: '경진' },
-        { type: 'RECENT_BUNDLE' },
-        { type: 'MEMBER_IN', message: '서버 문구' },
-      ].map((reason) => ({ bunch, reason: reason as never })),
+        { type: 'FOLLOWED_BY_ONE' as const, bunchName: '산책클럽' },
+        { type: 'FOLLOWED_BY_MANY' as const, count: 3 },
+        { type: 'MEMBER_IN' as const, nickname: '경진' },
+        { type: 'RECENT_BUNDLE' as const },
+        { type: 'MEMBER_IN' as const },
+      ].map((reason) => ({
+        bunch,
+        introduction: '',
+        followState: 'NONE' as const,
+        reason: { message: '서버 문구', ...reason },
+      })),
     }).map((item) => item.reason);
     expect(reasons).toEqual([
       '산책클럽 번치가 팔로우해요',
