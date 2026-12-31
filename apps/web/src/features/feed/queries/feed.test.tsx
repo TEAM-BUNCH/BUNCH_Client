@@ -48,6 +48,10 @@ const OLD = bundleItem(1, '2026-12-01T00:00:00Z');
 const OLDER = bundleItem(2, '2026-11-30T00:00:00Z');
 const MINE = bundleItem(100, '2026-12-19T00:00:00Z', true);
 const NEWER = bundleItem(101, '2026-12-20T00:00:00Z', true);
+const NEXT_PAGE_FAILED = {
+  status: 'error',
+  fetchMeta: { fetchMore: { direction: 'forward' } },
+};
 
 // 서버처럼 방금 올린 번들은 응답에 한 번만 담음. gate가 있으면 그 응답을 붙잡음
 const serveOnce = (...responses: { items: unknown[]; gate?: Promise<void> }[]) => {
@@ -436,11 +440,48 @@ describe('방금 올린 번들 카드(6.1.1 로직 7)', () => {
 
       await finishNext();
 
-      expect(client.getQueryState(feedKeys.list('1'))).toMatchObject({
-        status: 'error',
-        fetchMeta: { fetchMore: { direction: 'forward' } },
-      });
+      expect(client.getQueryState(feedKeys.list('1'))).toMatchObject(NEXT_PAGE_FAILED);
       expect(ids()).toEqual([]);
+    });
+
+    it('다음 쪽을 받지 못한 뒤 새 카드가 늦게 와도 실패 상태를 남긴다', async () => {
+      const { client, ids, lateFirst, finishNext } = await startNextPage(true);
+      await finishNext();
+      lateFirst.resolve();
+
+      await waitFor(() => expect(ids()).toEqual([100, 1]));
+      expect(client.getQueryState(feedKeys.list('1'))).toMatchObject(NEXT_PAGE_FAILED);
+    });
+
+    it('다음 쪽을 받지 못한 뒤 남긴 카드를 볼 수 없다고 늦게 알아도 카드만 빼고 실패 상태를 남긴다', async () => {
+      const detailRequest = deferred();
+      const detailResponse = deferred();
+      let firstCalls = 0;
+      server.use(
+        http.get('/api/feed', ({ request }) => {
+          if (new URL(request.url).searchParams.has('cursor')) return fail(500, 'COMMON_500');
+          firstCalls += 1;
+          const first = pageOf(firstCalls === 1 ? [MINE, OLD] : [OLD]);
+          return ok({ ...first, hasNext: true, nextCursor: 'next', endReached: false } as never);
+        }),
+        http.get(DETAIL_PATH, async () => {
+          detailRequest.resolve();
+          await detailResponse.promise;
+          return fail(404, 'BUNDLE_001');
+        }),
+      );
+      const { client, result, ids } = render();
+      await waitFor(() => expect(ids()).toEqual([100, 1]));
+      act(() => void result.current.feed.refetch());
+      await detailRequest.promise;
+      await act(async () => void (await client.cancelQueries({ queryKey: feedKeys.lists() })));
+      await act(async () => void (await result.current.feed.fetchNextPage()));
+      expect(client.getQueryState(feedKeys.list('1'))).toMatchObject(NEXT_PAGE_FAILED);
+
+      detailResponse.resolve();
+
+      await waitFor(() => expect(ids()).toEqual([1]));
+      expect(client.getQueryState(feedKeys.list('1'))).toMatchObject(NEXT_PAGE_FAILED);
     });
 
     it('지운 카드는 다음 쪽이 와도 되살리지 않는다', async () => {

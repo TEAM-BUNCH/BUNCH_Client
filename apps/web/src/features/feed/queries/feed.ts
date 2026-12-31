@@ -35,10 +35,13 @@ const withoutItems = (page: FeedPage, removed: ReadonlySet<ShouldDrop>) =>
 
 /**
  * 캐시를 바로 바꾸고, 받는 중이면 끝난 뒤 한 번 더 바꿈(진행 중인 요청은 시작할 때의 쪽으로 결과를 덮음)
- * 실패하면 덮지 않으므로 그대로 둠. 다시 바꾸면 실패 상태가 지워져 「다시 시도」가 뜨지 않음
+ * 실패하면 덮지 않으므로 그대로 둠
  */
 const applyThroughFetch = (client: QueryClient, query: Query, apply: () => void) => {
+  const { data, status, error, isInvalidated } = query.state;
   apply();
+  // 캐시를 바꾸면 성공 상태가 돼 「다시 시도」가 사라지므로, 보이던 목록의 실패 상태는 되돌림
+  if (status === 'error' && data !== undefined) query.setState({ status, error, isInvalidated });
   if (query.state.fetchStatus === 'idle') return;
   const unsubscribe = client.getQueryCache().subscribe((event) => {
     if (event.query !== query) return;
