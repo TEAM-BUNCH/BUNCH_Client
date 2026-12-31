@@ -34,15 +34,39 @@ const withoutRemovedBundles = (page: FeedPage, removed: ReadonlySet<string>) =>
         ),
       };
 
+/**
+ * 캐시를 바로 바꾸고, 받는 중이면 끝난 뒤 한 번 더 바꿈(진행 중인 요청은 시작할 때의 쪽으로 결과를 덮음)
+ * 실패하면 덮지 않으므로 그대로 둠. 다시 바꾸면 실패 상태가 지워져 「다시 시도」가 뜨지 않음
+ */
+const applyThroughFetch = (client: QueryClient, query: Query, apply: () => void) => {
+  apply();
+  if (query.state.fetchStatus === 'idle') return;
+  const unsubscribe = client.getQueryCache().subscribe((event) => {
+    if (event.query !== query) return;
+    if (event.type === 'removed') unsubscribe();
+    else if (query.state.fetchStatus === 'idle') {
+      unsubscribe();
+      if (query.state.status !== 'error') apply();
+    }
+  });
+};
+
 /** 지운·멤버 공개·신고한 카드를 받은 페이지와 아직 도착하지 않은 첫 응답에서 뺌 */
 export const dropFromFeed = (client: QueryClient, bundleId: string) => {
   for (const removed of pendingRemovals.get(client) ?? []) removed.add(bundleId);
   const removed = new Set([bundleId]);
-  client.setQueriesData<FeedData>(
-    { queryKey: feedKeys.lists() },
-    (data) =>
-      data && { ...data, pages: data.pages.map((page) => withoutRemovedBundles(page, removed)) },
-  );
+  for (const query of client.getQueryCache().findAll({ queryKey: feedKeys.lists() })) {
+    applyThroughFetch(client, query, () =>
+      client.setQueryData<FeedData>(
+        query.queryKey,
+        (data) =>
+          data && {
+            ...data,
+            pages: data.pages.map((page) => withoutRemovedBundles(page, removed)),
+          },
+      ),
+    );
+  }
 };
 
 const trackFirstPageRemovals = (client: QueryClient) => {
@@ -101,12 +125,15 @@ const getFirstPage = async (client: QueryClient, viewerId: string | null) => {
   }
   if (cache.find({ queryKey: key }) !== query || wasReleased()) return withoutJustUploaded(page);
   const fresh = justUploadedOf(page);
-  if (fresh.length > 0) {
-    client.setQueryData<FeedData>(key, (data) =>
-      data
-        ? patchFirstPage(data, (first) => keepJustUploaded(first, fresh))
-        : { pages: [page], pageParams: [undefined] },
-    );
+  if (query && fresh.length > 0) {
+    applyThroughFetch(client, query, () => {
+      if (wasReleased()) return;
+      client.setQueryData<FeedData>(key, (data) =>
+        data
+          ? patchFirstPage(data, (first) => keepJustUploaded(first, fresh))
+          : { pages: [page], pageParams: [undefined] },
+      );
+    });
   }
   const freshIds = new Set(fresh.map((item) => item.bundle.id));
   const kept = justUploadedOf(client.getQueryData<FeedData>(key)?.pages[0]).filter(

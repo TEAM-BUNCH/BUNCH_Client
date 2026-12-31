@@ -44,6 +44,7 @@ const pageOf = (items: unknown[]) => ({
   endReached: true,
 });
 const OLD = bundleItem(1, '2026-12-01T00:00:00Z');
+const OLDER = bundleItem(2, '2026-11-30T00:00:00Z');
 const MINE = bundleItem(100, '2026-12-19T00:00:00Z', true);
 const NEWER = bundleItem(101, '2026-12-20T00:00:00Z', true);
 
@@ -192,7 +193,7 @@ describe('방금 올린 번들 카드(6.1.1 로직 7)', () => {
     expect(ids()).toEqual([1]);
   });
 
-  it.each([100, 101])(
+  it.each([100, 101, 1])(
     '상세 갱신 중 지운 번들 %i는 응답이 와도 되살리지 않는다',
     async (removed) => {
       serveOnce({ items: [MINE, OLD] }, { items: [NEWER, OLD] });
@@ -217,7 +218,7 @@ describe('방금 올린 번들 카드(6.1.1 로직 7)', () => {
       response.resolve();
       await act(async () => void (await refetch));
 
-      expect(ids()).toEqual([removed === 100 ? 101 : 100, 1]);
+      expect(ids()).toEqual([101, 100, 1].filter((id) => id !== removed));
     },
   );
 
@@ -296,6 +297,97 @@ describe('방금 올린 번들 카드(6.1.1 로직 7)', () => {
     await act(async () => void (await winningRefetch));
 
     expect(ids()).toEqual([101, 100, 1]);
+  });
+
+  describe('다음 쪽을 받는 중', () => {
+    // 첫 쪽을 다시 받다 취소하고(좋아요) 다음 쪽을 부른 상태. 첫 쪽의 늦은 응답에만 새 번들이 있음
+    const startNextPage = async (nextFails = false) => {
+      const lateFirst = deferred();
+      const next = deferred();
+      let calls = 0;
+      server.use(
+        http.get('/api/feed', async ({ request }) => {
+          calls += 1;
+          if (new URL(request.url).searchParams.has('cursor')) {
+            await next.promise;
+            return nextFails ? fail(500, 'COMMON_500') : ok(pageOf([OLDER]) as never);
+          }
+          const late = calls > 1;
+          if (late) await lateFirst.promise;
+          const first = pageOf(late ? [MINE, OLD] : [OLD]);
+          return ok({ ...first, hasNext: true, nextCursor: 'next', endReached: false } as never);
+        }),
+      );
+      const view = render();
+      await waitFor(() => expect(view.ids()).toEqual([1]));
+      act(() => void view.result.current.feed.refetch());
+      await waitFor(() => expect(calls).toBe(2));
+      await act(async () => void (await view.client.cancelQueries({ queryKey: feedKeys.lists() })));
+      let fetching: Promise<unknown> | undefined;
+      act(() => {
+        fetching = view.result.current.feed.fetchNextPage();
+      });
+      await waitFor(() => expect(calls).toBe(3));
+      const finishNext = async () => {
+        next.resolve();
+        await act(async () => void (await fetching));
+      };
+      return { ...view, lateFirst, finishNext };
+    };
+
+    it('늦게 받은 새 카드는 다음 쪽이 와도 남는다', async () => {
+      const { ids, lateFirst, finishNext } = await startNextPage();
+      lateFirst.resolve();
+      await waitFor(() => expect(ids()).toEqual([100, 1]));
+
+      await finishNext();
+
+      expect(ids()).toEqual([100, 1, 2]);
+    });
+
+    it('늦게 받은 새 카드를 지웠으면 되살리지 않는다', async () => {
+      const { client, ids, lateFirst, finishNext } = await startNextPage();
+      lateFirst.resolve();
+      await waitFor(() => expect(ids()).toEqual([100, 1]));
+      act(() => void dropFromFeed(client, '100'));
+
+      await finishNext();
+
+      expect(ids()).toEqual([1, 2]);
+    });
+
+    it('당겨서 새로고침으로 놓은 새 카드는 되살리지 않는다', async () => {
+      const { ids, result, lateFirst, finishNext } = await startNextPage();
+      lateFirst.resolve();
+      await waitFor(() => expect(ids()).toEqual([100, 1]));
+      act(() => void result.current.release());
+
+      await finishNext();
+
+      expect(ids()).toEqual([1, 2]);
+    });
+
+    it('카드를 지운 뒤 다음 쪽을 받지 못하면 실패 상태를 남긴다', async () => {
+      const { client, ids, finishNext } = await startNextPage(true);
+      act(() => void dropFromFeed(client, '1'));
+
+      await finishNext();
+
+      expect(client.getQueryState(feedKeys.list('1'))).toMatchObject({
+        status: 'error',
+        fetchMeta: { fetchMore: { direction: 'forward' } },
+      });
+      expect(ids()).toEqual([]);
+    });
+
+    it('지운 카드는 다음 쪽이 와도 되살리지 않는다', async () => {
+      const { client, ids, finishNext } = await startNextPage();
+      act(() => void dropFromFeed(client, '1'));
+
+      await finishNext();
+
+      expect(ids()).toEqual([2]);
+    });
   });
 
   it('첫 받기가 끝나기 전에 업로드가 끝나면 그 뒤에 한 번 더 받아 새 번들을 보인다', async () => {
