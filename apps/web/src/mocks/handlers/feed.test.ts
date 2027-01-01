@@ -50,7 +50,7 @@ describe('가짜 서버 피드', () => {
         .filter((item) => item.type === 'BUNDLE')
         .every((item) => item.segment === 'PUBLIC'),
     ).toBe(true);
-    expect(data.items.at(-1)).toMatchObject({
+    expect(data.items[4]).toMatchObject({
       type: 'ADVERTISEMENT',
       advertisement: { id: 71, name: '플로디스튜디오' },
     });
@@ -107,30 +107,38 @@ describe('가짜 서버 피드', () => {
       'BUNDLE',
       'BUNDLE',
       'BUNDLE',
-      'BUNDLE',
-      'BUNDLE',
       'ADVERTISEMENT',
+      'BUNDLE',
+      'BUNDLE',
       'BUNDLE',
     ]);
     expect(data.items[0]).toMatchObject({ segment: 'FOLLOWING', bundle: { id: 950 } });
   });
 
-  it('누적 번들 6개마다 광고를 넣고, 커서로 다음 쪽을 이어 준다', async () => {
+  it('방금 올린 번들까지 누적 4개째에 광고를 넣고, 커서로 다음 쪽을 이어 주며 같은 광고는 반복하지 않는다', async () => {
     mockDb.update((state) => ({
       ...state,
-      bundles: [...state.bundles, publicCopy(961, 1)],
+      bundles: [
+        ...state.bundles,
+        publicCopy(961, 1, MOCK_BUNCH_ID),
+        publicCopy(962, 1),
+        publicCopy(963, 2),
+      ],
     }));
 
-    const first = await getFeed('?size=4');
-    expect(bundleIds(first.data)).toHaveLength(4);
+    const first = await getFeed('?size=2');
+    expect(bundleIds(first.data)).toEqual([961, 962, 963]);
     expect(first.data.items.some((item) => item.type === 'ADVERTISEMENT')).toBe(false);
     expect(first.data.hasNext).toBe(true);
 
-    const second = await getFeed(`?size=4&cursor=${encodeURIComponent(first.data.nextCursor!)}`);
+    const second = await getFeed(`?size=6&cursor=${encodeURIComponent(first.data.nextCursor!)}`);
     expect(second.data.items.map((item) => item.type)).toEqual([
       'BUNDLE',
-      'BUNDLE',
       'ADVERTISEMENT',
+      'BUNDLE',
+      'BUNDLE',
+      'BUNDLE',
+      'BUNDLE',
       'BUNDLE',
     ]);
     expect(second.data.endReached).toBe(true);
