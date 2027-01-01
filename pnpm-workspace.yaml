@@ -5,43 +5,43 @@ packages:
   - 'packages/*'
 
 catalog:
-  '@babel/core': ^8.0.1
+  '@babel/core': ^8.1.8
   '@commitlint/cli': ^20.5.3
   '@commitlint/config-conventional': ^20.5.3
-  '@rolldown/plugin-babel': ^0.2.3
+  '@rolldown/plugin-babel': ^0.3.2
   # e2e.yml의 Playwright 이미지 태그와 같은 버전으로 고정(범위로 두면 lockfile 갱신만으로 어긋남)
   '@playwright/test': 1.61.1
-  '@tanstack/react-query': ^5.101.2
-  '@tanstack/react-router': ^1.170.18
-  '@tanstack/router-plugin': ^1.168.22
-  '@testing-library/dom': ^10.4.1
+  '@tanstack/react-query': ^5.108.8
+  '@tanstack/react-router': ^1.171.0
+  '@tanstack/router-plugin': ^1.170.1
+  '@testing-library/dom': ^10.4.2
   '@testing-library/jest-dom': ^6.9.1
-  '@testing-library/react': ^16.3.2
-  '@testing-library/user-event': ^14.6.1
+  '@testing-library/react': ^16.3.3
+  '@testing-library/user-event': ^14.6.15
   '@storybook/react-vite': ^10.6.7
   '@stomp/stompjs': ^7.5.0
   '@suspensive/react': ^3.21.4
-  '@types/node': ^26.1.1
-  '@types/react': ^19.2.17
-  '@types/react-dom': ^19.2.3
-  '@vitejs/plugin-react': ^6.0.3
+  '@types/node': ^26.6.12
+  '@types/react': ^19.3.4
+  '@types/react-dom': ^19.3.0
+  '@vitejs/plugin-react': ^6.3.1
   babel-plugin-react-compiler: 1.0.0
   eslint: ^9.39.5
   happy-dom: 20.10.6
-  ky: ^2.0.2
+  ky: ^2.3.0
   openapi-typescript: ^7.13.0
   # 린트 결과가 버전마다 달라질 수 있어 정확히 고정(결정 037)
   oxlint: 1.98.0
   oxlint-tsgolint: 7.0.2009
   react: ^19.2.7
-  react-dom: ^19.2.7
+  react-dom: ^19.3.1
   react-simplikit: ^0.4.0
-  rolldown: ^1.2.0
+  rolldown: ^1.5.1
   storybook: ^10.6.7
   typescript: ~6.0.3
   # 타입 검사 CLI만 TS 7. 같은 typescript 패키지라 pnpm이 높은 버전의 tsc를 연결(tsserver·API는 TS 6, 결정 036)
   '@typescript/native': npm:typescript@^7.0.2
-  vite: ^8.1.7
+  vite: ^8.4.4
   vitest: ^4.1.10
   zod: ^4.6.7
 
@@ -52,15 +52,15 @@ packageExtensions:
       react: '*'
   '@commitlint/load@*':
     dependencies:
-      '@types/node': ^26.1.1
+      '@types/node': ^26.6.12
       typescript: ~6.0.3
   'storybook@*':
     dependencies:
       '@storybook/react-vite': ^10.6.7
       react: ^19.2.7
-      react-dom: ^19.2.7
+      react-dom: ^19.3.1
       typescript: ~6.0.3
-      vite: ^8.1.7
+      vite: ^8.4.4
   '@testing-library/jest-dom@*':
     peerDependencies:
       vitest: '*'
