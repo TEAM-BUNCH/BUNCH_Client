@@ -114,7 +114,7 @@ const testFiles = (dir) =>
     if (entry.isDirectory()) {
       return entry.name.startsWith('.') || SKIP.has(entry.name) ? [] : testFiles(path);
     }
-    return /\.(test|spec)\.tsx?$/.test(entry.name) ? [path] : [];
+    return /\.(test|spec)\.[cm]?[jt]sx?$/.test(entry.name) ? [path] : [];
   });
 
 const counts = new Map(

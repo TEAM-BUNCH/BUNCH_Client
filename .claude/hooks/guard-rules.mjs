@@ -75,7 +75,7 @@ function shellScripts(command) {
   const text = command
     .replace(HEREDOC, '')
     .replace(
-      /(?<=^|\s)#[^\n]*|\\[\s\S]|'([^']*)'|"((?:\\[\s\S]|[^"\\])*)"/g,
+      /(?<=^|\s)#[^\n]*|\\[\s\S]|\$?'([^']*)'|\$?"((?:\\[\s\S]|[^"\\])*)"/g,
       (match, single, double, offset, source) => {
         if (match[0] === '#') return '';
         if (match === '\\\n') return ' ';
@@ -86,6 +86,8 @@ function shellScripts(command) {
           inner.push(value);
           return '""';
         }
+        // 커밋 메시지 값은 `--no-verify` 같은 글자여도 옵션이 아님
+        if (/\s(?:-[a-z]*m|--message)[\s=]*$/.test(before)) return '""';
         // 공백·특수문자 없는 따옴표("--no-verify")는 셸에서 따옴표가 없는 것과 같아 값만 남김. 검색어 "HUSKY=0"은 제외
         return /^(?!HUSKY=|GIT_CONFIG_)[\w./:=@+,$-]+$/.test(value) ? value : '""';
       },
@@ -148,7 +150,7 @@ function gitCommands(command) {
 
 // git hook·agent hook 파일과 hook 등록 설정. 폴더째 지정한 경우 포함
 const HOOK_PATH =
-  /(?:^|[\s/>])(?:\.husky|\.claude\/hooks|\.git\/hooks)(?=[/*\s]|$)|(?:^|[\s/>])(?:\.claude\/?|\.claude\/settings\.json|\.codex\/hooks\.json)(?=\s|$)/;
+  /(?:^|[\s/>])(?:\.husky|\.claude\/hooks|\.git\/hooks)(?=[/*\s]|$)|(?:^|[\s/>])(?:\.claude\/?|\.codex\/?|\.claude\/settings\.json|\.codex\/hooks\.json)(?=\s|$)/;
 
 function disablesHookFile(segment) {
   if (!HOOK_PATH.test(segment)) return false;
@@ -161,8 +163,15 @@ function disablesHookFile(segment) {
   const target = (arg) => HOOK_PATH.test(arg);
 
   if (['rm', 'mv', 'unlink', 'truncate', 'tee'].includes(words[0])) return args.some(target);
-  // `cp … .claude/`는 폴더 안에 더하는 것이라 제외
-  if (words[0] === 'cp') return target(args.at(-1) ?? '') && !/\.claude\/?$/.test(args.at(-1));
+  if (words[0] === 'cp') {
+    const destination = args.at(-1) ?? '';
+    // `cp -r skills .claude/`는 폴더 안에 더하는 것이라 hook·설정을 덮을 때만 해당
+    return /\.(?:claude|codex)\/?$/.test(destination)
+      ? args
+          .slice(0, -1)
+          .some((arg) => /(?:^|\/)(?:settings\.json|hooks(?:\.json)?|\.|\*)\/?$/.test(arg))
+      : target(destination);
+  }
   // git hook에서 실행 권한을 빼는 경우만. `+x`·755는 켜는 명령이고 agent hook은 node로 실행해 권한과 무관
   return (
     words[0] === 'chmod' &&
@@ -215,7 +224,7 @@ if (toolName === 'Bash') {
   for (const { sub, args, options } of gitCommands(command)) {
     const has = (...flags) => flags.some((flag) => args.includes(flag));
     const hooksPathIndex = args.findIndex((arg) => /^core\.hookspath$/i.test(arg));
-    const readsConfig = ['get', '--get', '--get-all'].some((flag) =>
+    const readsConfig = ['get', '--get', '--get-all', '--get-regexp'].some((flag) =>
       args.slice(0, hooksPathIndex).includes(flag),
     );
 
