@@ -120,6 +120,7 @@ const skillNames = [
   'prepare-commit',
   'prepare-pull-request',
   'deliver-work',
+  'handoff-session',
   'review-pr',
 ];
 const missingFiles = requiredFiles.filter((file) => !existsSync(resolve(root, file)));
