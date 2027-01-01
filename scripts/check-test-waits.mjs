@@ -38,26 +38,37 @@ const LIMITS = {
   'apps/web/src/shared/hooks/native/useNativeToastPresenter.test.tsx': 2,
 };
 
-// `setTimeout(` 뒤 마지막 인자(지연). 콜백 모양과 줄바꿈에 상관없이 괄호 짝으로 찾음
+// `setTimeout(` 뒤 두 번째 인자(지연). 콜백 모양과 줄바꿈에 상관없이 괄호 짝으로 찾음
 const delayArgument = (text, start) => {
   let depth = 0;
-  let last = -1;
+  let from = -1;
   for (let index = start; index < text.length; index += 1) {
     const char = text[index];
     if ('([{'.includes(char)) depth += 1;
-    else if (char === ',' && depth === 0 && /^,\s*[^\s)]/.test(text.slice(index))) last = index;
-    else if (')]}'.includes(char)) {
-      if (depth === 0)
-        return last < 0
-          ? '0'
-          : text
-              .slice(last + 1, index)
-              .replace(/,\s*$/, '')
-              .trim();
-      depth -= 1;
-    }
+    else if (depth === 0 && ',)'.includes(char)) {
+      if (from >= 0) return text.slice(from, index).trim() || '0';
+      if (char === ')') return '0';
+      from = index + 1;
+    } else if (')]}'.includes(char)) depth -= 1;
   }
   return '0';
+};
+
+// 타이머를 감싼 `const wait = (ms) => …`·`function wait(ms)`의 이름. 타이머 전에 끝난 선언은 제외
+const enclosingHelper = (text, timerIndex, parameter) => {
+  const declaration = new RegExp(
+    `(?:const|function)\\s+(\\w+)\\s*(?:=\\s*)?(?:async\\s*)?\\(\\s*${parameter}\\b`,
+    'g',
+  );
+  return [...text.slice(0, timerIndex).matchAll(declaration)].findLast(({ index }) => {
+    let depth = 0;
+    for (const char of text.slice(index, timerIndex)) {
+      if ('([{'.includes(char)) depth += 1;
+      else if (')]}'.includes(char)) depth -= 1;
+      if (depth < 0 || (depth === 0 && ';}'.includes(char))) return false;
+    }
+    return true;
+  })?.[1];
 };
 
 // 0ms는 다음 차례로 넘기기만 해 제외
@@ -69,12 +80,8 @@ const countWaits = (text) => {
   )) {
     const delay = delayArgument(text, match.index + match[0].length);
     if (delay === '0') continue;
-    // `const wait = (ms) => …`·`function wait(ms)`는 선언 대신 부르는 곳을 셈
-    const helper =
-      /^\w+$/.test(delay) &&
-      text.match(
-        new RegExp(`(?:const|function)\\s+(\\w+)\\s*(?:=\\s*)?(?:async\\s*)?\\(\\s*${delay}\\b`),
-      )?.[1];
+    // 대기 함수는 선언 대신 부르는 곳을 셈
+    const helper = /^\w+$/.test(delay) && enclosingHelper(text, match.index, delay);
     count += helper
       ? [...text.matchAll(new RegExp(`(?<!function\\s+|[\\w.])${helper}\\((?!0\\))`, 'g'))].length
       : 1;
@@ -98,6 +105,17 @@ for (const [text, expected] of [
     'function wait(ms: number) { return new Promise((r) => setTimeout(r, ms)); }\nwait(1); wait(2);',
     2,
   ],
+  [
+    'const wait = (ms) => new Promise((r) => setTimeout(r, ms));\nconst sleep = (ms) => new Promise((r) => setTimeout(r, ms));\nawait wait(0);\nawait sleep(50);',
+    1,
+  ],
+  [
+    'function double(ms) { return ms * 2; }\nconst ms = 50;\nawait new Promise((r) => setTimeout(r, ms));',
+    1,
+  ],
+  ['setTimeout(resolve, 50, 0);', 1],
+  ['setTimeout(resolve, 0, 50);', 0],
+  ['setTimeout(\n  () => finish(a, b),\n  50,\n);', 1],
   ["import { setTimeout as sleep } from 'node:timers/promises';", 1],
   ['await page.waitForTimeout(500);', 1],
   ['setTimeout(() => document.body.append(a, b));', 0],

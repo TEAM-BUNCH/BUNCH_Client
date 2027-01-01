@@ -65,7 +65,7 @@ if (toolName === 'Bash' && /(^|[\s;&|(])(npm|npx|yarn)\s/.test(content)) {
 // 사람이 터미널에서 직접 실행하는 건 허용. 막힌 이유는 agent에게 전달하고 agent가 사용자 확인.
 // 따옴표 안 문자열(커밋 메시지 등)과 heredoc 본문은 명령이 아니므로 걷어낸 뒤 명령 단위로 검사.
 // ponytail: 셸 문법 전체를 읽지 않아 변수·eval·`$(…)`·스크립트 파일로 감싼 명령은 검사 불가. 방어의 한 겹이고 최종 관문은 CI.
-const HEREDOC = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n[ \t]*\2(?=\n|$)/g;
+const HEREDOC = /<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n[ \t]*\2(?=\n|$)/g;
 const SHELL_C = /(?:^|[\s/(;&|])(?:ba|z|da|k)?sh\s(?:[^;&|\n]*\s)?-\w*c\s+$/;
 
 // 첫 값은 따옴표를 걷어낸 명령, 나머지는 `bash -c "git push --no-verify"`처럼 셸에 통째로 넘긴 안쪽 명령
@@ -73,7 +73,8 @@ function shellScripts(command) {
   const inner = [];
   // 주석·이스케이프·따옴표를 왼쪽부터 한 번에 읽어야 주석 속 아포스트로피나 `\\` 뒤 줄바꿈에 어긋나지 않음
   const text = command
-    .replace(HEREDOC, '')
+    // 선언 줄의 나머지(`> 파일`, `&& 명령`)는 실행되므로 남김
+    .replace(HEREDOC, '$3')
     .replace(
       /(?<=^|\s)#[^\n]*|\\[\s\S]|\$?'([^']*)'|\$?"((?:\\[\s\S]|[^"\\])*)"/g,
       (match, single, double, offset, source) => {
@@ -152,6 +153,10 @@ function gitCommands(command) {
 const HOOK_PATH =
   /(?:^|[\s/>])(?:\.husky|\.claude\/hooks|\.git\/hooks)(?=[/*\s]|$)|(?:^|[\s/>])(?:\.claude\/?|\.codex\/?|\.claude\/settings\.json|\.codex\/hooks\.json)(?=\s|$)/;
 
+// 소유자 실행 권한이 빠지는 chmod 모드(`-x`, `a=r`, 644). `=X`와 `=g` 같은 복사는 권한이 남을 수 있어 제외
+const REMOVES_EXECUTE =
+  /^[0-7]?[0246][0-7]{2}$|(?:^|,)(?:[ugoa]*-\w*x|(?:[go]*[ua][ugoa]*)?=(?![^,]*[xXugo]))/;
+
 function disablesHookFile(segment) {
   if (!HOOK_PATH.test(segment)) return false;
   // `>` 덮어쓰기(`>>` 덧붙이기 제외)
@@ -176,7 +181,7 @@ function disablesHookFile(segment) {
   return (
     words[0] === 'chmod' &&
     args.some((arg) => /\.husky|\.git\/hooks/.test(arg)) &&
-    args.some((arg) => /^[ugoa]*-\w*x|^[0-7]?[0246]{3}$/.test(arg))
+    args.some((arg) => REMOVES_EXECUTE.test(arg))
   );
 }
 
