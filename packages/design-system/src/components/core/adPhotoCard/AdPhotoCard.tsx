@@ -1,10 +1,9 @@
 'use client';
 
 import { useId, useState, type ComponentProps } from 'react';
-import { FillCircleCheckLargeIcon, FillMapPinSmallIcon, LineDotsMediumIcon } from '../../../icons';
+import { FillCircleCheckLargeIcon, FillMapPinSmallIcon } from '../../../icons';
 import { cn } from '../../../utils';
 import { GroupBadge } from '../groupBadge';
-import { IconButton } from '../iconButton';
 import { PlacePickButton } from '../placePickButton';
 import { ProfileImage } from '../profileImage';
 import hiddenMotion from './hiddenMotion.module.css';
@@ -29,7 +28,7 @@ export type AdPhotoCardProps = Omit<ComponentProps<'article'>, 'children' | 'tit
         logoSrc?: string | undefined;
         /** 위쪽 배지. 기본값 「BUNCH SPOT」 */
         badge?: string | undefined;
-        /** 홍보 문구(예: 「여기서 뭉쳐봐요!」) */
+        /** 홍보 문구(예: 「여기서 모여봐요!」) */
         tagline: string;
         /** 소개(예: 「도자기 원데이 클래스」) */
         description?: string | undefined;
@@ -41,19 +40,15 @@ export type AdPhotoCardProps = Omit<ComponentProps<'article'>, 'children' | 'tit
         picked: boolean;
         /** 「콕하기」·「콕 했어요」를 눌렀을 때 */
         onPick: () => void;
-        /** 더보기(⋯)를 눌렀을 때(숨기기 메뉴) */
-        onMore: () => void;
-        /** 더보기 버튼 접근성 이름. 기본값 `<장소 이름> 광고 더보기` */
-        moreLabel?: string | undefined;
         /** 제목 요소 태그. 기본 h3(피드 화면의 h2 아래) */
         titleAs?: 'h2' | 'h3' | 'p' | undefined;
-        /** 카드를 누르면 할 일(상세 열기). 있으면 콕하기·더보기를 뺀 카드 전체가 버튼, 없으면 누를 수 없음 */
+        /** 카드를 누르면 할 일(상세 열기). 있으면 콕하기를 뺀 카드 전체가 버튼, 없으면 누를 수 없음 */
         open?:
           | {
               /** 버튼 접근성 이름(예: 「플로디스튜디오 자세히 보기」) */
               label: string;
               onClick: () => void;
-              /** 카드 버튼에 손가락이 닿을 때(콕하기·더보기는 제외, 미리 받기 등) */
+              /** 카드 버튼에 손가락이 닿을 때(콕하기는 제외, 미리 받기 등) */
               onPointerDown?: (() => void) | undefined;
             }
           | undefined;
@@ -80,8 +75,8 @@ const frame = 'rounded-r10 relative aspect-4/5 tablet:aspect-5/3 w-full overflow
 
 /**
  * 광고(BUNCH SPOT) 사진 카드(Figma `Ad Photo Card`, `State=Default·Hidden`): 번들 사진 카드와 같은 4:5(태블릿 5:3)·모서리 24
- * 위쪽 로고·배지·홍보 문구·콕하기·더보기, 아래쪽 장소 이름·소개·위치·태그. 숨김이면 체크 모션과 안내 글자만
- * 기존 `Ad Card`와는 별개. `open`을 주면 카드 전체가 버튼(위쪽 콕하기·더보기는 그대로 따로 눌림)
+ * 위쪽 로고·배지·홍보 문구·콕하기, 아래쪽 장소 이름·소개·위치·태그. 숨김이면 체크 모션과 안내 글자만
+ * 기존 `Ad Card`와는 별개. `open`을 주면 카드 전체가 버튼(위쪽 콕하기는 그대로 따로 눌림)
  */
 export const AdPhotoCard = (props: AdPhotoCardProps) => {
   const titleId = useId();
@@ -92,7 +87,7 @@ export const AdPhotoCard = (props: AdPhotoCardProps) => {
     return (
       <article
         aria-label={`광고 ${title}`}
-        // 숨기기로 더보기 버튼이 사라지면 호출자가 이 카드로 초점을 옮길 수 있게 함
+        // 숨긴 뒤 호출자가 이 카드로 초점을 옮길 수 있게 함
         tabIndex={-1}
         className={cn(
           frame,
@@ -126,8 +121,6 @@ export const AdPhotoCard = (props: AdPhotoCardProps) => {
     tags,
     picked,
     onPick,
-    onMore,
-    moreLabel,
     titleAs: Title = 'h3',
     open,
     heroKey,
@@ -166,7 +159,7 @@ export const AdPhotoCard = (props: AdPhotoCardProps) => {
         </div>
       ) : null}
       {open ? (
-        // 카드 전체를 덮는 버튼. 위·아래 글자 층은 누름을 통과시키고 콕하기·더보기만 받음
+        // 카드 전체를 덮는 버튼. 위·아래 글자 층은 누름을 통과시키고 콕하기만 받음
         <button
           type="button"
           aria-label={open.label}
@@ -207,26 +200,13 @@ export const AdPhotoCard = (props: AdPhotoCardProps) => {
             </p>
           </div>
         </div>
-        <div className="gap-s6 flex shrink-0 items-center">
-          {/* 글자가 바뀌어도 폭이 같게 88(Figma) */}
-          <PlacePickButton
-            picked={picked}
-            onClick={onPick}
-            aria-describedby={titleId}
-            className="pointer-events-auto w-22"
-          />
-          {/* 아이콘 20px, 누르는 영역은 before로 40px */}
-          <IconButton
-            variant="plain"
-            // 사진 위 아이콘이라 배경 없이 흐려짐(Figma 8332:57930 A)
-            press="fade"
-            aria-label={moreLabel ?? `${title} 광고 더보기`}
-            onClick={onMore}
-            className="text-icon-inversed focus-visible:outline-border-inversed pointer-events-auto before:-inset-2.5"
-          >
-            <LineDotsMediumIcon aria-hidden />
-          </IconButton>
-        </div>
+        {/* 글자가 바뀌어도 폭이 같게 88(Figma) */}
+        <PlacePickButton
+          picked={picked}
+          onClick={onPick}
+          aria-describedby={titleId}
+          className="pointer-events-auto w-22 shrink-0"
+        />
       </div>
       <div
         className={cn(

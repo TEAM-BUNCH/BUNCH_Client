@@ -8,7 +8,7 @@ import { server } from '@/mocks/server';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import type { FeedAd } from '../../lib/types';
-import { clearHiddenAds, markAdHidden, readHiddenAds } from '../../lib/hiddenAds';
+import { clearHiddenAds, markAdHidden, readHiddenAds, readHiddenSlot } from '../../lib/hiddenAds';
 import { clearSpotPreviews, rememberSpotPreview } from '../../lib/spotPreview';
 import { feedQueryOptions } from '../../queries/feed';
 import { feedKeys } from '../../queries/keys';
@@ -63,6 +63,9 @@ const card: FeedAd = {
   likeCount: 3,
 };
 
+// 카드를 누른 피드 자리
+const slot = { key: 'slot-1', before: ['3'] };
+
 const serve = (handler: Parameters<typeof http.get>[1]) =>
   server.use(http.get('/api/feed/advertisements/:id', handler));
 
@@ -102,7 +105,7 @@ describe('BunchSpotDetail', () => {
   it('피드 카드로 열면 받는 동안 카드 데이터로 윗부분과 첫 사진(hero 도착 자리)을 먼저 그린다', async () => {
     let resolve: (() => void) | undefined;
     serve(() => new Promise((done) => (resolve = () => done(ok(response())))));
-    rememberSpotPreview(card, 'spot-photo-slot-1', 'b');
+    rememberSpotPreview(card, slot, 'b');
     renderDetail();
 
     expect(screen.getByRole('heading', { name: '플로디스튜디오', hidden: true })).toBeTruthy();
@@ -121,7 +124,7 @@ describe('BunchSpotDetail', () => {
 
   it('다른 명의로 연 카드 데이터는 쓰지 않고 받는 동안 스켈레톤을 보여 준다', async () => {
     serve(() => ok(response({ pinned: true, pinId: 5 })));
-    rememberSpotPreview({ ...card, picked: true, pinId: 9 }, 'spot-photo-slot-1', 'other');
+    rememberSpotPreview({ ...card, picked: true, pinId: 9 }, slot, 'other');
     renderDetail();
 
     expect(screen.queryByRole('heading', { name: '플로디스튜디오', hidden: true })).toBeNull();
@@ -130,7 +133,7 @@ describe('BunchSpotDetail', () => {
 
   it('받는 동안 명의가 바뀌면 이전 명의의 카드 데이터를 거두고 스켈레톤을 보여 준다', async () => {
     serve(() => new Promise(() => undefined));
-    rememberSpotPreview({ ...card, picked: true, pinId: 9 }, 'spot-photo-slot-1', 'b');
+    rememberSpotPreview({ ...card, picked: true, pinId: 9 }, slot, 'b');
     const client = renderDetail();
     expect(screen.getByRole('heading', { name: '플로디스튜디오', hidden: true })).toBeTruthy();
 
@@ -154,7 +157,7 @@ describe('BunchSpotDetail', () => {
     expect(directions.getAttribute('href')).toBe('https://flody.studio/oneday');
     expect(directions.getAttribute('target')).toBe('_blank');
     expect(screen.getByText('BUNCH SPOT')).toBeTruthy();
-    expect(screen.getByText('여기서 뭉쳐봐요!')).toBeTruthy();
+    expect(screen.getByText('여기서 모여봐요!')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: '플로디스튜디오' })).toBeTruthy();
     expect(screen.getByText('도자기 원데이 클래스')).toBeTruthy();
     const photos = screen.getByRole('group', { name: '장소 사진' });
@@ -264,7 +267,7 @@ describe('BunchSpotDetail', () => {
 
   it('볼 수 없는 스팟이면 피드로 돌아가며 「삭제되었거나 볼 수 없는 내용이에요」', async () => {
     serve(() => fail(404, 'RESOURCE_001'));
-    rememberSpotPreview(card, 'spot-photo-slot-1', 'b');
+    rememberSpotPreview(card, slot, 'b');
     renderDetail();
 
     await waitFor(() =>
@@ -413,7 +416,7 @@ describe('BunchSpotDetail', () => {
       return null;
     };
 
-    it('성공하면 피드로 한 번 돌아가 숨김 안내만 띄우고, 받아 둔 피드의 모든 자리에서 카드를 뺀다', async () => {
+    it('피드 카드로 열었으면 토스트 없이 한 번 돌아가며 누른 자리를 피드에 넘기고, 받아 둔 피드의 모든 자리에서 카드를 뺀다', async () => {
       let hidden = false;
       let gets = 0;
       // 숨긴 뒤의 조회는 서버가 「볼 수 없음」으로 답함
@@ -425,13 +428,15 @@ describe('BunchSpotDetail', () => {
         hidden = true;
         return ok(null);
       });
+      rememberSpotPreview(card, slot, 'b');
       const client = renderDetail();
       seedFeed(client);
       const user = userEvent.setup();
 
       await confirmHide(user);
 
-      await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalledWith(HIDDEN));
+      await waitFor(() => expect(moves()).toBe(1));
+      expect(readHiddenSlot()).toEqual({ ...slot, ad: card });
       expect(readHiddenAds().has('71')).toBe(true);
       expect(feedAdIds(client)).toEqual([72]);
 
@@ -440,12 +445,49 @@ describe('BunchSpotDetail', () => {
       await act(() => client.refetchQueries({ queryKey: feedKeys.spotAll('71') }));
       expect(gets).toBe(2);
       expect(screen.getByRole('heading', { level: 1, name: '플로디스튜디오' })).toBeTruthy();
-      expect(toastAfterNavigation).toHaveBeenCalledTimes(1);
+      expect(toastAfterNavigation).not.toHaveBeenCalled();
       expect(moves()).toBe(1);
 
       // 떠날 때 상세 캐시를 비워 다시 열면 서버에 새로 물음
       client.leave();
       expect(client.getQueryState(feedKeys.spot('71', 'b'))).toBeUndefined();
+    });
+
+    it('주소로 바로 열어 돌아갈 자리를 모르면 피드에서 토스트로 알린다', async () => {
+      serve(() => ok(response()));
+      serveHide(() => ok(null));
+      renderDetail();
+
+      await confirmHide(userEvent.setup());
+
+      await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalledWith(HIDDEN));
+      expect(readHiddenSlot()).toBeUndefined();
+      expect(moves()).toBe(1);
+    });
+
+    it('응답 전에 명의가 바뀌면(다른 탭에서 번치 전환) 누른 자리를 넘기지 않고 토스트로 알린다', async () => {
+      serve(() => ok(response()));
+      const pending = deferHide();
+      rememberSpotPreview(card, slot, 'b');
+      const client = renderDetail();
+
+      await confirmHide(userEvent.setup());
+      await sheetGone();
+      act(() => {
+        client.setQueryData(sharedKeys.me(), {
+          memberId: 'me',
+          bunch: { id: 'c', name: '등산모임' },
+        });
+      });
+      // 새 명의로 상세를 받아 화면에 반영된 뒤
+      await waitFor(() =>
+        expect(client.getQueryState(feedKeys.spot('71', 'c'))?.status).toBe('success'),
+      );
+      pending.finish(ok(null));
+
+      await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalledWith(HIDDEN));
+      expect(readHiddenSlot()).toBeUndefined();
+      expect(moves()).toBe(1);
     });
 
     it('숨기는 중에는 알리고 화면을 막아 다시 누를 수 없으며, 그사이 받은 「볼 수 없음」은 안내하지 않는다', async () => {
@@ -656,7 +698,7 @@ describe('BunchSpotDetail', () => {
     it('카드로 열어 상세를 받는 중에도 숨길 수 있다', async () => {
       serve(() => new Promise(() => undefined));
       serveHide(() => ok(null));
-      rememberSpotPreview(card, 'spot-photo-slot-1', 'b');
+      rememberSpotPreview(card, slot, 'b');
       renderDetail();
       const user = userEvent.setup();
 
@@ -664,8 +706,8 @@ describe('BunchSpotDetail', () => {
       const sheet = await screen.findByRole('dialog', { name: /^이 장소를 숨길까요/ });
       await user.click(within(sheet).getByRole('button', { name: '숨기기' }));
 
-      await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalledWith(HIDDEN));
-      expect(moves()).toBe(1);
+      await waitFor(() => expect(moves()).toBe(1));
+      expect(readHiddenSlot()?.key).toBe('slot-1');
     });
 
     it('이 화면이 아닌 곳에서 숨긴 스팟도 떠날 때 상세 캐시를 비운다', async () => {
@@ -679,13 +721,25 @@ describe('BunchSpotDetail', () => {
       expect(client.getQueryState(feedKeys.spot('71', 'b'))).toBeUndefined();
     });
 
-    it('시트의 취소는 보내지 않고 상세에 그대로 있다', async () => {
+    it.each([
+      [
+        '취소',
+        (user: ReturnType<typeof userEvent.setup>, sheet: HTMLElement) =>
+          user.click(within(sheet).getByRole('button', { name: '취소' })),
+      ],
+      [
+        '바깥 누르기',
+        (user: ReturnType<typeof userEvent.setup>, sheet: HTMLElement) =>
+          user.click(sheet.parentElement!),
+      ],
+      ['Escape', (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')],
+    ])('시트를 %s로 닫으면 보내지 않고 상세에 그대로 있다', async (_, dismiss) => {
       serve(() => ok(response()));
       const pending = deferHide();
       renderDetail();
       const user = userEvent.setup();
 
-      await user.click(within(await openSheet(user)).getByRole('button', { name: '취소' }));
+      await dismiss(user, await openSheet(user));
       await sheetGone();
 
       expect(pending.count).toBe(0);

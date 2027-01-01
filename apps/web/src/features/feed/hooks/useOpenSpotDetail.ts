@@ -1,6 +1,7 @@
 import { toast } from '@app/design-system';
 import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
+import type { FeedSlot } from '../lib/feedSlot';
 import type { FeedAd } from '../lib/types';
 import { FEED_MESSAGES as text } from '../constants/messages';
 import { FEED_PATHS } from '../constants/paths';
@@ -31,8 +32,8 @@ export function useOpenSpotDetail() {
     if (viewerId !== undefined) void prefetchSpot(ad.id, viewerId).catch(() => undefined);
   };
 
-  /** 상세로 이동했으면 true(연타·볼 수 없음으로 막았으면 false). `heroKey`는 누른 자리의 키 */
-  const open = (ad: FeedAd, heroKey: string) => {
+  /** 상세로 이동했으면 true(연타·볼 수 없음으로 막았으면 false). `slot`은 누른 자리 */
+  const open = (ad: FeedAd, slot: FeedSlot) => {
     const now = Date.now();
     if (now - lastOpen.current < OPEN_TAP_GUARD_MS) return false;
     lastOpen.current = now;
@@ -40,7 +41,7 @@ export function useOpenSpotDetail() {
       toast(text.bundleUnavailable);
       return false;
     }
-    rememberSpotPreview(ad, heroKey, viewerId);
+    rememberSpotPreview(ad, slot, viewerId);
     prefetch(ad);
     router.push(FEED_PATHS.spot(ad.id));
     return true;

@@ -1,20 +1,18 @@
-import { onlineManager, useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
-import { clearHiddenAds, readHiddenAds } from '../lib/hiddenAds';
 import { toFeedEntries } from '../model/feed';
 import { feedQueryOptions } from '../queries/feed';
 import { feedKeys } from '../queries/keys';
 import { FeedAdCard } from './FeedAdCard';
 
 const toast = vi.fn();
-const onGone = vi.fn();
 const onOpen = vi.fn();
 const onPrefetch = vi.fn();
 vi.mock('@app/design-system', async (importOriginal) => ({
@@ -68,10 +66,6 @@ const serveAd = () =>
       kok = { pinned: false, pinId: null };
       return ok(null);
     }),
-    http.put('/api/feed/advertisements/:id/hide', () => {
-      requests.push('hide');
-      return ok(null);
-    }),
     ...(['put', 'delete'] as const).map((method) =>
       http[method]('/api/feed/advertisements/:id/like', () => {
         const liked = method === 'put';
@@ -94,7 +88,6 @@ function Harness({ viewerId }: { viewerId: string | null }) {
         <FeedAdCard
           ad={entry.ad}
           heroKey="spot-photo-slot-1"
-          onGone={onGone}
           onOpen={onOpen}
           onPrefetch={onPrefetch}
         />
@@ -116,188 +109,34 @@ const setup = async (
   bunch: { id: string; name: string } | null = { id: 'b', name: '여행가조' },
 ) => {
   render$(bunch);
-  await screen.findByRole('button', { name: /더보기/ });
+  await screen.findByRole('button', { name: '플로디스튜디오 자세히 보기' });
   return userEvent.setup();
 };
 
-// 3초·400ms 타이머를 직접 넘기는 테스트용
+// 연타 간격 타이머를 직접 넘기는 테스트용
 const setupWithTimers = async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
   render$({ id: 'b', name: '여행가조' });
-  await screen.findByRole('button', { name: /더보기/ });
+  await screen.findByRole('button', { name: '플로디스튜디오 자세히 보기' });
   return user;
-};
-
-const openConfirm = async (user: ReturnType<typeof userEvent.setup>) => {
-  await user.click(screen.getByRole('button', { name: '플로디스튜디오 광고 더보기' }));
-  return screen.findByRole('dialog', { name: /^이 장소를 숨길까요?/ });
 };
 
 beforeEach(() => {
   toast.mockClear();
-  onGone.mockClear();
   onOpen.mockClear();
   onPrefetch.mockClear();
   kok = { pinned: false, pinId: null };
   like = { likedByCurrentBunch: false, likeCount: 4 };
   requests = [];
   serveAd();
-  clearHiddenAds();
 });
 
 afterEach(() => {
   vi.useRealTimers();
-  onlineManager.setOnline(true);
 });
 
 describe('FeedAdCard', () => {
-  it('더보기 → 확인 시트의 숨기기를 누르면 서버에 보내고, 숨김 안내로 바꾸며 초점을 옮긴다', async () => {
-    const user = await setup();
-
-    const sheet = await openConfirm(user);
-    expect(within(sheet).getByText(/BUNCH 팀이 번치가 모이기 좋은 곳/)).toBeTruthy();
-    await user.click(within(sheet).getByRole('button', { name: '숨기기' }));
-
-    const notice = await screen.findByText('장소를 숨김 처리 했어요');
-    expect(requests).toEqual(['hide']);
-    expect(screen.queryByRole('button', { name: /더보기/ })).toBeNull();
-    await waitFor(() => expect(notice.closest('article')).toHaveFocus());
-    expect(
-      screen.getByRole('article', { name: '광고 플로디스튜디오, 장소를 숨김 처리 했어요' }),
-    ).toBeTruthy();
-    expect(readHiddenAds().has('71')).toBe(true);
-  });
-
-  it('숨기는 동안 상태를 알리고, 더보기를 다시 눌러도 시트를 열지 않는다', async () => {
-    let finish = () => {};
-    server.use(
-      http.put(
-        '/api/feed/advertisements/:id/hide',
-        () =>
-          new Promise<Response>((resolve) => {
-            finish = () => resolve(ok(null));
-          }),
-      ),
-    );
-    const user = await setup();
-
-    await user.click(within(await openConfirm(user)).getByRole('button', { name: '숨기기' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-    expect(screen.getByText('장소를 숨기는 중이에요')).toHaveAttribute('role', 'status');
-    expect(screen.getByRole('article', { name: '광고 플로디스튜디오' })).toHaveAttribute(
-      'aria-busy',
-      'true',
-    );
-    await user.click(screen.getByRole('button', { name: /더보기/ }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-
-    finish();
-    expect(await screen.findByText('장소를 숨김 처리 했어요')).toBeTruthy();
-  });
-
-  it('응답을 기다리는 사이 초점을 다른 곳으로 옮겼으면 숨김 안내가 초점을 가져가지 않는다', async () => {
-    let finish = () => {};
-    server.use(
-      http.put(
-        '/api/feed/advertisements/:id/hide',
-        () =>
-          new Promise<Response>((resolve) => {
-            finish = () => resolve(ok(null));
-          }),
-      ),
-    );
-    const user = await setup();
-    const elsewhere = document.body.appendChild(document.createElement('button'));
-
-    await user.click(within(await openConfirm(user)).getByRole('button', { name: '숨기기' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    elsewhere.focus();
-    finish();
-
-    await screen.findByText('장소를 숨김 처리 했어요');
-    expect(elsewhere).toHaveFocus();
-    elsewhere.remove();
-  });
-
-  it('숨기기가 실패하면 숨김 안내 없이 카드를 그대로 둔다', async () => {
-    server.use(http.put('/api/feed/advertisements/:id/hide', () => fail(500, 'COMMON_999')));
-    const user = await setup();
-
-    const sheet = await openConfirm(user);
-    await user.click(within(sheet).getByRole('button', { name: '숨기기' }));
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.queryByText('장소를 숨김 처리 했어요')).toBeNull();
-    expect(screen.getByRole('button', { name: /더보기/ })).toBeTruthy();
-    expect(readHiddenAds().has('71')).toBe(false);
-  });
-
-  it('연결이 끊겼을 때 숨기면 보류하지 않고 바로 실패를 알리며, 카드는 그대로 다시 숨길 수 있다', async () => {
-    server.use(http.put('/api/feed/advertisements/:id/hide', () => HttpResponse.error()));
-    const user = await setup();
-    const sheet = await openConfirm(user);
-    onlineManager.setOnline(false);
-
-    await user.click(within(sheet).getByRole('button', { name: '숨기기' }));
-
-    await waitFor(() =>
-      expect(toast).toHaveBeenCalledWith('일시적인 오류가 발생했어요. 다시 시도해 주세요'),
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.queryByText('장소를 숨기는 중이에요')).toBeNull();
-    expect(screen.queryByText('장소를 숨김 처리 했어요')).toBeNull();
-    expect(readHiddenAds().has('71')).toBe(false);
-
-    await openConfirm(user);
-  });
-
-  it('숨김 안내를 3초 보여 준 뒤 접히기 시작하고, 끝나면 사라졌다고 알린다', async () => {
-    const user = await setupWithTimers();
-
-    const sheet = await openConfirm(user);
-    await user.click(within(sheet).getByRole('button', { name: '숨기기' }));
-    const notice = await screen.findByText('장소를 숨김 처리 했어요');
-    const wrapper = notice.closest('li')!;
-    expect(wrapper.classList.contains('opacity-0')).toBe(false);
-
-    act(() => {
-      vi.advanceTimersByTime(2500);
-    });
-    expect(wrapper.classList.contains('opacity-0')).toBe(false);
-    act(() => {
-      vi.advanceTimersByTime(500);
-    });
-    expect(wrapper.classList.contains('opacity-0')).toBe(true);
-    expect(onGone).not.toHaveBeenCalled();
-
-    act(() => {
-      vi.advanceTimersByTime(400);
-    });
-    expect(onGone).toHaveBeenCalledWith('71', true);
-  });
-
-  it('확인 시트의 취소는 보내지 않고 카드를 그대로 둔다', async () => {
-    const user = await setup();
-
-    const sheet = await openConfirm(user);
-    await user.click(within(sheet).getByRole('button', { name: '취소' }));
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByRole('button', { name: /더보기/ })).toBeTruthy();
-    expect(requests).toEqual([]);
-  });
-
-  it('소속 번치가 없어도 숨길 수 있다', async () => {
-    const user = await setup(null);
-
-    const sheet = await openConfirm(user);
-    await user.click(within(sheet).getByRole('button', { name: '숨기기' }));
-
-    expect(await screen.findByText('장소를 숨김 처리 했어요')).toBeTruthy();
-  });
-
   it('「콕하기」는 토스트 없이 「콕 했어요」로 바꿔 한 번 보내고, 빠른 둘째 탭은 무시한다', async () => {
     const user = await setup();
 
@@ -407,7 +246,7 @@ describe('FeedAdCard', () => {
   it('위쪽은 고정 문구, 한 줄 소개는 장소 이름 아래이고, 카드를 누르면 상세로 가며(닿을 때 미리 받기) 외부 링크는 없다', async () => {
     const user = await setup();
     const card = screen.getByRole('article', { name: '광고 플로디스튜디오' });
-    expect(within(card).getByText('여기서 뭉쳐봐요!')).toBeTruthy();
+    expect(within(card).getByText('여기서 모여봐요!')).toBeTruthy();
     expect(within(card).getByText('도자기 원데이 클래스')).toBeTruthy();
     expect(card.getAttribute('data-hero-enter-key')).toBe('spot-photo-slot-1');
     expect(screen.queryByRole('link')).toBeNull();
@@ -416,13 +255,13 @@ describe('FeedAdCard', () => {
 
     expect(onPrefetch).toHaveBeenCalledWith(expect.objectContaining({ id: '71' }));
     expect(onOpen).toHaveBeenCalledTimes(1);
-    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: '71' }));
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ id: '71' }), card.closest('li'));
   });
 
-  it('콕하기·더보기를 눌러도 상세로 가지 않는다', async () => {
+  it('더보기가 없고, 콕하기를 눌러도 상세로 가지 않는다', async () => {
     const user = await setup();
+    expect(screen.queryByRole('button', { name: /더보기/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: '콕하기' }));
-    await openConfirm(user);
     expect(onOpen).not.toHaveBeenCalled();
     expect(onPrefetch).not.toHaveBeenCalled();
   });
@@ -517,15 +356,11 @@ describe('FeedAdCard', () => {
       expect(requests).toEqual([]);
     });
 
-    it('하트를 눌러도 상세로 가지 않고, 숨긴 카드에는 하트가 없다', async () => {
+    it('하트를 눌러도 상세로 가지 않는다', async () => {
       const user = await setup(bunch);
       await user.click(screen.getByRole('button', { name: /^플로디스튜디오 좋아요/ }));
       expect(onOpen).not.toHaveBeenCalled();
       expect(onPrefetch).not.toHaveBeenCalled();
-
-      await user.click(within(await openConfirm(user)).getByRole('button', { name: '숨기기' }));
-      await screen.findByText('장소를 숨김 처리 했어요');
-      expect(screen.queryByRole('button', { name: /좋아요/ })).toBeNull();
     });
   });
 });

@@ -6,7 +6,7 @@ import { server } from '@/mocks/server';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import type { FeedAd } from '../lib/types';
-import { clearSpotPreviews, getSpotPreview, spotHeroKey } from '../lib/spotPreview';
+import { clearSpotPreviews, getSpotPreview } from '../lib/spotPreview';
 import { feedKeys } from '../queries/keys';
 import { useOpenSpotDetail } from './useOpenSpotDetail';
 
@@ -51,22 +51,22 @@ afterEach(() => {
 });
 
 describe('useOpenSpotDetail', () => {
-  it('누르면 누른 자리의 hero 키와 카드 데이터를 남기고 상세로 이동하며, 0.4초 안의 둘째 탭은 무시한다', () => {
+  it('누르면 누른 자리와 카드 데이터를 남기고 상세로 이동하며, 0.4초 안의 둘째 탭은 무시한다', () => {
     server.use(http.get('/api/feed/advertisements/:id', () => ok(null)));
     const { result } = setup();
-    const slotKey = spotHeroKey('ad-71-0-12');
+    const slot = { key: 'ad-71-0-12', before: ['1'] };
 
     let first = false;
     let second = true;
     act(() => {
-      first = result.current.open(ad, slotKey);
-      second = result.current.open(ad, slotKey);
+      first = result.current.open(ad, slot);
+      second = result.current.open(ad, slot);
     });
 
     expect([first, second]).toEqual([true, false]);
     expect(push).toHaveBeenCalledTimes(1);
     expect(push).toHaveBeenCalledWith('/bunch-spots/71');
-    expect(getSpotPreview('71', 'b')).toEqual({ ad, heroKey: slotKey, viewerId: 'b' });
+    expect(getSpotPreview('71', 'b')).toEqual({ ad, slot, viewerId: 'b' });
     // 다른 명의(번치를 바꾼 뒤)에는 카드 데이터를 주지 않음(콕 여부가 명의마다 다름)
     expect(getSpotPreview('71', 'other')).toBeUndefined();
 
@@ -74,7 +74,7 @@ describe('useOpenSpotDetail', () => {
       vi.advanceTimersByTime(400);
     });
     act(() => {
-      expect(result.current.open(ad, slotKey)).toBe(true);
+      expect(result.current.open(ad, slot)).toBe(true);
     });
   });
 
@@ -91,7 +91,7 @@ describe('useOpenSpotDetail', () => {
 
     let opened = true;
     act(() => {
-      opened = result.current.open(ad, spotHeroKey('slot'));
+      opened = result.current.open(ad, { key: 'slot', before: [] });
     });
     expect(opened).toBe(false);
     expect(push).not.toHaveBeenCalled();
@@ -102,7 +102,7 @@ describe('useOpenSpotDetail', () => {
       vi.advanceTimersByTime(400);
     });
     act(() => {
-      expect(result.current.open(ad, spotHeroKey('slot'))).toBe(true);
+      expect(result.current.open(ad, { key: 'slot', before: [] })).toBe(true);
     });
     expect(push).toHaveBeenCalledWith('/bunch-spots/71');
   });

@@ -42,7 +42,7 @@ export const Ad: Story = {
   args: {
     variant: 'ad',
     badge: 'BUNCH SPOT',
-    tagline: '여기서 뭉쳐봐요!',
+    tagline: '여기서 모여봐요!',
     actions: <LineDotsMediumIcon aria-hidden className="text-icon-primary" />,
   },
 };
