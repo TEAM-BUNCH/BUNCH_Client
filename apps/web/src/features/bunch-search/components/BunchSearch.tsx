@@ -87,7 +87,11 @@ export function BunchSearch({ initialQuery, links, follow }: BunchSearchProps) {
   const deleteRecent = useDeleteRecentSearchMutation(viewerId);
   const clearRecent = useClearRecentSearchesMutation(viewerId);
   const saveRecent = useSaveRecentSearchMutation(viewerId);
-  const followControls = useBunchSearchFollow({ viewerId, send: follow });
+  const followControls = useBunchSearchFollow({
+    viewerId,
+    send: follow,
+    onBlocked: (bunchId) => openBunch(bunchId, { current: false, save: false }),
+  });
 
   // Next 이동 없이 주소와 history 항목에 지금 검색어를 적음(같은 항목이라 스크롤 저장도 이어짐)
   useEffect(() => {

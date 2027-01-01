@@ -1130,18 +1130,21 @@ describe('BundleDetail', () => {
     expect(toast).not.toHaveBeenCalledWith('일시적인 오류가 발생했어요. 다시 시도해 주세요');
   });
 
-  it('쓰는 사이 번들을 볼 수 없게 됐으면 이전 화면으로 가서 알린다', async () => {
-    const user = userEvent.setup();
-    server.use(http.post('/api/bundles/:bundleId/comments', () => fail(404, 'RESOURCE_001')));
-    renderDetail('901');
-    await user.type(screen.getByRole('textbox'), '안녕');
-    await user.click(screen.getByRole('button', { name: '보내기' }));
+  it.each(['RESOURCE_001', 'BUNCH_014'])(
+    '쓰는 사이 번들을 볼 수 없게 됐으면 이전 화면으로 가서 알린다(%s)',
+    async (code) => {
+      const user = userEvent.setup();
+      server.use(http.post('/api/bundles/:bundleId/comments', () => fail(404, code)));
+      renderDetail('901');
+      await user.type(screen.getByRole('textbox'), '안녕');
+      await user.click(screen.getByRole('button', { name: '보내기' }));
 
-    await waitFor(() =>
-      expect(toastAfterNavigation).toHaveBeenCalledWith('더 이상 볼 수 없는 번들이에요.'),
-    );
-    expect(back.mock.calls.length + replace.mock.calls.length).toBe(1);
-  });
+      await waitFor(() =>
+        expect(toastAfterNavigation).toHaveBeenCalledWith('더 이상 볼 수 없는 번들이에요.'),
+      );
+      expect(back.mock.calls.length + replace.mock.calls.length).toBe(1);
+    },
+  );
 
   it('등록이 실패하면 쓴 내용을 남기고 알린다', async () => {
     const user = userEvent.setup();

@@ -1,6 +1,7 @@
 import { createRetryPolicy, normalizeError, requestFailureKind } from '@app/api-core';
 import { toast } from '@app/design-system';
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { apiErrorCode } from '../api/client/errorStatus';
 import { captureRequestFailure } from '../config/posthog';
 import { isMemberSuspendedError, memberSuspension } from '../lib/memberSuspension';
 import { reportApiError } from '../lib/reportApiError';
@@ -18,6 +19,8 @@ declare module '@tanstack/react-query' {
     mutationMeta: {
       /** 실패하면 띄울 토스트 문구. 없으면 공통 알림 없이 화면이 직접 처리 */
       errorMessage?: string;
+      /** 화면이 따로 안내해 토스트를 띄우지 않을 서버 오류 코드 */
+      silentErrorCodes?: readonly string[] | undefined;
     };
   }
 }
@@ -68,7 +71,8 @@ export const createQueryClient = () =>
         countFailure('mutation', error);
         const message = mutation.meta?.errorMessage;
         const noticeShown = isMemberSuspendedError(error) && memberSuspension.isNoticeEnabled();
-        if (message && !noticeShown) toast(message);
+        const silent = mutation.meta?.silentErrorCodes?.includes(apiErrorCode(error) ?? '');
+        if (message && !noticeShown && !silent) toast(message);
       },
     }),
     defaultOptions: {

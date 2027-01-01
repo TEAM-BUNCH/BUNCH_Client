@@ -475,8 +475,55 @@ describe('번치 검색: 결과·추천에서 팔로우(6.4.5)', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it('그사이 차단 관계가 됐으면(BUNCH_009) 되돌리고 그 번치 프로필(접근 제한 화면)로 보낸다', async () => {
+    follow.mockRejectedValue(
+      new ApiError({ status: 404, code: 'BUNCH_009', category: 'validation', message: '' }),
+    );
+    const { user } = renderSearch('캠핑');
+    await user.click(await screen.findByRole('button', { name: '캠핑러버 팔로우' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/bunches/3'));
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: '캠핑러버 팔로우' })).toBeInTheDocument();
+    // 결과에서 들어간 것이 아니라 최근 검색에 저장하지 않음
+    expect(saved).toEqual([]);
+  });
+
+  it.each(['화면을 떠난', '명의가 바뀐'])(
+    '%s 뒤 차단으로 거절되면 옮기지 않고 실패만 알린다',
+    async (when) => {
+      let reject!: (error: unknown) => void;
+      follow.mockImplementation(
+        () =>
+          new Promise((_resolve, fail) => {
+            reject = fail;
+          }),
+      );
+      const { user, client, unmount } = renderSearch('캠핑');
+      await user.click(await screen.findByRole('button', { name: '캠핑러버 팔로우' }));
+      if (when === '화면을 떠난') unmount();
+      else {
+        // 캐시 알림은 다음 틱이라 새 명의로 다시 그려질 때까지 기다림
+        await act(async () => {
+          client.setQueryData(sharedKeys.me(), {
+            memberId: '5',
+            bunch: { id: '2', name: '산책클럽' },
+          });
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+      }
+      await act(async () => {
+        reject(
+          new ApiError({ status: 404, code: 'BUNCH_009', category: 'validation', message: '' }),
+        );
+        await Promise.resolve();
+      });
+      expect(toast).toHaveBeenCalledWith('일시적인 오류가 발생했어요. 다시 시도해 주세요');
+      expect(push).not.toHaveBeenCalled();
+    },
+  );
+
   it.each([
-    [404, 'BUNCH_009'],
+    [404, 'BUNCH_014'],
     [403, 'AUTH_002'],
   ])('%i(%s)도 다른 실패처럼 되돌리기만 하고 화면·결과는 그대로 둔다', async (status, code) => {
     follow.mockRejectedValue(new ApiError({ status, code, category: 'validation', message: '' }));

@@ -48,9 +48,11 @@ type BundleDetailProps = {
   links: { bunchHome: string; otherBunch: (_bunchId: string) => string };
 };
 
-// 번들을 볼 수 없게 됨(명세 014~017: 비공개 접근 불가·차단·없음·내보내짐). 가입 미완료 등 계정 오류는 빼고 코드로 가림
+// 번들을 볼 수 없게 됨(명세 014~017: 비공개 접근 불가·차단·번치 삭제·없음·내보내짐). 가입 미완료 등 계정 오류는 빼고 코드로 가림
 const isGone = (error: unknown) =>
-  ['AUTH_002', 'BUNCH_009', 'RESOURCE_001', 'BUNCH_008'].includes(apiErrorCode(error) ?? '');
+  ['AUTH_002', 'BUNCH_009', 'BUNCH_014', 'RESOURCE_001', 'BUNCH_008'].includes(
+    apiErrorCode(error) ?? '',
+  );
 
 /**
  * 번들 상세(기능명세서 6.2): 상세·댓글·명의를 받아 `BundleDetailScreen`에 넘기고 이동·토스트·시트·초점을 맡음

@@ -217,7 +217,7 @@ describe('가짜 서버 발행 번들 상세', () => {
       code: 'RESOURCE_001',
     });
     expect(await getDetail(4, 901)).toMatchObject({ status: 404, code: 'RESOURCE_001' });
-    expect(await getDetail(999, 901)).toMatchObject({ status: 404, code: 'BUNCH_009' });
+    expect(await getDetail(999, 901)).toMatchObject({ status: 404, code: 'BUNCH_014' });
     expect(await getDetail('x', 901)).toMatchObject({ status: 400, code: 'COMMON_001' });
   });
 

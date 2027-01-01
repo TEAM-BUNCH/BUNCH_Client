@@ -11,6 +11,7 @@ import { myProfileQueryOptions } from '@/shared/query/myProfile';
 import { BUNCH_HOME_PATHS, followingTab } from '../../constants/paths';
 import { useBlockRelation } from '../../hooks/useBlockRelation';
 import { useFollowList } from '../../hooks/useFollowList';
+import { useUnavailableBunch } from '../../hooks/useUnavailableBunch';
 import { useViewerStale } from '../../hooks/useViewerStale';
 import { otherBunchHomeQueryOptions } from '../../queries/otherBunch';
 import { BunchFollowsScreen, type FollowsTab } from '../BunchFollowsScreen';
@@ -18,7 +19,7 @@ import { BunchHomeError } from '../home/BunchHomeError';
 import { BlockedBunchScreen } from './BlockedBunchScreen';
 
 /**
- * `/bunches/[bunchId]/follows` 다른 번치의 팔로워·팔로잉(요청 승인은 그 번치 몫이라 없음). 없는 번치는 404
+ * `/bunches/[bunchId]/follows` 다른 번치의 팔로워·팔로잉(요청 승인은 그 번치 몫이라 없음). 차단·삭제는 프로필과 같은 처리, 잘못된 주소는 404
  * 이름·수·열람 범위는 그 번치 홈(지금 내 번치 명의), 볼 수 없으면(비공개, 팔로우 승인 전) 목록을 요청하지 않고 안내
  */
 export function OtherBunchFollows({
@@ -37,7 +38,7 @@ export function OtherBunchFollows({
   const canView = home.data?.canViewRelations ?? false;
   const { access } = useBlockRelation(bunchId);
   // 차단 여부를 확인하기 전·차단한 번치는 목록을 요청하지 않음
-  const { followers, following, follow, unfollow } = useFollowList(
+  const { followers, following, listErrors, follow, unfollow } = useFollowList(
     bunchId,
     viewerId,
     canView && access === 'visible',
@@ -55,30 +56,23 @@ export function OtherBunchFollows({
     router.replace(internal.isCurrentBunch ? mine : BUNCH_HOME_PATHS.otherBunch(bunchId));
   }, [internal, initialTab, bunchId, router]);
 
-  const errorStatus = apiErrorStatus(home.error);
-  // 내가 차단했거나, 상대가 나를 차단해 서버가 403을 준 번치(프로필과 같은 판단)
-  const blocked = access === 'blocked' || errorStatus === 403;
+  const { blocked, gone } = useUnavailableBunch({
+    bunchId,
+    viewerId,
+    access,
+    home,
+    contentErrors: canView ? listErrors : [],
+  });
   // 기록이 없으면 프로필로, 차단한 번치면 프로필도 접근 제한이라 피드로
   const back = () => backOr(blocked ? BUNCH_HOME_PATHS.feed : BUNCH_HOME_PATHS.otherBunch(bunchId));
-  // 내가 차단한 번치는 서버 응답(404 등)보다 먼저 접근 제한. 404는 차단 확인이 끝난 뒤에만(프로필과 같은 순서)
-  if (access === 'blocked') return <BlockedBunchScreen onBack={back} />;
-  if (errorStatus === 404 && access === 'checking')
-    return <BlockedBunchScreen onBack={back} checking />;
-  if (errorStatus === 400 || errorStatus === 404) notFound();
-  if (errorStatus === 403) {
-    return (
-      <BlockedBunchScreen
-        onBack={back}
-        onRetry={() => {
-          void me.refetch();
-          void home.refetch();
-        }}
-      />
-    );
-  }
-  if (access === 'checking') return <BlockedBunchScreen onBack={back} checking />;
+  if (blocked) return <BlockedBunchScreen onBack={back} />;
+  const errorStatus = apiErrorStatus(home.error);
+  if (errorStatus === 400) notFound();
+  // 삭제된 번치는 이전 화면으로 보내는 동안, 차단 여부는 확인하는 동안 로딩
+  if (gone || access === 'checking') return <BlockedBunchScreen onBack={back} checking />;
   // 다시 받아도 명의가 어긋나거나 다시 받기가 실패하면 버튼을 막아 두지 않고 다시 시도 화면
-  if (loadFailed(me) || loadFailed(home) || viewer.mismatch) {
+  // 홈 403(명의 문제)은 받아 둔 내용이 있어도 가림
+  if (loadFailed(me) || loadFailed(home) || errorStatus === 403 || viewer.mismatch) {
     return (
       <BunchHomeError
         onRetry={() => {

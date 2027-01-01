@@ -23,6 +23,7 @@ export const BUNCH_SEARCH_MESSAGES = {
   /** 지금 번치가 이용 제한돼 검색이 거절됨. 이용 제한 안내 창(5.2.6)과 같은 제목 */
   suspendedTitle: '번치 이용이 제한되었어요',
   followed: COMMON_MESSAGES.followed,
+  followFailed: COMMON_MESSAGES.temporaryFailure,
   noBunchTitle: '팔로우하려면 번치가 필요해요',
   noBunchDescription:
     'BUNCH에서는 번치 단위로 팔로우할 수 있어요. 새 번치를 만들거나 초대받은 번치에 참여해 보세요.',

@@ -82,7 +82,7 @@ describe('BunchSearchRoute 팔로우(가짜 서버)', () => {
     expect(myFollowOf(4)).toBeUndefined();
   });
 
-  it('그사이 차단 관계가 돼 팔로우가 404면 되돌리고 오류 토스트만 띄운다', async () => {
+  it('그사이 차단 관계가 됐으면 오류 토스트 없이 그 번치의 접근 제한 화면으로 보낸다', async () => {
     const user = renderRoute('캠핑');
     const button = await screen.findByRole('button', { name: '캠핑러버 팔로우' });
     // 결과를 받은 뒤 상대가 나를 차단
@@ -99,12 +99,23 @@ describe('BunchSearchRoute 팔로우(가짜 서버)', () => {
       ],
     }));
     await user.click(button);
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/bunches/3'));
+    expect(toast).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: '캠핑러버 팔로우' })).toBeInTheDocument();
+    expect(myFollowOf(3)).toBeUndefined();
+  });
+
+  it('그사이 삭제된 번치면 옮기지 않고 되돌린 뒤 오류 토스트를 띄운다', async () => {
+    const user = renderRoute('캠핑');
+    const button = await screen.findByRole('button', { name: '캠핑러버 팔로우' });
+    server.use(
+      http.put('/api/bunches/:viewerId/following/:targetId', () => fail(404, 'BUNCH_014')),
+    );
+    await user.click(button);
     await waitFor(() =>
       expect(toast).toHaveBeenCalledWith('일시적인 오류가 발생했어요. 다시 시도해 주세요'),
     );
-    expect(screen.getByRole('button', { name: '캠핑러버 팔로우' })).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
-    expect(myFollowOf(3)).toBeUndefined();
   });
 
   it('번치 프로필에서 팔로우하고 돌아오면 받아 둔 결과를 다시 받아 버튼 상태를 맞춘다', async () => {

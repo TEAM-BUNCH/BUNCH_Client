@@ -147,8 +147,8 @@ describe('가짜 서버 번들 현황과 번치 홈', () => {
     expect(json.data.permissions).toMatchObject({ canEditProfile: true, canInvite: true });
   });
 
-  it('없는 번치는 RESOURCE_001이다', async () => {
-    expect((await get<unknown>('/api/bunches/999/home')).json.error?.code).toBe('BUNCH_009');
+  it('없는 번치는 BUNCH_014이다', async () => {
+    expect((await get<unknown>('/api/bunches/999/home')).json.error?.code).toBe('BUNCH_014');
   });
 });
 
@@ -203,9 +203,9 @@ describe('가짜 서버 번치 발행 번들 목록', () => {
   );
 
   // 여행쥬아는 비공개라 소속이 빠지면 팔로우 전의 다른 번치(EXTERNAL)로 보여 번들을 막음
-  it('없는 번치는 BUNCH_009, 소속이 아니고 볼 수 없는 비공개 번치면 AUTH_002이다', async () => {
+  it('없는 번치는 BUNCH_014, 소속이 아니고 볼 수 없는 비공개 번치면 AUTH_002이다', async () => {
     expect((await get<PublishedPage>('/api/bunches/999/published-bundles')).json.error?.code).toBe(
-      'BUNCH_009',
+      'BUNCH_014',
     );
     mockDb.update((current) => ({ ...current, memberships: [] }));
     expect((await get<PublishedPage>(`${base}/published-bundles`)).json.error?.code).toBe(

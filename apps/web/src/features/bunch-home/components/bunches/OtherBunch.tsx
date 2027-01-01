@@ -1,6 +1,5 @@
 'use client';
 
-import { isApiError } from '@app/api-core';
 import { toast } from '@app/design-system';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { notFound, useRouter } from 'next/navigation';
@@ -9,6 +8,7 @@ import { apiErrorStatus } from '@/shared/api/client/errorStatus';
 import { toDomainId } from '@/shared/api/client/ids';
 import { PageLoading } from '@/shared/components/loading/PageLoading';
 import { useBackOr } from '@/shared/hooks/useBackOr';
+import { useMountedRef } from '@/shared/hooks/useMountedRef';
 import { FOLLOW_STATUS, type FollowChange } from '@/shared/lib/followStatus';
 import { toastAfterNavigation } from '@/shared/lib/navigation/toastAfterNavigation';
 import { loadFailed } from '@/shared/query/loadFailed';
@@ -21,9 +21,15 @@ import {
   type RememberBundlePreview,
   useOpenBundle,
 } from '../../hooks/useOpenBundle';
+import { useUnavailableBunch } from '../../hooks/useUnavailableBunch';
 import { useViewerStale } from '../../hooks/useViewerStale';
 import { itemsOfPages } from '../../lib/pages';
-import { followIdOf, toOtherBunchProfile } from '../../model/otherBunch';
+import {
+  BLOCKED_BUNCH_CODE,
+  followIdOf,
+  isBlockedBunchError,
+  toOtherBunchProfile,
+} from '../../model/otherBunch';
 import { useBlockBunchMutation, useReportBunchMutation } from '../../queries/blocks';
 import { useSwitchBunchMutation } from '../../queries/bunchHome';
 import {
@@ -38,9 +44,12 @@ import { OtherBunchMoreMenu } from './OtherBunchMoreMenu';
 import { OtherBunchScreen } from './OtherBunchScreen';
 import { OtherBunchSkeleton } from './OtherBunchSkeleton';
 
+// 팔로우하다 차단된 것을 알면 접근 제한 화면으로 바뀌어 「다시 시도해 주세요」 토스트를 뺌
+const SILENT_FOLLOW_ERRORS = [BLOCKED_BUNCH_CODE];
+
 /**
  * `/bunches/[bunchId]` 다른 번치 프로필: 홈(`EXTERNAL`)·공개 번들과 팔로우를 지금 내 번치(기본 번치) 명의로
- * 내가 속한 번치면 그 번치로 전환해 번치 탭에서 보여 줌. 삭제된 번치(404)는 「삭제된 번치예요.」 뒤 이전 화면, 잘못된 주소는 404, 차단 관계(내가 차단·서버 403)면 접근 제한
+ * 내가 속한 번치면 그 번치로 전환해 번치 탭에서 보여 줌. 삭제된 번치는 「삭제된 번치예요.」 뒤 이전 화면, 잘못된 주소는 404, 어느 쪽이든 차단했으면 접근 제한
  */
 export function OtherBunch({
   bunchId,
@@ -63,7 +72,7 @@ export function OtherBunch({
   const published = useInfiniteQuery(
     otherBunchPublishedQueryOptions(bunchId, viewerId, canViewBundles),
   );
-  const follow = useFollowBunchMutation(viewerId);
+  const follow = useFollowBunchMutation(viewerId, SILENT_FOLLOW_ERRORS);
   const { open: openBundle, warm: warmBundle } = useOpenBundle({
     viewerId,
     prefetchBundle,
@@ -112,52 +121,41 @@ export function OtherBunch({
     });
   }, [internal, bunchId, router, switchBunch]);
 
-  // 없는 번치(404)는 그사이 삭제된 번치로 보고 안내 뒤 이전 화면으로(기능명세 5.10.1 예외 처리 「제안」, 한 번만)
-  // ponytail: 서버 404가 삭제와 없는 번치를 구분하지 않음. 들어오는 길이 모두 실제 번치 링크라 삭제로 봄
-  // 내가 차단한 번치는 404여도 접근 제한 화면이 앞섬: 차단 여부를 확인한 뒤(visible)에만 삭제로 보고, 확인 중이면 로딩 유지
-  const deleted =
-    isApiError(home.error) && home.error.status === 404 && access === 'visible' && !justBlocked;
-  const leftDeleted = useRef(false);
-  useEffect(() => {
-    if (!deleted || leftDeleted.current) return;
-    leftDeleted.current = true;
-    toastAfterNavigation(BUNCH_HOME_MESSAGES.bunchDeleted);
-    backOr(BUNCH_HOME_PATHS.feed);
-  }, [deleted, backOr]);
+  const { blocked, gone } = useUnavailableBunch({
+    bunchId,
+    viewerId,
+    access,
+    home,
+    contentErrors: canViewBundles ? [published.error] : [],
+    // 거절된 팔로우는 홈을 새로 받을 때까지만 근거로 씀(그사이 차단이 풀렸으면 다시 보이게)
+    blocked: justBlocked || (!home.data && isBlockedBunchError(follow.error)),
+  });
 
   // 서버가 본 명의가 캐시의 기본 번치와 다르면 다시 받고, 다시 받아도 어긋나면 다시 시도 화면(다른 기기에서 전환 등)
   const { stale: viewerStale, mismatch: viewerMismatch } = useViewerStale(viewerId, home, me);
   // 처리 중 다시 눌러도 한 번만(isPending은 다음 렌더부터 반영), 차단이 끝날 때를 기다릴 수 있게 진행 중인 요청을 둠
   const inflight = useRef<Promise<unknown> | null>(null);
+  const mounted = useMountedRef();
 
   // 직접 진입이라 돌아갈 기록이 없으면 피드로(지금 입구가 피드)
   const back = () => backOr(BUNCH_HOME_PATHS.feed);
-  // 내가 차단한 번치는 서버 응답(404 등)보다 먼저 접근 제한
-  if (access === 'blocked' || justBlocked) {
-    return <BlockedBunchScreen onBack={back} focusTitle={justBlocked} />;
-  }
-  // 잘못된 주소는 404 화면, 삭제된 번치는 위에서 이전 화면으로 보내는 동안 로딩
+  if (blocked) return <BlockedBunchScreen onBack={back} focusTitle={justBlocked} />;
+  // 잘못된 주소는 404 화면
   const errorStatus = apiErrorStatus(home.error);
   if (errorStatus === 400) notFound();
-  if (deleted) return <BlockedBunchScreen onBack={back} checking />;
-  // 확인 중 404는 화면 모양만(아래 오류 화면이 비치지 않게)
-  if (errorStatus === 404 && access === 'checking') return <OtherBunchSkeleton onBack={back} />;
-  // ponytail: 상대가 나를 차단한 응답은 명세에 없어 403을 차단으로 봄(비공개는 403이 아니라 canView로 옴), 다른 이유일 수 있어 다시 시도 둠
-  if (errorStatus === 403) {
-    return (
-      <BlockedBunchScreen
-        onBack={back}
-        onRetry={() => {
-          void me.refetch();
-          void home.refetch();
-        }}
-      />
+  // 삭제된 번치: 차단 여부를 확인하는 동안은 화면 모양만(아래 오류 화면이 비치지 않게), 이전 화면으로 보내는 동안은 로딩
+  if (gone) {
+    return access === 'checking' ? (
+      <OtherBunchSkeleton onBack={back} />
+    ) : (
+      <BlockedBunchScreen onBack={back} checking />
     );
   }
-  // 내 정보·홈을 처음부터 못 받았거나, 다른 번치 판단에 필요한 값이 없는 응답이면 다시 시도
+  // 내 정보·홈을 처음부터 못 받았거나, 다른 번치 판단에 필요한 값이 없는 응답이면 다시 시도. 홈 403(명의 문제)은 받아 둔 내용이 있어도 가림
   if (
     loadFailed(me) ||
     loadFailed(home) ||
+    errorStatus === 403 ||
     (home.data && !home.data.accessScope) ||
     viewerMismatch
   ) {
@@ -185,6 +183,10 @@ export function OtherBunch({
     inflight.current = request;
     try {
       return await request;
+    } catch (error) {
+      // 화면을 떠난 뒤 차단으로 거절되면 접근 제한 화면을 볼 수 없어 실패를 알림
+      if (isBlockedBunchError(error) && !mounted.current) toast(BUNCH_HOME_MESSAGES.followFailed);
+      throw error;
     } finally {
       inflight.current = null;
     }
