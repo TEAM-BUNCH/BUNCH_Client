@@ -29,6 +29,7 @@ GitHub Actions가 PR과 push에서 검증을 실행한다. workflow 파일과 �
 | `storybook-deploy.yml`      | `push`(develop) 중 design-system·의존성·workflow 자신의 변경, `workflow_dispatch`                                                                                             | 디자인 시스템 Storybook을 GitHub Pages에 배포한다(`docs/workflows/ci-design-system.md`)                                                                                                                                                                                                                                                        |
 | `sync-design-tokens.yml`    | `push`(`design-token`의 `tokens.json` 변경), `workflow_dispatch`                                                                                                              | 디자인 토큰 CSS를 만들어 `develop` PR을 열거나 갱신한다(`docs/workflows/ci-design-system.md`)                                                                                                                                                                                                                                                  |
 | `openapi-drift.yml`         | `schedule`(매일 09:00 KST, 기본 브랜치), `workflow_dispatch`                                                                                                                  | 커밋된 생성 타입이 실제 OpenAPI 스펙과 어긋나면 갱신 PR을 연다. PR 필수 체크가 아니다(`docs/conventions/git.md` 「OpenAPI 타입 자동 PR」)                                                                                                                                                                                                      |
+| `server-gap.yml`            | `schedule`(매일 09:10 KST, 기본 브랜치), `workflow_dispatch`(`days`, `notify`)                                                                                                | 서버 저장소 `dev`에 합쳐진 PR을 프론트 코드·이슈와 대조해 이슈 없이 남은 일을 Discord로 알린다. PR 필수 체크가 아니다(아래 「서버 변경 대조」)                                                                                                                                                                                                 |
 | `web-deploy.yml`            | `push`(main, 웹 관련 경로만), `workflow_dispatch`(ref 입력, 기본 main, main에 있던 커밋만)                                                                                    | 운영 웹 블루그린 배포(`docs/workflows/web-deployment.md`)                                                                                                                                                                                                                                                                                      |
 | `admin-deploy.yml`          | `push`(main, 어드민 관련 경로만), `workflow_dispatch`(ref 입력, 기본 main, main에 있던 커밋만)                                                                                | 운영 어드민 블루그린 배포(`docs/workflows/admin-deployment.md`)                                                                                                                                                                                                                                                                                |
 | `landing-deploy.yml`        | `push`(main, 랜딩 관련 경로만), `workflow_dispatch`(ref 입력, 기본 main, main에 있던 커밋만)                                                                                  | 운영 랜딩 블루그린 배포(`docs/workflows/landing-deployment.md`)                                                                                                                                                                                                                                                                                |
@@ -65,6 +66,19 @@ GitHub 공식 action은 런타임이 Node 24인 메이저를 쓴다(2026-11-24, 
   - 게시는 COMMENT 리뷰뿐이다. 스크립트가 event를 고정하고, workflow 토큰의 PR 승인은 저장소 Actions 설정으로도 막혀 있다.
 - 알림: 작업이 끝나면 별도 `notify` job이 이슈 본문의 `<!-- discord-thread-id: 숫자 -->` Discord 스레드에 봇 토큰으로 결과를 알린다. 제보 채널이 여러 개여도 토큰 하나로 쓴다. 표시가 없거나(직접 연 이슈 포함) 이슈 작성자가 `AI_FIX_MEMBERS`가 아니면 알리지 않는다. Discord 제보 봇(`TEAM-BUNCH/bunch-team-tools`)이 연 이슈의 작성자는 봇이 쓰는 GitHub PAT의 주인이므로 그 사람이 목록에 있어야 한다. 실행을 취소하면 알리지 않는다. 결과는 PR 생성, 브랜치만 올림(PR 만들기 링크), 분석·질문만 남김, 실패 넷이다.
 - 브랜치: 이슈 폼으로 만든 이슈는 `create-work-branch.yml`이 만든 브랜치와 별개로 Claude 브랜치가 하나 더 생긴다. 쓰지 않은 이슈 브랜치는 PR을 머지한 사람이 지운다. 같은 이름의 브랜치가 이미 있으면 action이 `issue-<번호>-<시각>`으로 바꿔 PR 제목 자동 설정이 빠진다.
+
+## 서버 변경 대조
+
+`server-gap.yml`이 매일 아침 서버 PR을 읽고, 프론트에 남은 일을 Discord로 알린다. 서버 배포 소식을 받고도 이슈 없이 남는 일을 줄이려는 것이다.
+
+- 기간: 전날(KST) `dev`에 합쳐진 PR을 본다. 월요일에는 최근 2주를 다시 봐서 아직 남은 일을 한 번 더 알린다. 하루 실행이 실패해도 월요일에 다시 잡힌다.
+- 대상: `src/main` 코드를 바꾼 PR만 넘긴다. DB 마이그레이션·테스트·문서·CI만 바꾼 PR은 뺀다. 대상이 없으면 Claude를 부르지 않는다.
+- 판정: Claude가 웹·어드민·앱·랜딩 코드와 이슈·PR을 읽는다. 이미 구현했거나 열린 이슈·PR이 다루는 일은 뺀다.
+- 알림: 프론트 할 일 채널의 웹훅(저장소 secret `DISCORD_SERVER_GAP_WEBHOOK_URL`)으로 보낸다. 이슈는 만들지 않는다. AI 판정이라 틀릴 수 있으므로 근거 파일을 보고 사람이 등록한다. 안 하기로 한 일은 이슈를 「계획 없음」(Close as not planned)으로 닫으면 다시 알리지 않는다. 남은 일이 없으면 메시지를 보내지 않고, 실행이 실패하거나 시간을 넘기면 그 사실을 알린다. 메시지가 길면 뒤를 줄이고, 전체는 실행 요약에 남긴다.
+- 수동 실행: `develop`에서 실행한다. `days`로 기간(1~14일)을 정한다. `notify`를 끄면(기본) 결과를 실행 요약에만 남긴다.
+- 권한: Claude는 파일 읽기와 검색만 한다. 셸·웹·편집은 막고, workflow 토큰도 읽기만 준다. 서버 PR과 이슈는 `.github/scripts/server-gap.mjs`가 미리 받아 둔다. 공개 저장소라 외부인이 쓴 이슈·PR은 넘기지 않는다(쓰기 권한자와 Claude 앱이 쓴 것만). 메시지는 비밀 값 검사와 멘션·링크 무력화를 거친다.
+- 과금: 「AI 자동 작업」과 같은 구독 토큰을 써서 발급한 사람의 사용량에서 빠진다.
+- 전제: 서버 저장소가 공개라서 기본 토큰으로 읽는다(2027-01-01 확인). 비공개로 바꾸면 실행이 실패하고 실패 알림이 온다. 그때는 서버 저장소를 읽을 토큰을 따로 줘야 한다.
 
 ## 주제별 문서
 

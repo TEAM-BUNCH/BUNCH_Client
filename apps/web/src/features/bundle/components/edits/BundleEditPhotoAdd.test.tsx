@@ -63,7 +63,8 @@ describe('BundleEditPhotoAdd', () => {
     const saveButton = () => screen.getAllByRole('button', { name: '저장' })[0]!;
     expect(saveButton()).toBeDisabled();
 
-    const region = await screen.findByRole('region', { name: '9월 27일 일요일' });
+    // 올해면 요일, 올해가 아니면 연도가 붙어 월·일만 확인
+    const region = await screen.findByRole('region', { name: /9월 27일/ });
     await userEvent.click(within(region).getAllByRole('button')[3]!);
     await userEvent.click(screen.getByRole('button', { name: '적용하기' }));
 
