@@ -1,10 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { toDomainId } from '@/shared/api/client/ids';
 import { myBunchesQueryOptions } from '@/shared/query/myBunches';
+import { useLiveRefresh } from '@/shared/realtime/liveStatus';
 import type { FeedViewer } from '../lib/types';
-
-// 번치 홈 헤더(`/home`을 30초마다 다시 받음)와 점이 어긋나지 않게 같은 주기로 다시 받음(이 observer에만 적용)
-const UNREAD_REFRESH = { staleTime: 0, refetchInterval: 30_000 } as const;
 
 /**
  * 지금 번치에 읽지 않은 알림이 있는지(피드 헤더 알림 아이콘의 점)
@@ -13,9 +11,11 @@ const UNREAD_REFRESH = { staleTime: 0, refetchInterval: 30_000 } as const;
  */
 export function useFeedUnreadNotifications(viewer: FeedViewer | undefined) {
   const bunchId = viewer?.bunchId;
+  const liveRefresh = useLiveRefresh();
   const { data } = useQuery({
     ...myBunchesQueryOptions(),
-    ...UNREAD_REFRESH,
+    // 번치 홈 헤더와 점이 어긋나지 않게 같은 기준으로 다시 받음
+    ...liveRefresh,
     enabled: bunchId !== undefined,
     select: (bunches) =>
       bunches.activeBunches.some(

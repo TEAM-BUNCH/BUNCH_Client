@@ -113,6 +113,9 @@ const setContextOwner = (owner: string | null) => {
 };
 const subscribeOwner = ownerListeners.subscribe;
 const getContextOwner = () => contextOwner;
+/** 서버가 확인한 회원 ID(확인 전·비로그인이면 null) */
+export const useConfirmedMemberId = () =>
+  useSyncExternalStore(subscribeOwner, getContextOwner, () => null);
 /** 복원한 저장본의 회원 ID. 복원한 적 없으면 undefined, 주인 표시가 없는 저장본은 null */
 let restoredOwner: string | null | undefined;
 
@@ -196,7 +199,7 @@ export function useClearPersistedQueriesWhen(anonymous: boolean) {
  */
 export function usePersistedOwnerReady(memberId: string | undefined) {
   const queryClient = useQueryClient();
-  const owner = useSyncExternalStore(subscribeOwner, getContextOwner, () => null);
+  const owner = useConfirmedMemberId();
   useLayoutEffect(() => {
     // 같은 회원이어도 그 뒤 다시 복원한 저장본(QueryProvider를 다시 붙임)은 주인을 다시 확인
     if (memberId === undefined || (contextOwner === memberId && restoredOwner === memberId)) return;

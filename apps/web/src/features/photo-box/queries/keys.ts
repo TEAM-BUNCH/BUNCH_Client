@@ -1,3 +1,5 @@
+import { sharedKeys } from '@/shared/query/keys';
+
 // 응답을 바꾸는 입력은 모두 key에 포함(docs/architecture/data-layer.md)
 export const photoBoxKeys = {
   all: ['photo-box'] as const,
@@ -12,6 +14,5 @@ export const photoBoxKeys = {
   // 삭제 mutation(진행 중 여부를 첫 쪽 확인이 봄)
   deletePhotos: (bunchId: string | undefined) =>
     [...photoBoxKeys.photos(bunchId), 'delete'] as const,
-  // 첫 쪽 확인(usePhotoListPoll). 삭제 뒤 무효화에 휩쓸려 바로 확인하지 않게 photos 밖에 둠
-  listPoll: (bunchId: string | undefined) => [...photoBoxKeys.all, 'list-poll', bunchId] as const,
+  listPoll: sharedKeys.photoListPoll,
 };

@@ -15,6 +15,7 @@ import {
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import { PHOTO_BOX_MESSAGES } from '../../constants/messages';
 import { uploadStatusStore } from '../../lib/uploadStatus';
+import { photoBoxKeys } from '../../queries/keys';
 import { PhotoBox } from './PhotoBox';
 
 type ToastArgs = Parameters<typeof DesignSystem.toast>;
@@ -239,5 +240,28 @@ describe('PhotoBox 이어 받기 실패 알림', () => {
     await user.click(await screen.findByRole('button', { name: '사진 더 불러오기' }));
 
     await waitFor(() => expect(toastSpy).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('PhotoBox 선택 모드', () => {
+  it('고르는 동안에는 변경 신호로 목록을 확인하지 않고, 끝내면 확인한다', async () => {
+    const user = userEvent.setup();
+    const client = createTestQueryClient();
+    render(<PhotoBox />, { wrapper: createQueryWrapper(client) });
+    await user.click(await screen.findByRole('button', { name: '선택' }));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    let requests = 0;
+    server.use(
+      http.get('/api/bunches/:bunchId/photos', () => {
+        requests += 1;
+        return undefined;
+      }),
+    );
+
+    await client.invalidateQueries({ queryKey: photoBoxKeys.listPoll(String(MOCK_BUNCH_ID)) });
+    expect(requests).toBe(0);
+
+    await user.click(screen.getByRole('button', { name: '취소' }));
+    await waitFor(() => expect(requests).toBe(1));
   });
 });

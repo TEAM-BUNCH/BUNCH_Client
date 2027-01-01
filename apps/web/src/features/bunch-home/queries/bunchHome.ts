@@ -31,12 +31,6 @@ import { bunchHomeKeys } from './keys';
 import { moveToNextBunch, switchOrder } from './memberships';
 
 /**
- * 다른 멤버의 변경(가입, 번들 발행·초안)을 보이는 화면에 반영하는 갱신(들어올 때·앱 복귀 때·보이는 동안 30초마다)
- * 요청이 가벼운 단건 query에만 씀(쪽 단위 목록은 홈 개수가 바뀔 때만 다시 받음, useRefetchListsOnCountChange). 가려지면 멈춤
- */
-export const LIVE_REFRESH = { staleTime: 0, refetchInterval: 30_000 } as const;
-
-/**
  * 번치 전환 중에는 번치 홈을 다시 받지 않음
  * 저장 전 서버는 이전 번치를 지금 번치로 보고 새 번치 홈을 소속 없이(EXTERNAL) 돌려줘 오류 화면이 잠깐 보임. 저장 뒤에는 전환이 다시 받음
  */
