@@ -10,6 +10,13 @@
 
 Dependabot 버전 업데이트는 공개 14일이 지난 버전만 연다(`cooldown`). pnpm 11은 공개 1일이 안 된 버전을 설치하지 않아(`minimum-release-age` 기본값) 갓 나온 버전 PR은 CI 설치에서 실패하기 때문이다. 정확히 고정한 도구(`oxlint`·`oxlint-tsgolint`·`oxfmt`·`@playwright/test`)는 버전 업데이트에서 빼고 사람이 올린다. oxlint는 규칙 대조(결정 037), oxfmt는 포맷 결과, `@playwright/test`는 E2E 컨테이너 이미지 태그를 함께 바꿔야 하기 때문이다. `cooldown`은 버전 업데이트에만 적용되고 보안 업데이트(security updates)는 바로 열린다.
 
+보안 경고는 상위 패키지가 허용하는 범위 안에서 고친다.
+
+- 간접 의존성은 `pnpm update -r --depth Infinity --lockfile-only <패키지>`로 해당 패키지만 올린다. 모바일 쉘은 `apps/mobile-shell`에서 따로 실행한다.
+- 명령 뒤에도 취약한 버전이 남으면 lockfile의 해당 항목만 수정된 버전으로 고친다. 그다음 `pnpm install --frozen-lockfile`과 `pnpm audit`으로 확인한다.
+- `pnpm dedupe`는 쓰지 않는다. 경고와 무관한 Expo 네이티브 모듈 버전까지 바뀐다.
+- 수정된 버전이 상위 패키지의 허용 범위 밖이면 `overrides`로 강제하지 않는다(변조 가드가 막음). 실제로 닿는 경로가 있는지 확인하고, 상위 패키지가 지원할 때 올린다.
+
 ## 변조 가드와 CODEOWNERS
 
 저장소가 탈취된 계정으로 변조되는 공급망 공격을 막기 위한 두 겹이다. 폴더를 열거나 `install`·`dev`·`lint`를 돌리는 것만으로 코드가 실행되게 만드는 변경이 대상이다.
