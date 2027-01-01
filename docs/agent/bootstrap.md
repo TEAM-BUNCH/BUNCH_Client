@@ -131,7 +131,8 @@
 - 생성기·OpenAPI 타입 생성 설정: 각각 `create-generator`, `configure-openapi-types` → 생성물과 consumer 검증
 - 이슈·커밋·PR 준비: 각각 `prepare-issue`, `prepare-commit`, `prepare-pull-request`의 초안·리뷰·실행 조건
 - 작업을 이슈부터 PR까지 올리기: `deliver-work`로 현재 단계를 점검한 뒤 위 세 스킬을 순서대로, PR 뒤에는 `review-pr`까지. 단계마다 승인을 새로 받고, PR 리뷰 단계는 주소 입력을 게시 요청으로 본다
+- 지금 작업을 새 세션에 넘기거나 메모로 이어받기: `handoff-session`
 
-구현·수정을 마치면 `verify-changes`와 위의 "필수 호출 기준"을 적용한다. 코드 변경이면 `bunch-reviewer`도 필수 role과 함께 병렬로 호출한다(`docs/agent/agent-calls.md`). 리뷰에서 수정한 부분은 영향을 받는 검증을 다시 실행한다. 검증만 요청받았으면 결과를 보고하며 수정으로 범위를 넓히지 않는다. 실제 실행 결과와 미검증 항목을 구분해 보고할 때 작업을 마친다. 미완료 인계는 `docs/workflows/development.md`를 따른다.
+구현·수정을 마치면 `verify-changes`와 위의 "필수 호출 기준"을 적용한다. 코드 변경이면 `bunch-reviewer`도 필수 role과 함께 병렬로 호출한다(`docs/agent/agent-calls.md`). 리뷰에서 수정한 부분은 영향을 받는 검증을 다시 실행한다. 검증만 요청받았으면 결과를 보고하며 수정으로 범위를 넓히지 않는다. 실제 실행 결과와 미검증 항목을 구분해 보고할 때 작업을 마친다. 미완료 인계는 `handoff-session`을 쓰고 기준은 `docs/workflows/development.md`를 따른다.
 
 구현 요청을 이슈 발급·커밋·push·PR 게시 승인으로 해석하지 않는다. 게시나 인증이 막혔어도 독립적으로 완료할 수 있는 로컬 구현·검증은 계속한다.

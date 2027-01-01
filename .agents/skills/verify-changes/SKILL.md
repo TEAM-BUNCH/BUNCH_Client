@@ -35,7 +35,7 @@ description: 현재 변경 범위에 맞는 근거 기반 검증을 선택하고
 3. lint, typecheck, package/app build를 필요한 workspace 범위로 확장한다.
 4. route·사용자 흐름·browser 설정이 바뀐 경우 수동 UI 또는 Playwright E2E를 선택한다.
 5. 전체 영향이 크거나 release 전 요청된 경우에만 `pnpm verify`를 실행한다.
-6. 다른 세션·담당자에게 인계하거나 `develop` → `main` 릴리스 PR을 올리기 전에 메인 세션이 실행 근거를 함께 전달해 `bunch-verifier`를 호출한다. verifier는 근거의 유효성과 공백을 독립 확인하며, 같은 검사를 일괄 재실행하지 않는다.
+6. 다른 세션·담당자에게 완료한 변경을 인계하거나 `develop` → `main` 릴리스 PR을 올리기 전에 메인 세션이 실행 근거를 함께 전달해 `bunch-verifier`를 호출한다. verifier는 근거의 유효성과 공백을 독립 확인하며, 같은 검사를 일괄 재실행하지 않는다. 진행 중인 작업을 `handoff-session`으로 넘길 때는 호출하지 않는다.
 
 ## 이어지는 스킬
 
