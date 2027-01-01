@@ -39,7 +39,7 @@ jobs:
       # setup-node의 pnpm 캐시가 packageManager의 pnpm을 찾도록 Corepack 선활성화
       - run: corepack enable
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -84,7 +84,7 @@ jobs:
 
       - if: steps.chromatic.outputs.enabled == 'true'
         # 서드파티 action은 커밋 SHA로 고정(태그가 바뀌어도 같은 코드). 올릴 때 릴리스 뒤 2주 지난 태그로
-        uses: chromaui/action@0a7067e5ffc663a631b14db505d8a94b26e1bf2f # v18.15.3
+        uses: chromaui/action@b89b03bdfe16d94ac5117dde8d322d02d278d9ff # v19.0.3
         with:
           projectToken: ${{ secrets.CHROMATIC_PROJECT_TOKEN }}
           storybookBuildDir: packages/design-system/storybook-static
@@ -110,7 +110,7 @@ jobs:
           persist-credentials: false
       - run: node turbo/workflows/check-suspicious.mjs
       - run: corepack enable
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm

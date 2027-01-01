@@ -70,7 +70,7 @@ jobs:
       # Gate 결과는 기다리지 않음: PR의 SonarQube Cloud check·댓글과 아래 report job으로 확인
       - name: SonarQube Cloud scan
         if: steps.settings.outputs.ready == 'true'
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
         with:
           args: >
             -Dsonar.organization=${{ steps.sonar.outputs.organization }}

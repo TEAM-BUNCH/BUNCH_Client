@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: node turbo/workflows/check-suspicious.mjs
       - run: corepack enable
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -114,7 +114,7 @@ jobs:
           persist-credentials: false
       - run: node turbo/workflows/check-suspicious.mjs
       - run: corepack enable
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm

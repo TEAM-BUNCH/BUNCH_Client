@@ -47,7 +47,7 @@ jobs:
       - run: corepack enable
 
       # 기본 브랜치 범위에서 돌므로 pnpm 캐시를 저장하지 않음(PR이 복원하는 캐시에 닿지 않게)
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
 
