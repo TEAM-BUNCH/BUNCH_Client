@@ -78,7 +78,8 @@ test('폴더 이름의 괄호가 링크를 깨지 않고, 없는 파일이나 �
 });
 
 test('이모지 중간에서 잘려도 깨진 문자를 남기지 않는다', () => {
-  assert.ok(build([item({ task: `${'가'.repeat(118)}😀끝` })]).card.isWellFormed());
+  const { name } = cardOf([item({ task: `${'가'.repeat(118)}😀끝` })]).fields[0];
+  assert.ok(name.isWellFormed());
 });
 
 test('남은 일이 없으면 메시지를 만들지 않고, 지어낸 판정은 빼되 전부 그러면 멈춘다', () => {
