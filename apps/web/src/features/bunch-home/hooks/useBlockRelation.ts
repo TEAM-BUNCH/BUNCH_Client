@@ -3,11 +3,11 @@ import { useEffect } from 'react';
 import { myProfileQueryOptions } from '@/shared/query/myProfile';
 import { blockedBunchesQueryOptions } from '../queries/blocks';
 
-type BlockAccess = 'checking' | 'blocked' | 'visible';
+export type BlockAccess = 'checking' | 'blocked' | 'visible';
 
 /**
  * 지금 내 번치(`members/me` 기본 번치)가 이 번치를 차단했는지(서버 차단 목록 전체, 못 찾으면 끝까지 이어서 받음)
- * 상대가 나를 차단한 경우는 그 번치 응답(403)으로 화면이 따로 판단. 명의·목록을 모르는 동안은 checking(내용을 그리지 않음)
+ * 상대가 나를 차단한 경우는 그 번치 응답(404 `BUNCH_009`)으로 화면이 따로 판단. 명의·목록을 모르는 동안은 checking(내용을 그리지 않음)
  */
 export function useBlockRelation(bunchId: string) {
   const me = useQuery(myProfileQueryOptions());

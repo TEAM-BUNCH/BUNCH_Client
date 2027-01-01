@@ -2,6 +2,7 @@
 
 import { ConfirmDialog, toast } from '@app/design-system';
 import { useEffect, useRef, useState } from 'react';
+import { apiErrorCode } from '@/shared/api/client/errorStatus';
 import { useFollowCancelSheet } from '@/shared/hooks/overlay/useFollowCancelSheet';
 import { useScreenOverlay } from '@/shared/hooks/overlay/useScreenOverlay';
 import { useMountedRef } from '@/shared/hooks/useMountedRef';
@@ -23,16 +24,19 @@ const STATE_OF = {
 } as const satisfies Record<FollowStatus, FollowState>;
 const keyOf = (viewerId: string, bunchId: string) => `${viewerId}:${bunchId}`;
 
-/** 팔로우 요청(번치 쪽 기능, route가 조합). 실패 안내는 그쪽 공통 토스트. 결과는 서버의 관계 상태 */
+/** 팔로우 요청(번치 쪽 기능, route가 조합). 실패 안내는 그쪽 공통 토스트(차단 404 `BUNCH_009`는 이 화면이 안내). 결과는 서버의 관계 상태 */
 export type SendFollow = (_targetId: string, _change: FollowChange) => Promise<FollowState>;
 
 export function useBunchSearchFollow({
   viewerId,
   send,
+  onBlocked,
 }: {
   /** 받기 전 undefined, 소속 번치 없음 null */
   viewerId: string | null | undefined;
   send: SendFollow;
+  /** 그사이 차단 관계가 된 번치(6.4.5): 접근 제한 화면(그 번치 프로필)으로 보냄 */
+  onBlocked: (_bunchId: string) => void;
 }) {
   const openOverlay = useScreenOverlay();
   const openCancelSheet = useFollowCancelSheet();
@@ -96,8 +100,11 @@ export function useBunchSearchFollow({
       // 취소 실패는 캐시의 관계 ID가 옛 값일 수 있어 화면 상태로 남김(다음 취소는 관계 ID를 다시 얻음)
       setChangedOf(viewer, bunch.id, change.kind === 'unfollow' ? restored : before);
       saveIfLeft(restored);
-      // ponytail: 차단(BUNCH_009)과 삭제가 지금 서버에서 같은 404라 명세의 차단 화면(6.4.5) 대신 다른 실패와 같게 둠
-      // 서버 #350 배포로 둘이 나뉘면 후속 이슈에서 처리
+      // 화면을 떠났거나 명의가 바뀐 뒤 끝났으면 옮기지 않고 실패만 알림
+      if (apiErrorCode(error) === 'BUNCH_009') {
+        if (mounted.current && viewerRef.current === viewer) onBlocked(bunch.id);
+        else toast(text.followFailed);
+      }
       throw error;
     } finally {
       setPendingOf(key, false);

@@ -14,8 +14,8 @@ const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
 
 // 번치 존재(404)·내 소속(403) 순서로 확인, 없는 번치의 오류 코드는 명세마다 달라 호출하는 쪽이 정함
-// (번치 홈·발행 번들 목록은 BUNCH_009, 번들 목록·현황은 RESOURCE_001)
-type NotFoundCode = 'BUNCH_009' | 'RESOURCE_001';
+// (번치 홈·발행 번들·멤버 목록은 삭제 BUNCH_014, 번들 목록·현황은 RESOURCE_001)
+type NotFoundCode = 'BUNCH_014' | 'RESOURCE_001';
 const findBunch = (
   bunchIdParam: string | readonly string[] | undefined,
   notFoundCode: NotFoundCode,
@@ -70,7 +70,7 @@ export const bunchHomeHandlers = [
     if (notice) {
       return fail(409, 'BUNCH_008', { noticeId: notice.id, reason: notice.reason });
     }
-    const found = findBunch(params.bunchId, 'BUNCH_009', true);
+    const found = findBunch(params.bunchId, 'BUNCH_014', true);
     if ('error' in found) return found.error;
     const { bunch, mine, state, bunchId } = found;
     const profile = {
@@ -84,7 +84,7 @@ export const bunchHomeHandlers = [
     const memberTotal = state.memberships.filter((m) => m.bunchId === bunchId).length;
     if (!mine) {
       const { viewer, follow, canView } = externalAccess(state, bunchId, bunch.isPrivate);
-      // 어느 쪽이든 차단이면 404 BUNCH_009(백엔드 확인, 지금 dev는 삭제·없는 번치와 같은 코드)
+      // 어느 쪽이든 차단이면 404 BUNCH_009(삭제·없는 번치는 BUNCH_014)
       if (isBlockedBetween(state, viewer, bunchId)) return fail(404, 'BUNCH_009');
       // ponytail: 비소속 번치의 버전·개수·권한은 명세에 값이 없어 null·false(차단만 가능)
       return ok({
@@ -198,16 +198,14 @@ export const bunchHomeHandlers = [
   // GET /api/v1/bunches/{bunchId}/published-bundles?page=&size= (번치 홈 「완성된 번들」용)
   // 내 번치(INTERNAL)는 공개 범위와 상관없이 발행본 전체, 발행 최신순(publishedAt, id 내림차순), 초안은 포함하지 않음
   http.get('/api/bunches/:bunchId/published-bundles', ({ params, request }) => {
-    const found = findBunch(params.bunchId, 'BUNCH_009', true);
+    const found = findBunch(params.bunchId, 'BUNCH_014', true);
     if ('error' in found) return found.error;
     const { bunchId, state, mine, bunch } = found;
     // 다른 번치는 볼 수 있을 때만(비공개는 팔로우 승인 뒤), 공개 번들만
-    if (
-      !mine &&
-      (!externalAccess(state, bunchId, bunch.isPrivate).canView ||
-        isBlockedBetween(state, viewerBunchId(state), bunchId))
-    ) {
-      return fail(403, 'AUTH_002');
+    if (!mine) {
+      const { viewer, canView } = externalAccess(state, bunchId, bunch.isPrivate);
+      if (isBlockedBetween(state, viewer, bunchId)) return fail(404, 'BUNCH_009');
+      if (!canView) return fail(403, 'AUTH_002');
     }
     const url = new URL(request.url);
     const page = parseNonNegativeInt(url.searchParams.get('page'), 0);
@@ -253,7 +251,7 @@ export const bunchHomeHandlers = [
   // GET /api/v1/bunches/{bunchId}/members: 내부·외부 공통. 다른 번치는 공개거나 팔로우 승인 뒤, 차단이면 BUNCH_009
   // 정렬은 OWNER → CO_OWNER → MEMBER, 같은 역할은 닉네임 순(ponytail: 서버의 C collation 대신 기본 문자열 비교)
   http.get('/api/bunches/:bunchId/members', ({ params }) => {
-    const found = findBunch(params.bunchId, 'BUNCH_009', true);
+    const found = findBunch(params.bunchId, 'BUNCH_014', true);
     if ('error' in found) return found.error;
     const { bunchId, state, mine, bunch } = found;
     if (!mine) {

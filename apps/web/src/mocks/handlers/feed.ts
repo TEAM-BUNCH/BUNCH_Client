@@ -223,7 +223,7 @@ const profileOf = (state: MockDbState, bunchId: number, memberId: number) => {
 /** 발행 번들 상세(명세 084, Swagger `BunchPublicBundleDetail`). 볼 수 없으면 오류 응답 */
 const publicDetailOf = (state: MockDbState, bunchId: number, bundleId: number) => {
   const bunch = state.bunches.find((item) => item.id === bunchId);
-  if (!bunch) return fail(404, 'BUNCH_009');
+  if (!bunch) return fail(404, 'BUNCH_014');
   const bundle = state.bundles.find((item) => item.id === bundleId);
   const viewer = viewerBunchId(state);
   // 없는·초안·경로가 다른 발행본은 없음. 멤버 공개(PRIVATE)는 지금 번치의 번들일 때만(서버 FeedAccessRepository와 같음)

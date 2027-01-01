@@ -161,6 +161,18 @@ describe('useFollowBunchMutation', () => {
     expect(toast).toHaveBeenCalledWith(BUNCH_HOME_MESSAGES.followFailed);
   });
 
+  it('차단으로 거절되면 받아 둔 그 번치 프로필을 지운다(접근 제한 화면 전에 옛 내용이 보이지 않게)', async () => {
+    server.use(
+      http.put('/api/bunches/:viewerId/following/:targetId', () => fail(404, 'BUNCH_009')),
+    );
+    const { client, result } = setup();
+
+    await expect(
+      act(() => result.current.mutateAsync({ targetId: target, change: { kind: 'follow' } })),
+    ).rejects.toThrow();
+    expect(client.getQueryData(bunchHomeKeys.otherBunchHome(target, viewer))).toBeUndefined();
+  });
+
   it('관계 ID가 지금 관계와 달라 취소되지 않으면(200, cancelled NONE) 되돌리고 안내한다', async () => {
     followed();
     const { client, result } = setup();

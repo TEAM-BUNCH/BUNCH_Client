@@ -51,7 +51,7 @@ const pair = (params: Record<string, string | readonly string[] | undefined>) =>
   if (viewerId === undefined || targetId === undefined) return { error: fail(400, 'COMMON_001') };
   const state = mockDb.get();
   const target = state.bunches.find((bunch) => bunch.id === targetId);
-  if (!target) return { error: fail(404, 'BUNCH_009') };
+  if (!target) return { error: fail(404, 'BUNCH_014') };
   if (!isMine(state, viewerId)) return { error: fail(403, 'AUTH_002') };
   if (viewerId === targetId) return { error: fail(400, 'COMMON_001') };
   return { viewerId, targetId, target, state };
@@ -100,13 +100,14 @@ const relationList = (kind: 'followers' | 'following') =>
     if (targetId === undefined || !page) return fail(400, 'COMMON_001');
     const state = mockDb.get();
     const target = state.bunches.find((bunch) => bunch.id === targetId);
-    if (!target) return fail(404, 'BUNCH_009');
+    if (!target) return fail(404, 'BUNCH_014');
     const viewer = viewerBunchId(state);
     const canView =
       isMine(state, targetId) ||
       !target.isPrivate ||
       followOf(state, viewer, targetId)?.status === 'FOLLOWING';
-    if (!canView || isBlockedBetween(state, viewer, targetId)) return fail(403, 'AUTH_002');
+    if (isBlockedBetween(state, viewer, targetId)) return fail(404, 'BUNCH_009');
+    if (!canView) return fail(403, 'AUTH_002');
     const relations = state.follows
       .filter(
         (follow) =>
@@ -200,7 +201,7 @@ export const followHandlers = [
     const found = pair(params);
     if ('error' in found) return found.error;
     const { viewerId, targetId, target, state } = found;
-    // 어느 쪽이든 차단이면 404 BUNCH_009(백엔드 확인, 지금 dev는 삭제·없는 번치와 같은 코드)
+    // 어느 쪽이든 차단이면 404 BUNCH_009(삭제·없는 번치는 BUNCH_014)
     if (isBlockedBetween(state, viewerId, targetId)) return fail(404, 'BUNCH_009');
     const existing = followOf(state, viewerId, targetId);
     if (existing) return ok({ followState: existing.status, followId: existing.id });

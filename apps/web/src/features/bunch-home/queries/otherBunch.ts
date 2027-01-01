@@ -24,6 +24,7 @@ import {
 } from '../lib/followCache';
 import { FIRST_PAGE, nextPageOf } from '../lib/pages';
 import { toBunchMembers } from '../model/memberships';
+import { isBlockedBunchError } from '../model/otherBunch';
 import { bunchHomeKeys } from './keys';
 
 /** 다른 번치 홈. 명의(내 기본 번치)를 알기 전에는 요청하지 않음(`undefined`), 번치가 없으면 `null` */
@@ -38,6 +39,16 @@ export function usePrefetchOtherBunchHome() {
   const queryClient = useQueryClient();
   return (targetId: string, viewerId: string | null) =>
     queryClient.ensureQueryData(otherBunchHomeQueryOptions(targetId, viewerId));
+}
+
+/** 다른 번치 홈을 오래됨으로 표시하고 다시 받음. 받기 전에 화면을 떠나 요청이 취소돼도 표시가 남아 다음 화면이 다시 받음 */
+export function useRefreshOtherBunchHome() {
+  const queryClient = useQueryClient();
+  return (targetId: string, viewerId: string | null | undefined) =>
+    queryClient.invalidateQueries(
+      { queryKey: bunchHomeKeys.otherBunchHome(targetId, viewerId ?? null) },
+      { cancelRefetch: false },
+    );
 }
 
 /** 다른 번치의 공개 번들(쪽 단위). 볼 수 있을 때만(비공개는 팔로우 승인 뒤) */
@@ -74,8 +85,12 @@ export const otherBunchMembersQueryOptions = (
 /**
  * 팔로우·요청·취소. 누르는 즉시 예상 상태(공개는 팔로잉, 비공개는 요청됨, 취소는 없음)를 그 번치 홈과 팔로워·팔로잉 목록에 반영
  * 성공하면 응답 상태로 확정하고 개수·열람 범위는 뒤에서 다시 받음(기다리지 않음). 실패하면 되돌리고 공통 토스트(meta)
+ * `silentErrorCodes`는 부르는 화면이 따로 안내해 공통 토스트를 뺄 오류 코드
  */
-export const useFollowBunchMutation = (viewerId: string | null | undefined) => {
+export const useFollowBunchMutation = (
+  viewerId: string | null | undefined,
+  silentErrorCodes?: readonly string[],
+) => {
   const queryClient = useQueryClient();
   const homeKey = (targetId: string) => bunchHomeKeys.otherBunchHome(targetId, viewerId ?? null);
   // 팔로워·팔로잉 목록 key는 [...follows(), 번치, 명의, ...]라 지금 명의의 목록만 고름(다른 명의의 행 상태는 다름)
@@ -97,7 +112,7 @@ export const useFollowBunchMutation = (viewerId: string | null | undefined) => {
   };
   return useMutation({
     mutationKey,
-    meta: { errorMessage: BUNCH_HOME_MESSAGES.followFailed },
+    meta: { errorMessage: BUNCH_HOME_MESSAGES.followFailed, silentErrorCodes },
     onMutate: async ({ targetId, change }: { targetId: string; change: FollowChange }) => {
       await Promise.all([
         queryClient.cancelQueries({ queryKey: homeKey(targetId) }),
@@ -162,7 +177,14 @@ export const useFollowBunchMutation = (viewerId: string | null | undefined) => {
       );
       return result.followState;
     },
-    onError: (_error, { targetId }, before) => {
+    onError: (error, { targetId }, before) => {
+      // 차단된 번치의 받아 둔 프로필은 지움(접근 제한 화면으로 갈 때 옛 내용이 잠깐 보이지 않게)
+      if (isBlockedBunchError(error)) {
+        queryClient.removeQueries({
+          queryKey: bunchHomeKeys.otherBunch(targetId),
+          type: 'inactive',
+        });
+      }
       const prevHome = before?.home;
       if (prevHome) {
         queryClient.setQueryData<Home>(homeKey(targetId), (home) =>

@@ -38,6 +38,8 @@ export function useFollowList(
   return {
     followers: stateOf(followers),
     following: stateOf(following),
+    /** 두 목록 요청의 오류. 홈을 받은 뒤 차단·삭제됐는지는 화면이 판단 */
+    listErrors: [followers.error, following.error],
     follow: async (row: { id: string }) =>
       FOLLOW_STATUS[await change.mutateAsync({ targetId: row.id, change: { kind: 'follow' } })],
     unfollow: (row: { id: string; followId: string | undefined }) =>
