@@ -14,8 +14,6 @@ export const photoDeleteResponseSchema = z.object({
   uploaderRemovedCount: z.number().int().nonnegative(),
 }) satisfies z.ZodType<ApiContract<components['schemas']['PhotoDeleteResponse']>>;
 
-export type PhotoDeleteResult = z.infer<typeof photoDeleteResponseSchema>;
-
 /** `POST /api/v1/bunches/{bunchId}/photos/date` 응답. 날짜를 바꾼 사진 수 */
 export const photoDateChangeResponseSchema = z.object({
   updatedCount: z.number().int().nonnegative(),

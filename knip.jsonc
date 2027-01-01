@@ -1,0 +1,31 @@
+{
+  // 쓰지 않는 파일·export·의존성 검사(`pnpm check:unused`). 기준과 예외 추가 방법은 docs/code-quality/maintainability.md 「쓰지 않는 코드」
+  "$schema": "./node_modules/knip/schema.json",
+  // 자기 파일 안에서 쓰는 export는 제외(테스트·문서용 공개까지 막지 않음)
+  "ignoreExportsUsedInFile": true,
+  // 필요 없어진 예외가 남지 않게 함
+  "treatConfigHintsAsErrors": true,
+  // 뜻이 다른 상수 둘이 같은 값을 쓰는 경우(bridge의 MAX_SAVE_IMAGES)까지 잡아 제외
+  "exclude": ["duplicates"],
+  // 설정 파일이 상대 경로로 읽는 공통 설정. turbo가 설정 변경을 각 패키지에 반영하려면 의존성 선언이 필요
+  "ignoreDependencies": ["@app/lint-config", "@app/ts-config"],
+  "workspaces": {
+    ".": {
+      // import가 아니라 명령·훅·CI가 직접 실행하는 파일
+      "entry": [
+        ".agents/scripts/*.mjs",
+        ".claude/hooks/*.mjs",
+        ".github/scripts/*.mjs",
+        "turbo/workflows/*.mjs",
+      ],
+      // scripts/generate-openapi-types.mjs가 명령으로 실행
+      "ignoreDependencies": ["openapi-typescript"],
+    },
+    "apps/web": {
+      // next.config.mjs가 경로로 바꿔 끼우는 파일
+      "entry": ["src/mocks/mswBrowserServerStub.ts"],
+      // eslint는 lint 규칙의 JSDoc 타입(packages/lint-config의 의존성), react-devtools-cdt-mcp는 next.config.mjs가 이름으로 끼움
+      "ignoreDependencies": ["eslint", "react-devtools-cdt-mcp"],
+    },
+  },
+}

@@ -82,9 +82,6 @@ export type FeedAd = {
   linkUrl?: string | undefined;
 };
 
-/** 팔로우한 번치 구간과 공개 구간(앞 구간에 나온 번들은 서버가 뺌), 공개 구간 끝의 광고 */
-export type FeedData = { following: FeedBundle[]; public: FeedBundle[]; ads: FeedAd[] };
-
 /** 피드를 보는 사람의 지금 번치. 소속 번치가 없으면 null, 아직 모르면(첫 hydration) undefined */
 export type FeedViewer = {
   bunchId: string;

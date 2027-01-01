@@ -10,7 +10,6 @@ export const likeResponseSchema = z.object({
   likedByCurrentBunch: z.boolean(),
   likeCount: z.number().int().nonnegative(),
 }) satisfies z.ZodType<ApiContract<components['schemas']['SocialLikeResponse']>>;
-export type LikeResponse = z.infer<typeof likeResponseSchema>;
 
 /**
  * `PUT·DELETE /feed/advertisements/{advertisementId}/like` 응답(Swagger `AdvertisementLikeResponse`, BUNCH SPOT 좋아요, 6.1.5 로직 6, IMP-001)
@@ -21,4 +20,3 @@ export const adLikeResponseSchema = z.object({
   likedByCurrentBunch: z.boolean(),
   likeCount: z.number().int().nonnegative(),
 }) satisfies z.ZodType<ApiContract<components['schemas']['AdvertisementLikeResponse']>>;
-export type AdLikeResponse = z.infer<typeof adLikeResponseSchema>;
