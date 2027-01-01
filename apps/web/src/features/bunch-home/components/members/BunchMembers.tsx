@@ -8,11 +8,12 @@ import { useBackOr } from '@/shared/hooks/useBackOr';
 import { toastAfterNavigation } from '@/shared/lib/navigation/toastAfterNavigation';
 import { loadFailed } from '@/shared/query/loadFailed';
 import { myProfileQueryOptions } from '@/shared/query/myProfile';
+import { useLiveRefresh } from '@/shared/realtime/liveStatus';
 import { BUNCH_HOME_MESSAGES } from '../../constants/messages';
 import { BUNCH_HOME_PATHS } from '../../constants/paths';
 import { type BunchMemberActions, sortMembers } from '../../lib/members';
 import { type ManagedMemberships, toManagedMemberships } from '../../model/memberships';
-import { bunchHomeQueryOptions, LIVE_REFRESH } from '../../queries/bunchHome';
+import { bunchHomeQueryOptions } from '../../queries/bunchHome';
 import {
   type MembershipChange,
   membershipsQueryOptions,
@@ -54,7 +55,8 @@ export function BunchMembers() {
   const bunchId = me.data?.bunch?.id;
   const home = useQuery(bunchHomeQueryOptions(bunchId));
   // 머무는 동안 새로 가입한 멤버도 보이게 주기적으로 다시 받음
-  const memberships = useQuery({ ...membershipsQueryOptions(bunchId), ...LIVE_REFRESH });
+  const liveRefresh = useLiveRefresh();
+  const memberships = useQuery({ ...membershipsQueryOptions(bunchId), ...liveRefresh });
   const change = useChangeMembershipMutation(bunchId);
   // 실패 뒤 목록을 다시 받는 동안도 처리 중(오래된 버전으로 다시 보내지 않게)
   const [recovering, setRecovering] = useState(false);

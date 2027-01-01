@@ -68,7 +68,7 @@
 
 ## 데이터 의존성
 
-- Query: `photoBoxKeys.datedPhotos(bunchId)`·`photoBoxKeys.undatedPhotos(bunchId)`(`queries/keys.ts`). 멤버 필터는 key에 넣지 않고 받은 목록을 화면에서 거른다. 삭제·날짜 변경 뒤에는 `photoBoxKeys.photos(bunchId)`로 한 번에 무효화한다. 머무는 동안의 첫 쪽 확인은 `photoBoxKeys.listPoll(bunchId)`(photos 밖, 무효화에 휩쓸리지 않게)이고 저장하지 않는다.
+- Query: `photoBoxKeys.datedPhotos(bunchId)`·`photoBoxKeys.undatedPhotos(bunchId)`(`queries/keys.ts`). 멤버 필터는 key에 넣지 않고 받은 목록을 화면에서 거른다. 삭제·날짜 변경 뒤에는 `photoBoxKeys.photos(bunchId)`로 한 번에 무효화한다. 머무는 동안 신호·주기로 하는 첫 쪽 확인은(선택 모드에서는 멈췄다가, 그사이 신호가 왔으면 끝날 때 한 번) `photoBoxKeys.listPoll(bunchId)`(photos 밖, 무효화에 휩쓸리지 않게)이고 저장하지 않는다.
 - API 계약 확인 항목: 사진 목록(날짜 섹션별, 처리 상태, 올린 멤버들, 날짜 출처), 날짜 미확인 사진, 멤버 목록, 현재 번치(앱 공통 상태). 백엔드 명세 전이라 `PhotoBoxPhoto`·`PhotoBoxMember` 필드는 화면이 필요로 하는 값만 정한 제안이다.
 
 ## UI와 접근성

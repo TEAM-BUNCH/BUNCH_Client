@@ -5,6 +5,7 @@ import { isBunchSuspendedError } from '@/shared/lib/memberSuspension';
 import { bunchMembersQueryOptions } from '@/shared/query/bunchMembers';
 import { myBunchesQueryOptions } from '@/shared/query/myBunches';
 import { myProfileQueryOptions } from '@/shared/query/myProfile';
+import { useLiveRefresh } from '@/shared/realtime/liveStatus';
 import type { BunchHomeDetail, BunchSummary } from '../lib/types';
 import { itemsOfPages, type ListMoreQuery } from '../lib/pages';
 import { accessNoticeIdOf } from '../model/bunchAccessNotice';
@@ -12,7 +13,6 @@ import { toBunchHomeDetail, toBunchSummaries } from '../model/bunchHome';
 import {
   bunchHomeQueryOptions,
   draftBundlesQueryOptions,
-  LIVE_REFRESH,
   PAUSED_REFRESH,
   publishedBundlesQueryOptions,
   useRefetchListsOnCountChange,
@@ -51,12 +51,13 @@ const NO_DRAFTS = { items: [] };
 export function useServerBunchHome(): ServerBunchHome {
   const profile = useQuery(myProfileQueryOptions());
   const bunchId = profile.data?.bunch?.id;
-  // 홈 정보(요청 1건)만 들어올 때·앱 복귀 때·보이는 동안 30초마다 다시 받아 다른 멤버의 가입·번들 개수를 확인
+  // 홈 정보(요청 1건)만 들어올 때·앱 복귀 때·보이는 동안 주기로 다시 받아 놓친 신호의 가입·번들 개수를 확인
   // 전환 중에는 멈춤(저장 전 응답은 소속 없음, PAUSED_REFRESH)
   const switching = useIsMutating({ mutationKey: bunchHomeKeys.switchBunch() }) > 0;
+  const liveRefresh = useLiveRefresh();
   const home = useQuery({
     ...bunchHomeQueryOptions(bunchId),
-    ...(switching ? PAUSED_REFRESH : LIVE_REFRESH),
+    ...(switching ? PAUSED_REFRESH : liveRefresh),
   });
   const published = useInfiniteQuery(publishedBundlesQueryOptions(bunchId));
   const drafts = useQuery(draftBundlesQueryOptions(bunchId));

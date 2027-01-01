@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest';
 import '@/mocks/server';
 import { MOCK_BUNCH_ID } from '@/mocks/db/seed';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
+import { setLiveConnected } from '@/shared/realtime/liveStatus';
 import {
   bunchHomeQueryOptions,
   draftBundlesQueryOptions,
-  LIVE_REFRESH,
   publishedBundlesQueryOptions,
   useRefetchListsOnCountChange,
 } from '../queries/bunchHome';
@@ -25,8 +25,11 @@ describe('useServerBunchHome', () => {
 
     await waitFor(() => expect(client.getQueryData(draftsKey)).toBeDefined());
     // 주기는 계약값으로 확인(상수를 잘못 바꿔도 통과하지 않게)
-    expect(LIVE_REFRESH).toEqual({ staleTime: 0, refetchInterval: 30_000 });
-    expect(optionsOf(homeKey)).toMatchObject(LIVE_REFRESH);
+    expect(optionsOf(homeKey)).toMatchObject({ staleTime: 0, refetchInterval: 60_000 });
+    // 실시간 신호를 받는 동안은 길게
+    act(() => setLiveConnected(true));
+    expect(optionsOf(homeKey)).toMatchObject({ staleTime: 0, refetchInterval: 300_000 });
+    act(() => setLiveConnected(false));
     expect(optionsOf(publishedBundlesQueryOptions(bunchId).queryKey)?.refetchInterval).toBeFalsy();
     expect(optionsOf(draftsKey)?.refetchInterval).toBeFalsy();
 

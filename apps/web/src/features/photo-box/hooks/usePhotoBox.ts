@@ -37,6 +37,8 @@ type UsePhotoBoxOptions = {
    * 기본(false)은 마지막 쪽까지 받은 뒤에만 준비 상태가 됨. 번들 화면은 사진 id로 전체 목록에서 찾으므로 이 값을 씀
    */
   progressive?: boolean;
+  /** true인 동안 변경 신호·주기로 확인하지 않음(선택 모드). 그사이 신호가 왔으면 풀릴 때 한 번 확인함 */
+  paused?: boolean;
 };
 
 type PhotoPagesQuery = Pick<
@@ -82,7 +84,7 @@ const retryPhotos = (query: PhotoPagesQuery) => {
  */
 export function usePhotoBox(
   preview?: PhotoBoxPreview,
-  { progressive = false }: UsePhotoBoxOptions = {},
+  { progressive = false, paused = false }: UsePhotoBoxOptions = {},
 ): UsePhotoBoxResult {
   const {
     data: profile,
@@ -98,11 +100,11 @@ export function usePhotoBox(
     refetch: refetchMembers,
   } = useQuery(bunchMembersQueryOptions(bunchId));
   // 사진함 화면(progressive)은 들어올 때마다 목록을 다시 받고, 번들·상세 화면은 30초 안에는 받아 둔 목록을 그대로 씀
-  // 머무는 동안에는 30초마다 첫 쪽으로 바뀜을 확인해 다른 멤버가 지운 사진이 오래 남지 않게 함(번들·상세 화면은 마운트할 때만)
+  // 머무는 동안에는 변경 신호나 주기마다 첫 쪽으로 바뀜을 확인해 다른 멤버가 지운 사진이 오래 남지 않게 함(번들·상세 화면은 마운트할 때만)
   const listOptions = progressive ? { staleTime: PHOTO_BOX_STALE_TIME } : undefined;
   const datedQuery = useInfiniteQuery(datedPhotosQueryOptions(bunchId, listOptions));
   const undatedQuery = useInfiniteQuery(undatedPhotosQueryOptions(bunchId, listOptions));
-  usePhotoListPoll(bunchId, progressive);
+  usePhotoListPoll(bunchId, { enabled: progressive, paused });
   const { data: dated, isError: datedError } = datedQuery;
   const { data: undated, isError: undatedError } = undatedQuery;
   useLoadRemainingPages(datedQuery);
