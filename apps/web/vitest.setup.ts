@@ -28,6 +28,12 @@ globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   return Promise.resolve(readFileSync(fileURLToPath(url)));
 }) as typeof fetch;
 
+// happy-dom 21부터 생긴 애니메이션 기능 제거. 테스트는 전환이 바로 끝나는 환경을 전제로 쓰고, 필요한 테스트만 직접 넣음
+if (typeof Element !== 'undefined') {
+  Reflect.deleteProperty(Element.prototype, 'animate');
+  Reflect.deleteProperty(Element.prototype, 'getAnimations');
+}
+
 // 테스트는 가짜 서버(MSW) 위에서 도는 환경이라 가짜 서버 전용 구현(편집권 통로 등)을 켬
 process.env.NEXT_PUBLIC_API_MOCKING = 'enabled';
 
