@@ -46,6 +46,8 @@ export function newSessionLinks(worktree, handoff) {
   return {
     prompt,
     claude: `claude-cli://open?cwd=${q(cwd)}&q=${q(prompt)}`,
+    // 폴더를 지정할 수 없어 앞에 있는 VS Code 창에서 열림
+    vscode: `vscode://anthropic.claude-code/open?prompt=${q(prompt)}`,
     codex: `codex://new?path=${q(cwd)}&prompt=${q(prompt)}`,
   };
 }
@@ -248,8 +250,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     const { agent, links, worktree, handoff } = parseArguments(process.argv.slice(2));
     if (links) {
-      const { prompt, claude, codex } = newSessionLinks(worktree, handoff);
-      console.log(`Claude Code: ${claude}\nCodex: ${codex}\n지시문: ${prompt}`);
+      const { prompt, claude, vscode, codex } = newSessionLinks(worktree, handoff);
+      console.log(`Claude Code: ${claude}\nVS Code: ${vscode}\nCodex: ${codex}\n지시문: ${prompt}`);
     } else {
       console.log(`실행 대상: ${agent}`);
       await startSession(prepareSession(worktree, handoff), spawn, console.log, agent);
