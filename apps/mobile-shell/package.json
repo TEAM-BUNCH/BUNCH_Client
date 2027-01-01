@@ -34,7 +34,7 @@
     "expo-video": "~58.0.14",
     "expo-widgets": "~58.0.30",
     "react": "19.3.0",
-    "react-native": "0.88.1",
+    "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
     "react-native-webview": "14.0.1",
