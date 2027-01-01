@@ -22,6 +22,7 @@ vi.mock('@/shared/bridge/client', () => ({
   pushDeviceBridge: {
     isNativeMethodAvailable: () => true,
     getPushDeviceRegistration: () => Promise.resolve(null),
+    getPushFcmRegistration: () => Promise.resolve(null),
   },
   photoUploadBridge: { openAppSettings: () => Promise.resolve() },
 }));

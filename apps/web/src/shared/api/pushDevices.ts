@@ -1,6 +1,11 @@
 import type { ApiContract } from '@app/api-core';
 import type { components } from '@app/api-core/generated';
-import { pushDeviceRegistrationSchema, type PushDeviceRegistration } from '@app/bridge';
+import {
+  pushDeviceRegistrationSchema,
+  pushFcmRegistrationSchema,
+  type PushDeviceRegistration,
+  type PushFcmRegistration,
+} from '@app/bridge';
 import { z } from 'zod';
 import { bffApi, requestData } from './client/bffApi';
 
@@ -33,6 +38,19 @@ export const registerPushDevice = (registration: PushDeviceRegistration) => {
     }),
     pushDeviceSchema,
     'push device',
+  );
+};
+
+/**
+ * 이 기기를 FCM으로 등록·갱신(`PUT /api/v1/members/me/push-devices/{installationId}/fcm`)
+ * 서버 FCM이 꺼져 있거나 환경이 서버와 다르면 400
+ */
+export const registerFcmPushDevice = (registration: PushFcmRegistration) => {
+  const { installationId, ...body } = pushFcmRegistrationSchema.parse(registration);
+  return requestData(
+    bffApi.put(`${devicePath(installationId)}/fcm`, { json: body }),
+    pushDeviceSchema,
+    'push device fcm',
   );
 };
 

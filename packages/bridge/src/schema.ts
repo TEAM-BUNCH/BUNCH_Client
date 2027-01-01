@@ -300,6 +300,22 @@ export const pushDeviceRegistrationSchema = z.object({
 });
 export type PushDeviceRegistration = z.infer<typeof pushDeviceRegistrationSchema>;
 
+/** FCM 기기 등록 정보(서버 `PUT /members/me/push-devices/{installationId}/fcm` 계약과 같은 규칙). FID도 토큰처럼 저장·로그 금지 */
+export const pushFcmRegistrationSchema = z
+  .object({
+    installationId: z.uuid(),
+    platform: z.enum(['IOS', 'ANDROID']),
+    /** Firebase 설치 ID(FID). APNs·FCM 토큰은 서버가 거절 */
+    fid: z.string().regex(/^[A-Za-z0-9_-]{22}$/),
+    environment: pushEnvironmentSchema,
+    authorizationStatus: pushAuthorizationStatusSchema,
+  })
+  .refine((value) => value.platform === 'IOS' || value.authorizationStatus !== 'PROVISIONAL', {
+    message: '안드로이드에는 PROVISIONAL 권한 상태가 없습니다.',
+    path: ['authorizationStatus'],
+  });
+export type PushFcmRegistration = z.infer<typeof pushFcmRegistrationSchema>;
+
 /** 쉘이 네이티브 SDK로 로그인시키는 소셜 서비스 */
 export const socialProviderSchema = z.enum(['kakao', 'google', 'apple']);
 export type SocialProvider = z.infer<typeof socialProviderSchema>;

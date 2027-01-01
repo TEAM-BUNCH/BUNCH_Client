@@ -8,12 +8,22 @@ const registration = {
   authorizationStatus: 'AUTHORIZED',
 } as const;
 
+const fcmRegistration = {
+  installationId: UUID,
+  platform: 'IOS',
+  fid: 'cAbCdEfGhIjKlMnOpQrS01',
+  environment: 'SANDBOX',
+  authorizationStatus: 'AUTHORIZED',
+} as const;
+
 const mocks = vi.hoisted(() => ({
   isNativeShell: vi.fn(() => true),
   isNativeMethodAvailable: vi.fn((_method: string) => true),
   getPushDeviceRegistration: vi.fn<() => Promise<unknown>>(),
+  getPushFcmRegistration: vi.fn<() => Promise<unknown>>(),
   getPushInstallationId: vi.fn<() => Promise<unknown>>(),
   registerPushDevice: vi.fn<(_registration: unknown) => Promise<unknown>>(),
+  registerFcmPushDevice: vi.fn<(_registration: unknown) => Promise<unknown>>(),
   unregisterPushDevice: vi.fn<(_installationId: string) => Promise<void>>(),
   getPermissionStatus: vi.fn<(_kind: string) => Promise<string>>(),
   requestPermission: vi.fn<(_kind: string) => Promise<string>>(),
@@ -28,11 +38,13 @@ vi.mock('@/shared/bridge/client', () => ({
   pushDeviceBridge: {
     isNativeMethodAvailable: mocks.isNativeMethodAvailable,
     getPushDeviceRegistration: mocks.getPushDeviceRegistration,
+    getPushFcmRegistration: mocks.getPushFcmRegistration,
     getPushInstallationId: mocks.getPushInstallationId,
   },
 }));
 vi.mock('@/shared/api/pushDevices', () => ({
   registerPushDevice: mocks.registerPushDevice,
+  registerFcmPushDevice: mocks.registerFcmPushDevice,
   unregisterPushDevice: mocks.unregisterPushDevice,
 }));
 
@@ -45,8 +57,10 @@ beforeEach(() => {
   mocks.isNativeShell.mockReturnValue(true);
   mocks.isNativeMethodAvailable.mockReturnValue(true);
   mocks.getPushDeviceRegistration.mockResolvedValue(registration);
+  mocks.getPushFcmRegistration.mockResolvedValue(null);
   mocks.getPushInstallationId.mockResolvedValue(UUID);
   mocks.registerPushDevice.mockResolvedValue({});
+  mocks.registerFcmPushDevice.mockResolvedValue({});
   mocks.unregisterPushDevice.mockResolvedValue(undefined);
   mocks.getPermissionStatus.mockResolvedValue('undetermined');
   mocks.requestPermission.mockResolvedValue('granted');
@@ -119,6 +133,28 @@ describe('해제 중 등록', () => {
   });
 });
 
+describe('쉘 값을 읽는 중의 로그아웃', () => {
+  it('읽는 사이 해제가 시작되면 등록 요청을 보내지 않고 해제한다', async () => {
+    const { syncPushDevice, releasePushDevice } = await load();
+    let finishRead: (_value: unknown) => void = () => undefined;
+    mocks.getPushDeviceRegistration.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRead = resolve;
+      }),
+    );
+
+    const pending = syncPushDevice();
+    await vi.waitFor(() => expect(mocks.getPushDeviceRegistration).toHaveBeenCalled());
+    const released = releasePushDevice();
+    finishRead(registration);
+
+    expect(await pending).toBe('skipped');
+    await released;
+    expect(mocks.registerPushDevice).not.toHaveBeenCalled();
+    expect(mocks.unregisterPushDevice).toHaveBeenCalledWith(UUID);
+  });
+});
+
 describe('syncPushDevice', () => {
   it('쉘이 아니거나 쉘이 아직 메서드 목록을 알려 주지 않았으면 아직 할 수 없다고 알린다', async () => {
     const { syncPushDevice } = await load();
@@ -138,6 +174,57 @@ describe('syncPushDevice', () => {
     expect(await syncPushDevice()).toBe('synced');
 
     expect(mocks.registerPushDevice).toHaveBeenCalledWith(registration);
+  });
+
+  it('쉘이 FID를 주면 FCM으로만 등록하고, FID가 바뀌면 다시 등록한다', async () => {
+    const { syncPushDevice } = await load();
+    mocks.getPushFcmRegistration.mockResolvedValue(fcmRegistration);
+
+    expect(await syncPushDevice()).toBe('synced');
+    expect(await syncPushDevice()).toBe('skipped');
+    expect(mocks.registerFcmPushDevice).toHaveBeenCalledExactlyOnceWith(fcmRegistration);
+
+    mocks.getPushFcmRegistration.mockResolvedValue({
+      ...fcmRegistration,
+      fid: 'dAbCdEfGhIjKlMnOpQrS02',
+    });
+    expect(await syncPushDevice()).toBe('synced');
+    expect(mocks.registerFcmPushDevice).toHaveBeenCalledTimes(2);
+    expect(mocks.registerPushDevice).not.toHaveBeenCalled();
+  });
+
+  it('FCM 메서드가 없는 이전 쉘이거나 FID가 계약에 어긋나면 APNs로 등록한다', async () => {
+    const { syncPushDevice, resetPushDeviceSync } = await load();
+    mocks.isNativeMethodAvailable.mockImplementation(
+      (method) => method !== 'getPushFcmRegistration',
+    );
+    expect(await syncPushDevice()).toBe('synced');
+    expect(mocks.getPushFcmRegistration).not.toHaveBeenCalled();
+
+    resetPushDeviceSync();
+    mocks.isNativeMethodAvailable.mockReturnValue(true);
+    mocks.getPushFcmRegistration.mockResolvedValue({ ...fcmRegistration, fid: 'aabbccdd' });
+    expect(await syncPushDevice()).toBe('synced');
+    expect(mocks.registerPushDevice).toHaveBeenCalledTimes(2);
+    expect(mocks.registerFcmPushDevice).not.toHaveBeenCalled();
+  });
+
+  it('FCM 등록이 거절되면 APNs로 되돌리지 않고 다음 기회에 다시 시도한다', async () => {
+    const { syncPushDevice } = await load();
+    mocks.getPushFcmRegistration.mockResolvedValue(fcmRegistration);
+    mocks.registerFcmPushDevice.mockRejectedValueOnce(new Error('400'));
+
+    expect(await syncPushDevice()).toBe('failed');
+    expect(await syncPushDevice()).toBe('synced');
+    expect(mocks.registerPushDevice).not.toHaveBeenCalled();
+  });
+
+  it('FID 읽기가 실패하면 APNs로 보내지 않고 다음 기회에 다시 시도한다', async () => {
+    const { syncPushDevice } = await load();
+    mocks.getPushFcmRegistration.mockRejectedValueOnce(new Error('timeout'));
+
+    expect(await syncPushDevice()).toBe('failed');
+    expect(mocks.registerPushDevice).not.toHaveBeenCalled();
   });
 
   it('등록할 기기가 없으면(null·계약에 어긋난 값) 요청을 보내지 않는다', async () => {
@@ -294,14 +381,15 @@ describe('알림 권한 묻기', () => {
           finishEarly = resolve;
         }),
     );
-    mocks.requestPermission.mockImplementation(() => {
+    mocks.requestPermission.mockImplementation(async () => {
       // 팝업이 닫힐 때 focus로 시작된 등록(답하기 전 상태를 읽음)
       void syncPushDevice();
+      await vi.waitFor(() => expect(mocks.registerPushDevice).toHaveBeenCalledTimes(1));
       mocks.getPushDeviceRegistration.mockResolvedValue({
         ...registration,
         authorizationStatus: 'DENIED',
       });
-      return Promise.resolve('denied');
+      return 'denied';
     });
 
     // 앞선 등록이 끝나지 않아도 답은 바로 돌려줌(화면이 답한 권한을 바로 다시 읽게)
