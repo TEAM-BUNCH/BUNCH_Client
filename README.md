@@ -263,12 +263,12 @@ pnpm dev
 
 `pnpm dev`는 웹을 실행합니다. 관리자 앱은 `pnpm --filter @app/admin dev`로 실행합니다. 모바일 쉘은 루트 workspace 밖의 자체 pnpm workspace라 [모바일 앱 실행과 테스트](./docs/workflows/mobile-testing.md)를 따릅니다.
 
-| 명령                                      | 역할                                             |
-| ----------------------------------------- | ------------------------------------------------ |
-| `pnpm verify`                             | 생성물·문서·경계·포맷·lint·타입·테스트·빌드 검증 |
-| `pnpm e2e:install` / `pnpm e2e`           | E2E 브라우저 설치 및 테스트                      |
-| `pnpm storybook`                          | 공용 UI 개발 환경 실행                           |
-| `pnpm tokens:build` / `pnpm tokens:check` | 디자인 토큰 CSS 생성 및 동기화 검사              |
+| 명령                                      | 역할                                                            |
+| ----------------------------------------- | --------------------------------------------------------------- |
+| `pnpm verify`                             | 생성물·문서·경계·쓰지 않는 코드·포맷·lint·타입·테스트·빌드 검증 |
+| `pnpm e2e:install` / `pnpm e2e`           | E2E 브라우저 설치 및 테스트                                     |
+| `pnpm storybook`                          | 공용 UI 개발 환경 실행                                          |
+| `pnpm tokens:build` / `pnpm tokens:check` | 디자인 토큰 CSS 생성 및 동기화 검사                             |
 
 <details>
 <summary>문서</summary>

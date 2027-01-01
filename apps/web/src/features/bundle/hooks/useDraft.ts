@@ -40,8 +40,7 @@ import { usePresenceSender } from './usePresenceSender';
 import { useRemovedFromDraftNotice } from './useRemovedFromDraftNotice';
 import { useTitleCrdt } from './useTitleCrdt';
 
-export type { ReplacePhotosOptions } from './useDraftPhotoQueue';
-export type { DraftActions, DraftState, PublishOutcome } from '../lib/draftContract';
+export type { DraftActions, DraftState } from '../lib/draftContract';
 
 // 위치가 없을 때 쓰는 고정된 빈 목록(렌더마다 새 배열이 되어 draft를 다시 만들지 않게 함)
 const NO_LOCATIONS: readonly DraftLocation[] = [];

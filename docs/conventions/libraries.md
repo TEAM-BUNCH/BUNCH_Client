@@ -35,6 +35,7 @@
 | 앱 쉘에서 고른 사진 줄이기(웹이 직접 자를 원본 전달)                                      | `expo-image-manipulator`                                   | mobile-shell              | `docs/architecture/mobile-shell.md`                           |
 | 앱 쉘 업로드 진행을 다이나믹 아일랜드·잠금 화면에(Live Activity, 위젯 확장 타깃 포함)     | `expo-widgets`, `@expo/ui`                                 | mobile-shell              | `docs/decisions/records/033-shell-background-photo-upload.md` |
 | 브라우저·모바일 hook과 유틸(목록 끝 감지, 키보드 회피, 디바운스, 길게 누르기, ref 합치기) | `react-simplikit`                                          | web·design-system         | 아래 「react-simplikit」                                      |
+| 쓰지 않는 파일·export·의존성 찾기(개발 검사)                                              | `knip`                                                     | 루트                      | `docs/code-quality/maintainability.md` 「쓰지 않는 코드」     |
 
 ### 고쳐 쓰는 패키지(`pnpm patch`)
 

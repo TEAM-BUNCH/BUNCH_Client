@@ -1,17 +1,17 @@
 name: Server Gap
 
 # 서버 저장소 dev에 합쳐진 PR을 프론트 코드·이슈와 대조해, 이슈 없이 남은 일만 Discord로 알림. 이슈는 만들지 않음
-# 화~일은 전날, 월요일은 최근 2주를 봄(KST 날짜 기준)
+# 구독 사용량을 아끼려고 월요일에 한 번, 지난 7일을 봄(KST 날짜 기준)
 on:
   schedule:
-    # 매일 09:10 KST
-    - cron: '10 0 * * *'
+    # 매주 월요일 09:10 KST
+    - cron: '10 0 * * 1'
   workflow_dispatch:
     inputs:
       days:
         description: '오늘을 뺀 지난 며칠을 볼지(1~14)'
         type: number
-        default: 1
+        default: 7
       notify:
         description: 'Discord로 보내기(끄면 실행 요약에만 남김)'
         type: boolean
@@ -37,8 +37,10 @@ jobs:
       pull-requests: read
     env:
       CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1'
+      # action은 첫 답이 나오면 끝나므로, 하위 에이전트가 뒤에서 돌다 잘리지 않게 끝까지 기다리게 함
+      CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1'
     outputs:
-      message: ${{ steps.message.outputs.message }}
+      card: ${{ steps.message.outputs.card }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -77,7 +79,7 @@ jobs:
             4. 남은 일 후보는 issues.md와 pulls.md에서 본문까지 찾는다. 열린 이슈·PR이 다루거나, 「계획 없음」(NOT_PLANNED)으로 닫힌 이슈가 다루면 뺀다.
             5. 남은 후보는 찾은 쪽이 아닌 새 하위 에이전트 하나에 모두 넘겨 반박하게 한다. 응답을 받는 곳(api·schema·mapper)부터 화면까지 값이 흐르는 코드를 모두 열어, 이미 처리하는 분기가 있는지 찾는다. 반박된 후보는 빼고, 설명이 틀린 후보는 확인한 사실로 고친다.
 
-            결과에 넣는 기준: 프론트 코드를 바꿔야 하고, 바꾸지 않으면 사용자나 운영자에게 실제로 생기는 문제를 코드로 확인한 것만 넣는다. 이미 구현한 것, 서버 내부 변경, 「확인하면 좋음」, 추측은 넣지 않는다. 서버가 후속이나 범위 밖이라고 적은 것도 넣지 않는다. 없으면 items를 빈 배열로 낸다.
+            결과에 넣는 기준: 프론트 코드를 바꿔야 하고, 바꾸지 않으면 사용자나 운영자에게 실제로 생기는 문제를 코드로 확인한 것만 넣는다. 서버가 프론트에서 쓰라고 만든 기능(새 API·필드·실시간 이벤트)을 쓰는 코드가 없으면, 지금 다른 방식으로 돌아가더라도 더 늦거나 빠지는 것이 있는 한 남은 일이다. 이미 구현한 것, 서버 내부 변경, 「확인하면 좋음」, 추측은 넣지 않는다. 서버가 후속이나 범위 밖이라고 적은 것도 넣지 않는다. 없으면 items를 빈 배열로 낸다.
             한 가지 일은 한 항목으로 묶는다. task는 할 일을 한국어 명사형 60자 이내, impact는 지금 생기는 문제를 80자 이내의 쉬운 말, evidence는 가장 중요한 프론트 파일 하나를 경로:줄로 쓴다.
             checked에는 끝까지 대조한 서버 PR 번호를 모두 쓴다.
           # 도구 이름만 쓴 Grep·Glob은 작업 폴더 밖까지 허용하므로 넣지 않음(작업 폴더와 입력 폴더 검색은 기본 허용)
@@ -105,7 +107,7 @@ jobs:
     needs: compare
     if: >-
       ${{ !cancelled() && (github.event_name == 'schedule' || inputs.notify)
-      && (needs.compare.result != 'success' || needs.compare.outputs.message != '') }}
+      && (needs.compare.result != 'success' || needs.compare.outputs.card != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -113,7 +115,7 @@ jobs:
       - name: 보내기
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_SERVER_GAP_WEBHOOK_URL }}
-          MESSAGE: ${{ needs.compare.outputs.message }}
+          CARD: ${{ needs.compare.outputs.card }}
           RESULT: ${{ needs.compare.result }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -122,9 +124,16 @@ jobs:
             exit 1
           fi
           if [ "$RESULT" != 'success' ]; then
-            MESSAGE="⚠️ 서버 변경 대조가 실패했어요. 실행 기록을 확인해 주세요: <$RUN_URL>"
+            CARD=$(jq -n --arg url "$RUN_URL" '{
+              allowed_mentions: {parse: []},
+              embeds: [{
+                title: "서버 변경 대조에 실패했어요",
+                description: "남은 일이 없다는 뜻이 아니에요. [실행 기록 보기](\($url))",
+                color: 15548997
+              }]
+            }')
           fi
-          jq -n --arg content "$MESSAGE" '{content: $content, allowed_mentions: {parse: []}}' |
+          printf '%s' "$CARD" |
             curl --fail-with-body --connect-timeout 10 --max-time 30 --request POST "$DISCORD_WEBHOOK_URL" \
               --header 'Content-Type: application/json' \
               --data @-

@@ -69,6 +69,7 @@ const CLAUDE_ALLOWED_TOOLS = [
   'Bash(pnpm check:catalog)',
   'Bash(pnpm check:agent-docs)',
   'Bash(pnpm check:boundaries)',
+  'Bash(pnpm check:unused)',
 ];
 
 function codexTracker(report) {

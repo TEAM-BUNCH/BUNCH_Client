@@ -128,7 +128,8 @@ checkout에는 `contents: read`, 라벨·assignee·본문 수정에는 `issues: 
 `.claude/hooks/guard-rules.mjs`가 agent가 실행하는 git 명령 중 위험한 것을 막는다(Claude Code·Codex 공통, 사람이 터미널에서 직접 실행하는 건 막지 않는다). 막힌 이유는 agent에게 전달된다.
 
 - 강제 푸시는 `--force-with-lease`로만 하고, `main`·`master`에는 직접 push하지 않는다.
-- `--no-verify`, `HUSKY=0`으로 husky hook을 건너뛰지 않는다.
+- `--no-verify`, `HUSKY=0`, `core.hooksPath` 변경으로 husky hook을 건너뛰지 않는다. 따옴표로 감싸거나 `bash -c "…"`로 넘겨도 막는다. 변수·`eval`·스크립트 파일로 감싼 명령까지는 못 막으므로 최종 관문은 CI다.
+- `.husky/`, `.claude/hooks/`, `.git/hooks/`의 파일과 hook 등록 설정(`.claude/settings.json`, `.codex/hooks.json`)을 명령으로 지우거나 옮기거나 덮어쓰지 않는다. 내용을 고칠 때는 편집 도구로 필요한 줄만 바꾼다.
 - `git add .`·`-A`·`-u`, `git commit -a`는 쓰지 않는다. 파일 경로를 하나씩 적어 add한다.
 - `reset --hard`, `clean -f`, `checkout .`, `restore .`, `stash pop·drop·clear`, `branch -D`처럼 되돌릴 수 없게 지우는 명령은 사용자 확인 뒤 사용자가 직접 실행한다.
 - `gh pr create`는 막지 않고 실행 전에 사용자 확인을 요청한다(Claude Code 기준, Codex 동작은 미확인). 스킬을 거치지 않고 PR을 올려 리뷰가 빠지는 일을 막기 위해서다. 리뷰를 거치지 않았으면 `prepare-pull-request`로 올린다.

@@ -207,6 +207,7 @@ test('Claude 명령은 비대화형 stream-json과 확인된 권한 옵션만 �
     'Bash(pnpm check:catalog)',
     'Bash(pnpm check:agent-docs)',
     'Bash(pnpm check:boundaries)',
+    'Bash(pnpm check:unused)',
   ]);
   // 접두사 허용은 공백을 둔 `<명령> *` 형태만, 공백 없는 `*`는 이름이 비슷한 다른 명령까지 허용
   assert.ok(tools.every((tool) => !tool.includes('*') || / \*\)$/.test(tool)));
