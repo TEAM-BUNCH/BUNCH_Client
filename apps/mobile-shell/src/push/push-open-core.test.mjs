@@ -41,6 +41,30 @@ void test('trigger에 없으면 content.data를 보고, 알림 ID가 없으면 n
   );
 });
 
+void test('FCM data의 문자열 target과 알림 ID도 같은 결과로 읽는다', () => {
+  const data = {
+    eventId: serverPayload.eventId,
+    type: serverPayload.type,
+    target: JSON.stringify(serverPayload.target),
+    notificationId: '801',
+  };
+  const expected = toPushOpen({ trigger: { payload: serverPayload } });
+  assert.deepEqual(toPushOpen({ trigger: { payload: data } }), expected);
+  assert.deepEqual(toPushOpen({ content: { data } }), expected);
+
+  const { notificationId: _ignored, ...detached } = data;
+  assert.equal(toPushOpen({ content: { data: detached } })?.notificationId, null);
+  for (const notificationId of ['', '0', '-1', '1.5', '0x10', ' 801', '9'.repeat(20)]) {
+    assert.equal(
+      toPushOpen({ content: { data: { ...data, notificationId } } })?.notificationId,
+      null,
+    );
+  }
+  for (const target of ['', '{', 'null', '[]', '"BUNDLE"', '{"kind":"BUNDLE","bunchId":"42"}']) {
+    assert.equal(toPushOpen({ content: { data: { ...data, target } } }), null, target);
+  }
+});
+
 void test('kind·수신함 번치가 맞지 않거나 payload가 없으면 null이다', () => {
   const withTarget = (target) => ({ trigger: { payload: { ...serverPayload, target } } });
   assert.equal(toPushOpen(withTarget({ kind: '', bunchId: 1 })), null);
