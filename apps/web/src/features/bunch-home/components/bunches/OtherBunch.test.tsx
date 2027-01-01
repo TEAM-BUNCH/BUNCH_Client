@@ -11,6 +11,7 @@ import { getMyProfile } from '@/shared/api/myProfile';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
 import { BUNCH_HOME_MESSAGES } from '../../constants/messages';
 import { BUNCH_HOME_PATHS } from '../../constants/paths';
+import { bunchHomeKeys } from '../../queries/keys';
 import { OtherBunch } from './OtherBunch';
 import { OtherBunchFollows } from './OtherBunchFollows';
 import { OtherBunchMembers } from './OtherBunchMembers';
@@ -287,13 +288,16 @@ describe('홈을 받은 뒤 차단·삭제된 번치', () => {
     ['팔로잉 목록', follows, 'following'],
     ['멤버 명단', () => <OtherBunchMembers bunchId="3" />, 'members'],
   ] as const;
-  // 내용 요청만 거절하고, 그 번치 홈을 몇 번 받았는지 셈
+  // 첫 홈만 정상이고 그 뒤로는 내용·홈 모두 거절(실제 서버와 같음), 그 번치 홈을 몇 번 받았는지 셈
   const renderRejected = (screenOf: () => React.ReactNode, path: string, code: string) => {
     let homes = 0;
-    server.events.on('request:start', ({ request }) => {
-      if (new URL(request.url).pathname === '/api/bunches/3/home') homes += 1;
-    });
-    server.use(http.get(`/api/bunches/3/${path}`, () => fail(404, code)));
+    server.use(
+      http.get(`/api/bunches/3/${path}`, () => fail(404, code)),
+      http.get('/api/bunches/3/home', () => {
+        homes += 1;
+        return homes === 1 ? undefined : fail(404, code);
+      }),
+    );
     render(screenOf(), { wrapper: createQueryWrapper(createTestQueryClient()) });
     return () => homes;
   };
@@ -325,26 +329,104 @@ describe('홈을 받은 뒤 차단·삭제된 번치', () => {
     expect(await screen.findByRole('heading', { name: '볼 수 없는 번치예요' })).toBeInTheDocument();
   });
 
-  it('접근 제한 화면에서 홈을 다시 받기 전에 뒤로 가도 프로필이 옛 내용으로 보이지 않는다', async () => {
-    const wrapper = createQueryWrapper(createTestQueryClient());
-    let homes = 0;
+  // 첫 홈은 가짜 서버 그대로 주고, 그 뒤 요청은 차례로 붙잡아 둠
+  const holdHomes = () => {
+    const releases: ((_response?: Response) => void)[] = [];
+    let first = true;
     server.use(
-      http.get('/api/bunches/3/followers', () => fail(404, 'BUNCH_009')),
-      http.get('/api/bunches/3/home', async () => {
-        homes += 1;
-        // 첫 응답은 가짜 서버 그대로, 다시 받기는 끝나지 않게 붙잡고, 프로필로 돌아간 뒤에는 차단
-        if (homes === 1) return undefined;
-        if (homes === 2) await new Promise(() => {});
-        return fail(404, 'BUNCH_009');
+      http.get('/api/bunches/3/home', () => {
+        if (first) {
+          first = false;
+          return undefined;
+        }
+        return new Promise<Response | undefined>((resolve) => {
+          releases.push(resolve);
+        });
       }),
     );
+    return releases;
+  };
+  const blockedTitle = { name: '볼 수 없는 번치예요' };
+
+  it('접근 제한 화면에서 홈을 새로 받기 전에 뒤로 가도 프로필의 옛 내용이 보이지 않는다', async () => {
+    const wrapper = createQueryWrapper(createTestQueryClient());
+    const homes = holdHomes();
+    server.use(http.get('/api/bunches/3/followers', () => fail(404, 'BUNCH_009')));
     const list = render(follows(), { wrapper });
-    await screen.findByRole('heading', { name: '볼 수 없는 번치예요' });
-    await waitFor(() => expect(homes).toBe(2));
+    await screen.findByRole('heading', blockedTitle);
+    await waitFor(() => expect(homes).toHaveLength(1));
+    // 새로 받는 동안에도 접근 제한을 유지
+    expect(screen.getByRole('heading', blockedTitle)).toBeInTheDocument();
     list.unmount();
 
     render(<OtherBunch bunchId="3" />, { wrapper });
-    expect(await screen.findByRole('heading', { name: '볼 수 없는 번치예요' })).toBeInTheDocument();
+    await waitFor(() => expect(homes).toHaveLength(2));
+    expect(screen.queryByText('캠핑러버')).toBeNull();
+    homes[1]?.(fail(404, 'BUNCH_009'));
+    expect(await screen.findByRole('heading', blockedTitle)).toBeInTheDocument();
+    expect(screen.queryByText('캠핑러버')).toBeNull();
+  });
+
+  it('목록에서 삭제를 안 뒤 프로필로 돌아가면 다시 받지 않고 바로 떠난다', async () => {
+    const wrapper = createQueryWrapper(createTestQueryClient());
+    const homes = holdHomes();
+    server.use(http.get('/api/bunches/3/followers', () => fail(404, 'BUNCH_014')));
+    const list = render(follows(), { wrapper });
+    await waitFor(() => expect(homes).toHaveLength(1));
+    homes[0]?.(fail(404, 'BUNCH_014'));
+    await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalledTimes(1));
+    list.unmount();
+
+    // 두 번째 예약이 첫 예약을 대체해 토스트는 한 번만 뜸
+    render(<OtherBunch bunchId="3" />, { wrapper });
+    await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalledTimes(2));
+    expect(homes).toHaveLength(1);
+  });
+
+  it('차단을 알기 전에 시작한 홈 요청은 쓰지 않고 새로 받는다', async () => {
+    const client = createTestQueryClient();
+    const homes = holdHomes();
+    let rejected = false;
+    server.use(
+      http.get('/api/bunches/3/members', () => (rejected ? fail(404, 'BUNCH_009') : undefined)),
+    );
+    render(<OtherBunchMembers bunchId="3" />, { wrapper: createQueryWrapper(client) });
+    expect(await screen.findAllByRole('listitem')).toHaveLength(4);
+
+    // 홈을 뒤에서 받는 중에 명단이 먼저 차단으로 끝남
+    rejected = true;
+    void client.invalidateQueries({ queryKey: bunchHomeKeys.otherBunch('3') });
+    await screen.findByRole('heading', blockedTitle);
+    await waitFor(() => expect(homes).toHaveLength(2));
+  });
+
+  it('홈을 새로 받지 못해도(서버 오류) 차단을 안 화면에 옛 내용이 다시 보이지 않는다', async () => {
+    const homes = holdHomes();
+    server.use(http.get('/api/bunches/3/members', () => fail(404, 'BUNCH_009')));
+    const client = createTestQueryClient();
+    render(<OtherBunchMembers bunchId="3" />, { wrapper: createQueryWrapper(client) });
+    await waitFor(() => expect(homes).toHaveLength(1));
+    homes[0]?.(fail(500, 'COMMON_999'));
+    await waitFor(() =>
+      expect(
+        client.getQueryState(bunchHomeKeys.otherBunchHome('3', String(MOCK_BUNCH_ID)))?.status,
+      ).toBe('error'),
+    );
+    expect(await screen.findByRole('heading', blockedTitle)).toBeInTheDocument();
+  });
+
+  it('팔로우가 차단으로 거절된 뒤 차단이 풀려 홈을 받으면 프로필을 다시 보인다', async () => {
+    const homes = holdHomes();
+    server.use(
+      http.put('/api/bunches/:viewerId/following/:targetId', () => fail(404, 'BUNCH_009')),
+    );
+    const user = userEvent.setup();
+    renderOther('3');
+    await user.click(await screen.findByRole('button', { name: '팔로우' }));
+    expect(await screen.findByRole('heading', blockedTitle)).toBeInTheDocument();
+    await waitFor(() => expect(homes).toHaveLength(1));
+    homes[0]?.();
+    expect(await screen.findByRole('heading', { level: 1, name: '캠핑러버' })).toBeInTheDocument();
   });
 
   it('번들·목록의 404가 삭제(BUNCH_014)가 아니면 화면에서 내보내지 않는다', async () => {

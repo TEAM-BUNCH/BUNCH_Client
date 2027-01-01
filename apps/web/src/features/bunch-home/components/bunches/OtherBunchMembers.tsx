@@ -43,7 +43,7 @@ export function OtherBunchMembers({ bunchId }: { bunchId: string }) {
     bunchId,
     viewerId,
     access,
-    homeError: home.error,
+    home,
     contentErrors: canView ? [members.error] : [],
     // 접근 불가 안내(409 BUNCH_008: 나를 내보냈거나 지운 번치)도 다시 받아도 같아 함께 봄
     blocked: errorStatus === 409 || membersStatus === 409,

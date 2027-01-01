@@ -60,7 +60,7 @@ export function OtherBunchFollows({
     bunchId,
     viewerId,
     access,
-    homeError: home.error,
+    home,
     contentErrors: canView ? listErrors : [],
   });
   // 기록이 없으면 프로필로, 차단한 번치면 프로필도 접근 제한이라 피드로

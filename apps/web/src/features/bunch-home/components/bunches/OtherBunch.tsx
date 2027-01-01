@@ -125,9 +125,10 @@ export function OtherBunch({
     bunchId,
     viewerId,
     access,
-    homeError: home.error,
+    home,
     contentErrors: canViewBundles ? [published.error] : [],
-    blocked: justBlocked || isBlockedBunchError(follow.error),
+    // 거절된 팔로우는 홈을 새로 받을 때까지만 근거로 씀(그사이 차단이 풀렸으면 다시 보이게)
+    blocked: justBlocked || (!home.data && isBlockedBunchError(follow.error)),
   });
 
   // 서버가 본 명의가 캐시의 기본 번치와 다르면 다시 받고, 다시 받아도 어긋나면 다시 시도 화면(다른 기기에서 전환 등)
