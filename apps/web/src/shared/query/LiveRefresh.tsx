@@ -44,6 +44,7 @@ const resyncKeys = (bunchId: string) => [
   ...notificationKeys(bunchId),
   sharedKeys.draftBundles(bunchId),
   sharedKeys.bunchMemberships(bunchId),
+  sharedKeys.bunchMembers(bunchId),
   sharedKeys.photoListPoll(bunchId),
 ];
 
@@ -80,12 +81,16 @@ export function LiveRefresh() {
         const refetchType = document.visibilityState === 'visible' ? 'active' : 'none';
         void queryClient.invalidateQueries({ queryKey, refetchType });
       }
+      // 첫 받기 중이면 무효화가 그 요청을 그대로 써 변경 전 값으로 끝날 수 있음. 대기가 끝날 때 한 번 더 받음
+      const loading =
+        queryClient.isFetching({ queryKey, predicate: ({ state }) => state.data === undefined }) >
+        0;
       const timer = setTimeout(() => {
         const again = waiting.get(id)?.again;
         waiting.delete(id);
         if (again) refresh(queryKey);
       }, SIGNAL_INTERVAL_MS);
-      waiting.set(id, { again: switching, timer });
+      waiting.set(id, { again: switching || loading, timer });
     };
 
     const connection = createStompConnection({

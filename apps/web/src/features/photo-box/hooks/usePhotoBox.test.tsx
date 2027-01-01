@@ -304,6 +304,31 @@ describe('usePhotoBox 머무는 동안 다시 받기', () => {
     );
   });
 
+  it('확인하는 중에 선택을 시작하면 그 확인을 취소하고, 끝난 뒤 다시 확인해 반영한다', async () => {
+    const list = { total: 50 };
+    const counts = servePhotos(list);
+    const client = createTestQueryClient();
+    const { result, rerender } = renderHook(
+      ({ paused }) => usePhotoBox(undefined, { progressive: true, paused }),
+      { wrapper: createQueryWrapper(client), initialProps: { paused: false } },
+    );
+    await waitFor(() => expect(result.current.state.kind).toBe('ready'));
+    const before = counts.dated;
+
+    list.total = 49;
+    const queryKey = photoBoxKeys.listPoll(String(MOCK_BUNCH_ID));
+    act(() => void client.invalidateQueries({ queryKey }));
+    expect(client.isFetching({ queryKey })).toBe(1);
+    rerender({ paused: true });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    // 취소한 확인 1건까지만 나가고 목록은 그대로
+    expect(counts.dated).toBeLessThanOrEqual(before + 1);
+    expect(readyData(result.current.state).photos).toHaveLength(50);
+
+    rerender({ paused: false });
+    await waitFor(() => expect(readyData(result.current.state).photos).toHaveLength(49));
+  });
+
   it('번들·상세 같은 일반 사용은 마운트할 때만 받고 주기적으로 확인하지 않는다', async () => {
     const counts = servePhotos({ total: 250 });
     await renderUntilAllPages();

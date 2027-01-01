@@ -176,6 +176,7 @@ describe('LiveRefresh 신호', () => {
       sharedKeys.myBunches(),
       sharedKeys.draftBundles('1'),
       sharedKeys.bunchMemberships('1'),
+      sharedKeys.bunchMembers('1'),
       sharedKeys.photoListPoll('1'),
     ]);
   });
@@ -250,6 +251,24 @@ describe('LiveRefresh 신호', () => {
     expect(refetched()).toHaveLength(2);
     vi.advanceTimersByTime(SIGNAL_INTERVAL_MS * 2);
     expect(refetched()).toHaveLength(2);
+  });
+
+  it('첫 받기 중에 온 신호는 간격이 끝날 때 한 번 더 받는다', async () => {
+    const { client, refetched, signal } = setup();
+    let finish = (_drafts: string[]) => {};
+    const first = client.fetchQuery({
+      queryKey: [...sharedKeys.draftBundles('1'), 'list'],
+      queryFn: () => new Promise<string[]>((resolve) => (finish = resolve)),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    signal('BUNCH_HOME_CHANGED');
+    finish([]);
+    await first;
+    vi.advanceTimersByTime(SIGNAL_INTERVAL_MS * 2);
+
+    const drafts = refetched().filter((key) => key?.join() === sharedKeys.draftBundles('1').join());
+    expect(drafts).toHaveLength(2);
   });
 
   it('사라지면 대기 중이던 다시 받기도 멈춘다', () => {

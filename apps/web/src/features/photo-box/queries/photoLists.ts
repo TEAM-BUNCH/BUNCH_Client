@@ -5,6 +5,7 @@ import {
   useQueryClient,
   type InfiniteData,
 } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { persistedFirstPage } from '@/shared/query/persistence';
 import { useLivePollMs } from '@/shared/realtime/liveStatus';
 import { getDatedPhotosPage, getUndatedPhotosPage } from '../api/photos';
@@ -151,4 +152,13 @@ export function usePhotoListPoll(
     // 화면이 가려진 동안(백그라운드)은 기본값(refetchIntervalInBackground: false)대로 멈춤
     refetchInterval: ({ state }) => (state.data ? PHOTO_RECHECK_MS : pollMs),
   });
+
+  // 멈추기 전에 보낸 확인은 enabled로 취소되지 않아 직접 취소하고, 풀리면 다시 확인하게 오래됨으로 둠
+  useEffect(() => {
+    const queryKey = photoBoxKeys.listPoll(bunchId);
+    if (!paused || queryClient.isFetching({ queryKey, exact: true }) === 0) return;
+    void queryClient
+      .cancelQueries({ queryKey, exact: true })
+      .then(() => queryClient.invalidateQueries({ queryKey, exact: true, refetchType: 'none' }));
+  }, [queryClient, bunchId, paused]);
 }
