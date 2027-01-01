@@ -16,8 +16,8 @@ const DEFAULT_SIZE = 20;
 const MAX_SIZE = 50;
 const FOLLOWING_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 const JUST_UPLOADED_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
-// 누적 번들 6개마다 광고
-const AD_EVERY = 6;
+// 누적 번들 4개마다 광고(방금 올린 번들도 1개로 셈)
+const AD_EVERY = 4;
 
 // ponytail: 광고 내용은 고정 목록(서버 관리라 바꾸는 화면 없음), 콕·숨김만 가짜 DB에 둠
 export const MOCK_ADS = [
@@ -77,7 +77,8 @@ export const adResponse = (state: MockDbState, ad: (typeof MOCK_ADS)[number]) =>
   };
 };
 
-type Cursor = { anchor: string; offset: number; context: string };
+/** `lead`는 첫 쪽 맨 앞에 준 방금 올린 번들 수(다음 쪽도 광고 자리를 이어서 셈) */
+type Cursor = { anchor: string; offset: number; lead: number; context: string };
 
 const encodeCursor = (cursor: Cursor) => btoa(JSON.stringify(cursor));
 const decodeCursor = (value: string): Cursor | undefined => {
@@ -88,14 +89,19 @@ const decodeCursor = (value: string): Cursor | undefined => {
       parsed !== null &&
       'anchor' in parsed &&
       'offset' in parsed &&
+      'lead' in parsed &&
       'context' in parsed &&
       typeof parsed.anchor === 'string' &&
       typeof parsed.offset === 'number' &&
       Number.isSafeInteger(parsed.offset) &&
       parsed.offset >= 0 &&
+      typeof parsed.lead === 'number' &&
+      Number.isSafeInteger(parsed.lead) &&
+      parsed.lead >= 0 &&
       typeof parsed.context === 'string'
     ) {
-      return { anchor: parsed.anchor, offset: parsed.offset, context: parsed.context };
+      const { anchor, offset, lead, context } = parsed;
+      return { anchor, offset, lead, context };
     }
   } catch {
     // 해석할 수 없는 커서
@@ -325,25 +331,38 @@ export const feedHandlers = [
     const cursorParam = url.searchParams.get('cursor');
     let anchor = new Date().toISOString();
     let offset = 0;
+    let lead = 0;
     if (cursorParam !== null) {
       const cursor = decodeCursor(cursorParam);
       if (!cursor) return fail(400, 'COMMON_001');
       if (cursor.context !== context) return fail(409, 'FEED_001');
       anchor = cursor.anchor;
       offset = cursor.offset;
+      lead = cursor.lead;
     }
 
     const all = feedBundles(state, viewer, anchor);
     const lastFollowing = all.findLastIndex((entry) => entry.segment === 'FOLLOWING');
     const page = all.slice(offset, offset + size);
-    // ponytail: 광고 자리 계산에는 넣지 않음(실서버는 번들 1개로 셈)
     const justUploaded = cursorParam === null ? justUploadedBundles(state, viewer, anchor) : [];
-    const items: unknown[] = justUploaded.map((bundle) => ({
-      type: 'BUNDLE',
-      segment: 'PUBLIC',
-      justUploaded: true,
-      bundle: cardOf(state, bundle),
-    }));
+    if (cursorParam === null) lead = justUploaded.length;
+    // 내가 숨긴 광고는 뺌. 한 피드에 같은 광고를 반복하지 않아 다 쓰면 더 넣지 않음
+    const ads = MOCK_ADS.filter((ad) => !state.hiddenAdIds.includes(ad.id));
+    const items: unknown[] = [];
+    const pushAdAfter = (bundleCount: number) => {
+      if (bundleCount % AD_EVERY !== 0) return;
+      const ad = ads[bundleCount / AD_EVERY - 1];
+      if (ad) items.push({ type: 'ADVERTISEMENT', advertisement: adResponse(state, ad) });
+    };
+    justUploaded.forEach((bundle, index) => {
+      items.push({
+        type: 'BUNDLE',
+        segment: 'PUBLIC',
+        justUploaded: true,
+        bundle: cardOf(state, bundle),
+      });
+      pushAdAfter(index + 1);
+    });
     if (justUploaded.length > 0) {
       mockDb.update((current) => ({
         ...current,
@@ -353,8 +372,6 @@ export const feedHandlers = [
         ],
       }));
     }
-    // 내가 숨긴 광고는 뺌
-    const ads = MOCK_ADS.filter((ad) => !state.hiddenAdIds.includes(ad.id));
     page.forEach((entry, index) => {
       const position = offset + index;
       items.push({
@@ -363,14 +380,13 @@ export const feedHandlers = [
         justUploaded: false,
         bundle: cardOf(state, entry.bundle),
       });
-      if ((position + 1) % AD_EVERY === 0) {
-        const ad = ads[((position + 1) / AD_EVERY - 1) % ads.length];
-        if (ad) items.push({ type: 'ADVERTISEMENT', advertisement: adResponse(state, ad) });
-      }
+      pushAdAfter(lead + position + 1);
       if (position === lastFollowing) items.push({ type: 'FOLLOWING_CAUGHT_UP' });
     });
     const next =
-      offset + size < all.length ? encodeCursor({ anchor, offset: offset + size, context }) : null;
+      offset + size < all.length
+        ? encodeCursor({ anchor, offset: offset + size, lead, context })
+        : null;
     return ok({
       anchorTime: anchor,
       currentBunchId: viewer ?? null,

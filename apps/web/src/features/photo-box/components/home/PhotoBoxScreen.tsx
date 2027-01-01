@@ -70,6 +70,8 @@ type PhotoBoxScreenProps = {
   onUpload?: ((_source: 'album' | 'camera') => void) | undefined;
   /** 「번들 만들기」 확인 창에서 「예」를 눌렀을 때(고른 사진 id를 누른 순서대로 전달, 초안 생성·이동은 번들 작성 이슈) */
   onCreateBundle?: ((_selection: PhotoSelection) => void) | undefined;
+  /** 선택 모드를 시작하거나 끝냈을 때(사라질 때는 끝난 것으로 알림) */
+  onSelectingChange?: ((_selecting: boolean) => void) | undefined;
   /** 이 번치의 업로드 상태(멤버 칩 아래 상태 줄). 없으면 줄이 자리를 차지하지 않음 */
   uploadStatus?: UploadStatus | undefined;
 };
@@ -86,6 +88,7 @@ export function PhotoBoxScreen({
   switcherOpen,
   onUpload,
   onCreateBundle,
+  onSelectingChange,
   uploadStatus,
 }: PhotoBoxScreenProps) {
   const clientYear = useCurrentYear();
@@ -135,6 +138,11 @@ export function PhotoBoxScreen({
 
   const flow = usePhotoSelectionFlow({ data, actions, onCreateBundle, onDeleted: focusHeading });
   const { selecting, selection } = flow;
+  useEffect(() => {
+    if (!selecting) return;
+    onSelectingChange?.(true);
+    return () => onSelectingChange?.(false);
+  }, [selecting, onSelectingChange]);
   const busy = flow.busy || dragMoving;
 
   const { sections, undated } = splitPhotos(

@@ -25,4 +25,11 @@ export const sharedKeys = {
   // 멤버 관리 목록(역할·관리 동작). 번치 홈 key 아래라 번치 홈 무효화에 함께 갱신됨
   bunchMemberships: (bunchId: string | undefined) =>
     [...sharedKeys.bunchHomeScope(bunchId), 'memberships'] as const,
+  // 내 번치의 알림 목록. 열기·모두 읽음·새 알림 신호 뒤 무효화(읽지 않은 수는 번치 홈·전환 목록도 함께)
+  bunchNotifications: (bunchId: string | undefined) =>
+    ['bunch-home', 'notifications', bunchId] as const,
+  // 번치 전환 mutation(저장 전 번치 홈 다시 받기를 멈출 때)
+  switchBunch: () => ['bunch-home', 'switch'] as const,
+  // 사진함 첫 쪽 확인(usePhotoListPoll). 삭제 뒤 무효화에 휩쓸려 바로 확인하지 않게 사진 목록 key 밖에 둠
+  photoListPoll: (bunchId: string | undefined) => ['photo-box', 'list-poll', bunchId] as const,
 };

@@ -39,8 +39,10 @@ type PhotoBoxProps = {
  * 멤버를 고르면 그 화면이 고른 사진으로 초안 생성 API를 불러 작성 화면으로 보냄
  */
 export function PhotoBox({ preview, bunchSwitcher, checkBundleEntry, startBundle }: PhotoBoxProps) {
+  const [selecting, setSelecting] = useState(false);
   const { state, actions, retry, loadMore, refresh, moreErrorAt, stale } = usePhotoBox(preview, {
     progressive: true,
+    paused: selecting,
   });
   const router = useRouter();
   const prefetchOriginal = usePrefetchPhotoOriginal();
@@ -137,6 +139,7 @@ export function PhotoBox({ preview, bunchSwitcher, checkBundleEntry, startBundle
           onBunchClick={bunchSwitcher?.open}
           switcherOpen={bunchSwitcher?.switcherOpen}
           onLoadMore={loadMore}
+          onSelectingChange={setSelecting}
           onRefresh={refresh}
         />
       </div>

@@ -6,8 +6,9 @@ import { MOCK_BUNCH_ID, MOCK_MEMBER_IDS, MOCK_PHOTO_IDS } from '@/mocks/db/seed'
 import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
+import { DISCONNECTED_POLL_MS } from '@/shared/realtime/liveStatus';
 import { photoBoxKeys } from '../queries/keys';
-import { PHOTO_BOX_POLL_MS } from '../queries/photoLists';
+import { PHOTO_RECHECK_MS } from '../queries/photoLists';
 import { usePhotoBox } from './usePhotoBox';
 
 const renderPhotoBox = (options?: Parameters<typeof usePhotoBox>[1]) =>
@@ -105,12 +106,12 @@ describe('usePhotoBox 머무는 동안 다시 받기', () => {
     return result;
   };
 
-  it('사진함 화면은 30초마다 첫 쪽만 확인하고, 같으면 받은 쪽을 다시 받지 않는다', async () => {
+  it('사진함 화면은 주기마다 첫 쪽만 확인하고, 같으면 받은 쪽을 다시 받지 않는다', async () => {
     const counts = servePhotos({ total: 250 });
     await renderUntilAllPages({ progressive: true });
     const before = { ...counts };
 
-    await vi.advanceTimersByTimeAsync(PHOTO_BOX_POLL_MS);
+    await vi.advanceTimersByTimeAsync(DISCONNECTED_POLL_MS);
 
     expect(counts).toEqual({ dated: before.dated + 1, undated: before.undated + 1 });
   });
@@ -122,7 +123,7 @@ describe('usePhotoBox 머무는 동안 다시 받기', () => {
     const before = { ...counts };
 
     list.total = 249;
-    await vi.advanceTimersByTimeAsync(PHOTO_BOX_POLL_MS);
+    await vi.advanceTimersByTimeAsync(DISCONNECTED_POLL_MS);
 
     // 확인 1건 + 3쪽 다시 받기
     await waitFor(() => expect(counts.dated).toBe(before.dated + 4));
@@ -137,7 +138,7 @@ describe('usePhotoBox 머무는 동안 다시 받기', () => {
     const before = counts.dated;
 
     list.signed = 'b';
-    await vi.advanceTimersByTimeAsync(PHOTO_BOX_POLL_MS);
+    await vi.advanceTimersByTimeAsync(DISCONNECTED_POLL_MS);
 
     await waitFor(() => expect(counts.dated).toBe(before + 4));
     await waitFor(() => expect(readyData(result.current.state).photos[0]?.src).toContain('sig=b'));
@@ -149,7 +150,7 @@ describe('usePhotoBox 머무는 동안 다시 받기', () => {
     const result = await renderUntilAllPages({ progressive: true });
 
     list.fail = true;
-    await vi.advanceTimersByTimeAsync(PHOTO_BOX_POLL_MS);
+    await vi.advanceTimersByTimeAsync(DISCONNECTED_POLL_MS);
 
     expect(result.current.state.kind).toBe('ready');
     expect(readyData(result.current.state).photos).toHaveLength(250);
@@ -164,7 +165,7 @@ describe('usePhotoBox 머무는 동안 다시 받기', () => {
     await waitFor(() => expect(result.current.state.kind).toBe('error'));
 
     list.fail = false;
-    await vi.advanceTimersByTimeAsync(PHOTO_BOX_POLL_MS);
+    await vi.advanceTimersByTimeAsync(DISCONNECTED_POLL_MS);
 
     await waitFor(() => expect(result.current.state.kind).toBe('ready'));
   });
@@ -180,7 +181,7 @@ describe('usePhotoBox 머무는 동안 다시 받기', () => {
     await waitFor(() => expect(result.current.stale).toBe(true));
 
     list.fail = false;
-    await vi.advanceTimersByTimeAsync(PHOTO_BOX_POLL_MS);
+    await vi.advanceTimersByTimeAsync(DISCONNECTED_POLL_MS);
 
     await waitFor(() => expect(result.current.stale).toBe(false));
   });
@@ -195,7 +196,7 @@ describe('usePhotoBox 머무는 동안 다시 받기', () => {
     });
     const before = { ...counts };
 
-    await vi.advanceTimersByTimeAsync(PHOTO_BOX_POLL_MS);
+    await vi.advanceTimersByTimeAsync(DISCONNECTED_POLL_MS);
 
     // 날짜 모르는 목록의 첫 쪽 확인만
     expect(counts).toEqual({ dated: before.dated, undated: before.undated + 1 });
@@ -222,9 +223,111 @@ describe('usePhotoBox 머무는 동안 다시 받기', () => {
       .execute(undefined);
     const before = { ...counts };
 
-    await vi.advanceTimersByTimeAsync(PHOTO_BOX_POLL_MS);
+    await vi.advanceTimersByTimeAsync(DISCONNECTED_POLL_MS);
 
     expect(counts).toEqual(before);
+  });
+
+  it('사진 상세를 겹쳐 연 동안에도 변경 신호로 첫 쪽을 확인한다', async () => {
+    const counts = servePhotos({ total: 50 });
+    const client = createTestQueryClient();
+    const wrapper = createQueryWrapper(client);
+    const { result } = renderHook(() => usePhotoBox(undefined, { progressive: true }), { wrapper });
+    await waitFor(() => expect(result.current.state.kind).toBe('ready'));
+    const detail = renderHook(() => usePhotoBox(), { wrapper });
+    await waitFor(() => expect(detail.result.current.state.kind).toBe('ready'));
+    const before = { ...counts };
+
+    const queryKey = photoBoxKeys.listPoll(String(MOCK_BUNCH_ID));
+    await act(() => client.invalidateQueries({ queryKey }));
+
+    expect(client.getQueryState(queryKey)?.status).toBe('success');
+    expect(counts).toEqual({ dated: before.dated + 1, undated: before.undated + 1 });
+  });
+
+  it('목록을 받는 중에 온 변경 신호는 잠시 뒤 다시 확인한다', async () => {
+    const counts = servePhotos({ total: 50 });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const client = createTestQueryClient();
+    const { result } = renderHook(() => usePhotoBox(undefined, { progressive: true }), {
+      wrapper: createQueryWrapper(client),
+    });
+    await waitFor(() => expect(result.current.state.kind).toBe('ready'));
+
+    // 목록 다시 받기가 끝나기 전에 신호가 옴
+    await act(() =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: photoBoxKeys.photos(String(MOCK_BUNCH_ID)) }),
+        client.invalidateQueries({ queryKey: photoBoxKeys.listPoll(String(MOCK_BUNCH_ID)) }),
+      ]),
+    );
+    const before = counts.dated;
+    await vi.advanceTimersByTimeAsync(PHOTO_RECHECK_MS);
+
+    expect(counts.dated).toBe(before + 1);
+  });
+
+  it('확인 요청이 실패하면 긴 주기를 기다리지 않고 잠시 뒤 다시 확인한다', async () => {
+    const list = { total: 50, fail: false };
+    const counts = servePhotos(list);
+    await renderUntilAllPages({ progressive: true });
+
+    list.fail = true;
+    await vi.advanceTimersByTimeAsync(DISCONNECTED_POLL_MS);
+    list.fail = false;
+    const before = counts.dated;
+    await vi.advanceTimersByTimeAsync(PHOTO_RECHECK_MS);
+
+    expect(counts.dated).toBe(before + 1);
+  });
+
+  it('선택 모드에서는 신호와 주기에도 확인하지 않고, 끝나면 그사이 온 신호를 한 번 확인한다', async () => {
+    const counts = servePhotos({ total: 50 });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const client = createTestQueryClient();
+    const { result, rerender } = renderHook(
+      ({ paused }) => usePhotoBox(undefined, { progressive: true, paused }),
+      { wrapper: createQueryWrapper(client), initialProps: { paused: true } },
+    );
+    await waitFor(() => expect(result.current.state.kind).toBe('ready'));
+    const before = { ...counts };
+
+    await vi.advanceTimersByTimeAsync(DISCONNECTED_POLL_MS);
+    await act(() =>
+      client.invalidateQueries({ queryKey: photoBoxKeys.listPoll(String(MOCK_BUNCH_ID)) }),
+    );
+    expect(counts).toEqual(before);
+
+    rerender({ paused: false });
+    await waitFor(() =>
+      expect(counts).toEqual({ dated: before.dated + 1, undated: before.undated + 1 }),
+    );
+  });
+
+  it('확인하는 중에 선택을 시작하면 그 확인을 취소하고, 끝난 뒤 다시 확인해 반영한다', async () => {
+    const list = { total: 50 };
+    const counts = servePhotos(list);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const client = createTestQueryClient();
+    const { result, rerender } = renderHook(
+      ({ paused }) => usePhotoBox(undefined, { progressive: true, paused }),
+      { wrapper: createQueryWrapper(client), initialProps: { paused: false } },
+    );
+    await waitFor(() => expect(result.current.state.kind).toBe('ready'));
+    const before = counts.dated;
+
+    list.total = 49;
+    const queryKey = photoBoxKeys.listPoll(String(MOCK_BUNCH_ID));
+    act(() => void client.invalidateQueries({ queryKey }));
+    expect(client.isFetching({ queryKey })).toBe(1);
+    rerender({ paused: true });
+    await vi.advanceTimersByTimeAsync(DISCONNECTED_POLL_MS);
+    // 취소한 확인 1건까지만 나가고 목록은 그대로
+    expect(counts.dated).toBeLessThanOrEqual(before + 1);
+    expect(readyData(result.current.state).photos).toHaveLength(50);
+
+    rerender({ paused: false });
+    await waitFor(() => expect(readyData(result.current.state).photos).toHaveLength(49));
   });
 
   it('번들·상세 같은 일반 사용은 마운트할 때만 받고 주기적으로 확인하지 않는다', async () => {
@@ -232,7 +335,7 @@ describe('usePhotoBox 머무는 동안 다시 받기', () => {
     await renderUntilAllPages();
     const before = { ...counts };
 
-    await vi.advanceTimersByTimeAsync(PHOTO_BOX_POLL_MS * 2);
+    await vi.advanceTimersByTimeAsync(DISCONNECTED_POLL_MS * 2);
 
     expect(counts).toEqual(before);
   });

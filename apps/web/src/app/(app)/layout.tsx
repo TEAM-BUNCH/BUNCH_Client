@@ -16,6 +16,7 @@ import { AppFrame } from '@/shared/components/layout/AppFrame';
 import { KeyboardViewport } from '@/shared/components/layout/KeyboardViewport';
 import { COMMON_MESSAGES } from '@/shared/constants/messages';
 import { QueryProvider } from '@/shared/providers/QueryProvider';
+import { LiveRefresh } from '@/shared/query/LiveRefresh';
 import { SignedImageRecovery } from '@/shared/query/SignedImageRecovery';
 import { pretendardFontStyle } from '../fonts/pretendard';
 import { AppTransitions } from './AppTransitions';
@@ -31,6 +32,7 @@ import { TabPendingSkeleton } from './TabPendingSkeleton';
 // NativeTabBarVisibility: iOS 쉘에서 탭 밖 화면을 여는 동안 시스템 탭 바 숨김(모든 화면에서 경로를 따라야 해 여기 배치)
 //   로그인 전 화면(인트로·로그인)과 이용 제한 화면은 auth 소유라 여기서 넘김: 그 화면에 오면 탭 화면을 끝냄
 // NativeTabSync: iOS 쉘 탭 WebView 사이에서 내 정보(지금 번치·프로필) 변화를 알리고 받아 다시 받음(Query 안이어야 함)
+// LiveRefresh: 지금 번치의 변경·새 알림 신호를 받아 보고 있는 화면의 데이터를 다시 받음(Query 안이어야 함)
 // PushOpenNavigator: iOS 쉘에서 푸시를 눌러 앱을 열면 알림 목록과 같은 화면으로(Query 안이어야 함)
 // KeyboardViewport: 키보드가 떠 있는 동안 앱 틀을 보이는 높이로 줄이고 iOS가 올린 문서를 되돌림(헤더가 상태 바 뒤로 밀리지 않게)
 // SignedImageRecovery: 만료된 서명 사진 주소로 이미지를 못 불러오면 그 주소를 가진 query를 다시 받음(Query 안이어야 함)
@@ -80,6 +82,7 @@ export default function AppLayout({
         </AppOnlyGate>
         <NativeTabBarVisibility exitPaths={TAB_EXIT_PATHS} />
         <NativeTabSync />
+        <LiveRefresh />
         <PushOpenNavigator />
         <KeyboardViewport />
         <SignedImageRecovery />
