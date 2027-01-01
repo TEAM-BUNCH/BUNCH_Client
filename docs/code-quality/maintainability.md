@@ -17,6 +17,19 @@
 - UI 컴포넌트는 API client, router, business rule을 직접 알지 않도록 두고 필요한 값과 event를 prop으로 받는다.
 - 기능을 삭제할 때 component, hook, type, API helper, fixture, spec을 같은 경계에서 함께 제거할 수 있는지 확인한다.
 
+## 쓰지 않는 코드
+
+아무도 부르지 않는 파일·export·의존성은 남기지 않고 지운다. 나중에 쓸 것 같으면 그때 git 기록에서 되살린다.
+
+- `pnpm check:unused`(knip, 설정은 루트 `knip.jsonc`)가 쓰지 않는 파일·export·의존성을 찾고, 하나라도 있으면 실패한다. `pnpm verify`와 CI `Lint & Typecheck`가 실행한다.
+- 걸리면 먼저 지운다.
+- 명령이나 설정이 이름으로 불러 knip이 못 보는 경우에만 `knip.jsonc`에 예외를 넣고 이유를 주석으로 적는다. 필요 없어진 예외도 실패로 알려 준다.
+- 아래는 못 잡으므로 리뷰에서 직접 확인한다.
+  - 테스트에서만 부르는 코드
+  - 같은 파일 안에서만 쓰는 `export`
+  - 패키지 진입점(`packages/*/src/index.ts`)이 내보내는 것
+  - 루트 workspace 밖인 `apps/mobile-shell`
+
 ## 계약과 부수효과
 
 - 같은 계층의 API client, query hook, validation function은 일관된 입력·반환 형태를 유지한다.
