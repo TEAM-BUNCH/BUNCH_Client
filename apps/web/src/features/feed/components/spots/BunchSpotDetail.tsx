@@ -12,6 +12,7 @@ import { useAdLike } from '../../hooks/useAdLike';
 import { useAdPick } from '../../hooks/useAdPick';
 import { useFeedViewer } from '../../hooks/useFeedViewer';
 import { useHideAdConfirm } from '../../hooks/useHideAdConfirm';
+import { leaveHiddenSlot } from '../../lib/hiddenAds';
 import { getSpotPreview, spotHeroKey } from '../../lib/spotPreview';
 import { toFeedAd } from '../../model/feed';
 import { useForgetHiddenSpot } from '../../queries/hideAd';
@@ -26,7 +27,7 @@ const isOnSpot = (adId: string) => window.location.pathname === FEED_PATHS.spot(
  * BUNCH SPOT 상세(기능명세서 6.1.8): 광고 조회(명세 024)를 받아 화면에 넘기고 이동·토스트를 맡음
  * 피드 카드로 열면 받는 동안 카드 데이터로 윗부분을 먼저 그림(hero가 첫 사진으로 이어짐). 진입 때마다 콕 여부를 새로 받음(spotDetailQueryOptions `refetchOnEntry`)
  * 볼 수 없게 된 스팟(404·403·400)은 「삭제되었거나 볼 수 없는 내용이에요」, 그 밖의 실패는 오류 안내를 들고 피드로
- * 헤더 더보기로 숨기면(6.1.6과 같은 시트) 피드로 돌아가 토스트로 알리고, 그 카드는 피드에서 뺌
+ * 헤더 더보기로 숨기면(6.1.6과 같은 시트) 피드로 돌아가, 누른 카드 자리에 숨김 안내를 보임(`FeedHiddenAd`). 주소로 바로 열어 돌아갈 자리를 모르면 토스트로 알림
  */
 export function BunchSpotDetail({ adId }: { adId: string }) {
   const backOr = useBackOr();
@@ -49,10 +50,10 @@ export function BunchSpotDetail({ adId }: { adId: string }) {
     onHidden: () => {
       if (left.current || !isOnSpot(adId)) return;
       left.current = true;
+      if (preview) leaveHiddenSlot({ ...preview.slot, ad: preview.ad });
       backOr(FEED_PATHS.home);
-      toastAfterNavigation(text.adHidden);
+      if (!preview) toastAfterNavigation(text.adHidden);
     },
-    dropCard: true,
   });
   useForgetHiddenSpot(adId);
 
@@ -78,7 +79,7 @@ export function BunchSpotDetail({ adId }: { adId: string }) {
   return (
     <BunchSpotDetailScreen
       ad={ad}
-      heroKey={preview?.heroKey ?? spotHeroKey(adId)}
+      heroKey={spotHeroKey(preview?.slot.key ?? adId)}
       loading={!detail.data}
       picked={picked}
       onPick={pick}

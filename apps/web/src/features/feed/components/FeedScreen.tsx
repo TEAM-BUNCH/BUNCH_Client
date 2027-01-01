@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@app/design-system';
-import { type MouseEvent, useState } from 'react';
+import { type MouseEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useIntersectionObserver } from 'react-simplikit';
 import { PageShell } from '@/shared/components/layout/PageShell';
 import { useHoldScrollOnLeave } from '@/shared/hooks/scroll/useHoldScrollOnLeave';
@@ -15,7 +15,9 @@ import { useBundleSheets } from '../hooks/useBundleSheets';
 import { useClientNow } from '../hooks/useClientNow';
 import { useFeedListFocus } from '../hooks/useFeedListFocus';
 import { useOpenSpotDetail } from '../hooks/useOpenSpotDetail';
-import { readHiddenAds } from '../lib/hiddenAds';
+import { alignDistance } from '../lib/commentScroll';
+import { slotOf, withHiddenSlot } from '../lib/feedSlot';
+import { clearHiddenSlot, readHiddenAds, readHiddenSlot } from '../lib/hiddenAds';
 import { spotHeroKey } from '../lib/spotPreview';
 import { type FeedEntry, type FeedPage, splitFeedSections, toFeedEntries } from '../model/feed';
 import { useAdRecords } from '../queries/advertisement';
@@ -23,6 +25,7 @@ import { FeedAdCard } from './FeedAdCard';
 import { FeedBundleItem } from './FeedBundleItem';
 import { FeedCaughtUp } from './FeedCaughtUp';
 import { FeedHeader } from './FeedHeader';
+import { FeedHiddenAd } from './FeedHiddenAd';
 import { FeedListSkeleton } from './FeedSkeleton';
 import { FeedUploadStatus } from './FeedUploadStatus';
 
@@ -114,10 +117,24 @@ export function FeedScreen({
   // 뒤로 가기로 돌아왔는지(떠날 때 스크롤을 이 항목에 저장). 스크롤하며 다시 저장되므로 처음 그릴 때 한 번만 읽음
   const [returnedByHistory] = useState(readReturnedByHistory);
 
-  // 숨긴 광고는 안내를 잠깐 보인 뒤 접혀 사라지고, 피드에 다시 들어와도 없음
-  const [hiddenAds, setHiddenAds] = useState(readHiddenAds);
+  // 숨긴 광고는 피드에 다시 들어와도 없음. 상세에서 숨기고 돌아오면 누른 자리에만 안내를 잠깐 보임(다시 받은 목록과 따로 둬 그동안 사라지지 않음)
+  const [hiddenAds] = useState(readHiddenAds);
+  const [hiddenSlot, setHiddenSlot] = useState(readHiddenSlot);
+  useEffect(clearHiddenSlot, []);
+  const hiddenRef = useRef<HTMLLIElement>(null);
+  const hiddenTop = hiddenSlot?.top;
+  const listReady = pages !== undefined;
+  // 안내를 카드를 누를 때와 같은 화면 위치에 둠(위쪽의 같은 광고가 함께 빠지면 그 높이만큼 밀림). 스크롤 복원 뒤에 맞춰야 해 useScrollInHistory보다 아래에 둠
+  useLayoutEffect(() => {
+    const notice = hiddenRef.current;
+    const main = notice?.closest('main');
+    if (!listReady || !notice || !main || hiddenTop === undefined) return;
+    const moved = alignDistance(main, notice, false) - hiddenTop;
+    if (Math.abs(moved) > 1) main.scrollTop += moved;
+  }, [hiddenTop, listReady]);
   const shown = (entry: FeedEntry) => (entry.kind === 'ad' ? !hiddenAds.has(entry.ad.id) : true);
-  const entries = pages ? toFeedEntries(pages).filter(shown) : [];
+  const listed = pages ? toFeedEntries(pages).filter(shown) : [];
+  const entries = pages && hiddenSlot ? withHiddenSlot(listed, hiddenSlot) : listed;
   const { following, followingDone, rest } = splitFeedSections(entries);
   // 위 3장은 사진을 바로 받고(맨 위는 우선순위까지), 그 아래는 다가올 때(첫 화면에 10장을 한꺼번에 받지 않게, #534)
   // 3장까지 바로 받는 이유: iOS WebView는 lazy를 미리 받는 거리가 짧아 빠르게 내리면 바로 아래 사진이 잠깐 빔
@@ -127,9 +144,9 @@ export function FeedScreen({
   // 번치 스팟 노출·사진 클릭 기록(노출은 이 화면에 머무는 동안 광고마다 한 번)
   const adRecords = useAdRecords();
   const spotDetail = useOpenSpotDetail();
-  const handleAdGone = (adId: string, hadFocus: boolean) => {
+  const handleHiddenAdGone = (hadFocus: boolean) => {
     if (hadFocus) focusNextOfFocused();
-    setHiddenAds((current) => new Set(current).add(adId));
+    setHiddenSlot(undefined);
   };
 
   // 목록 끝 1.5화면 전에 다음 쪽(실패해 멈춘 동안은 「다시 시도」로만). 감지 요소는 받을 수 있을 때만 그려 붙는 순간 보이면 바로 받음
@@ -162,18 +179,29 @@ export function FeedScreen({
           }
         />
       );
+    if (entry.kind === 'ad' && entry.key === hiddenSlot?.key)
+      return (
+        <FeedHiddenAd
+          key={entry.key}
+          ref={hiddenRef}
+          title={entry.ad.title}
+          onGone={handleHiddenAdGone}
+        />
+      );
     if (entry.kind === 'ad')
       return (
         <FeedAdCard
           key={entry.key}
           ad={entry.ad}
           heroKey={spotHeroKey(entry.key)}
-          onGone={handleAdGone}
           onSeen={adRecords.seen}
           // 상세로 실제 이동했을 때만 클릭 기록(연타·볼 수 없는 스팟은 이동하지 않아 제외)
           // 클릭을 카드 누름과 「길찾기」 중 언제 셀지는 기획 확인 전, 지금은 카드 누름(docs/specs/feed.md 확인 항목)
-          onOpen={(ad) => {
-            if (spotDetail.open(ad, spotHeroKey(entry.key))) adRecords.clicked(ad.id);
+          onOpen={(ad, card) => {
+            const main = card?.closest('main');
+            const top = card && main ? alignDistance(main, card, false) : undefined;
+            const slot = slotOf(entries, entry.key, top);
+            if (spotDetail.open(ad, slot)) adRecords.clicked(ad.id);
           }}
           onPrefetch={spotDetail.prefetch}
         />

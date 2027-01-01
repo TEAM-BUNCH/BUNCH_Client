@@ -31,9 +31,9 @@ const dropAdFromFeed = async (client: QueryClient, adId: string) => {
  * 광고 숨기기(명세 023). 성공하면 앱이 켜져 있는 동안 기억(화면을 떠난 뒤 성공해도), 실패하면 공통 토스트
  * 받아 둔 BUNCH SPOT 상세도 지움(숨긴 스팟을 상세로 다시 열면 옛 내용 대신 서버의 「볼 수 없음」을 받게)
  * 떠 있는 상세는 지우지 않음: 지우면 떠나기 전에 다시 받아 「볼 수 없는 내용」 안내가 겹침. 그 화면이 떠날 때 비움(`useForgetHiddenSpot`)
- * `dropCard`: 받아 둔 피드에서도 카드를 뺌(응답 전에 상세를 떠나 이미 그려진 피드에서도 빠지게)
+ * 받아 둔 피드에서도 카드를 뺌(응답 전에 상세를 떠나 이미 그려진 피드에서도 빠지게). 숨김 안내는 피드 화면이 그 자리에 따로 그림(`withHiddenSlot`)
  */
-export const useHideAdMutation = ({ dropCard }: { dropCard: boolean }) => {
+export const useHideAdMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     // 연결이 끊겨 있어도 보류하지 않고 바로 실패로 끝냄(보류되면 숨기는 중 덮개가 상세를 계속 막음)
@@ -42,13 +42,13 @@ export const useHideAdMutation = ({ dropCard }: { dropCard: boolean }) => {
     onSuccess: async (_data, adId) => {
       markAdHidden(adId);
       queryClient.removeQueries({ queryKey: feedKeys.spotAll(adId), type: 'inactive' });
-      if (dropCard) await dropAdFromFeed(queryClient, adId);
+      await dropAdFromFeed(queryClient, adId);
     },
     meta: { errorMessage: FEED_MESSAGES.actionFailed },
   });
 };
 
-/** 상세가 떠날 때 그 스팟이 숨겨졌으면 상세 캐시를 비움(이 화면이 아니라 카드나 먼저 연 상세에서 숨겼어도) */
+/** 상세가 떠날 때 그 스팟이 숨겨졌으면 상세 캐시를 비움(이 화면이 아니라 먼저 연 상세에서 숨겼어도) */
 export const useForgetHiddenSpot = (adId: string) => {
   const queryClient = useQueryClient();
   useEffect(

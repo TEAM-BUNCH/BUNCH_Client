@@ -7,7 +7,9 @@ import { server } from '@/mocks/server';
 import { DEFAULT_PROFILE_IMAGE } from '@/shared/lib/profile/bunchProfile';
 import { sharedKeys } from '@/shared/query/keys';
 import { createQueryWrapper, createTestQueryClient } from '@/shared/query/testing';
-import { clearHiddenAds } from '../lib/hiddenAds';
+import { clearHiddenAds, leaveHiddenSlot, markAdHidden } from '../lib/hiddenAds';
+import { clearSpotPreviews, getSpotPreview } from '../lib/spotPreview';
+import { dropFeedItems } from '../queries/feed';
 import { feedKeys } from '../queries/keys';
 import { Feed } from './Feed';
 
@@ -73,7 +75,7 @@ const AD = {
   advertisement: {
     id: 71,
     name: '플로디스튜디오',
-    introduction: '여기서 뭉쳐봐요!',
+    introduction: '도자기 원데이 클래스',
     photoUrl: '/mock/photos/AD1.webp',
     tags: ['최대 4인'],
     externalLink: null,
@@ -198,72 +200,13 @@ beforeEach(() => {
   vi.stubGlobal('IntersectionObserver', VisibleObserver);
   serveFeed([...FOLLOWING_ITEMS, ...PUBLIC_ITEMS]);
   clearHiddenAds();
+  clearSpotPreviews();
   push.mockClear();
   toast.mockClear();
 });
 
 describe('Feed', () => {
-  it('숨긴 광고는 안내 뒤 목록에서 빠지고, 초점은 끝 안내로 옮긴다', async () => {
-    renderFeed(OWN);
-    const ad = await screen.findByRole('article', { name: '광고 플로디스튜디오' });
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
-
-    await user.click(within(ad).getByRole('button', { name: /더보기/ }));
-    const sheet = await screen.findByRole('dialog', { name: /^이 장소를 숨길까요?/ });
-    await user.click(within(sheet).getByRole('button', { name: '숨기기' }));
-    await screen.findByText('장소를 숨김 처리 했어요');
-
-    act(() => {
-      vi.advanceTimersByTime(4000);
-    });
-    act(() => {
-      vi.advanceTimersByTime(400);
-    });
-
-    expect(screen.queryByText('장소를 숨김 처리 했어요')).toBeNull();
-    expect(screen.getByRole('group', { name: '모든 피드를 확인했어요' })).toHaveFocus();
-  });
-
-  it('목록 중간의 광고를 숨기면 초점은 다음 카드로 옮긴다', async () => {
-    const [publicBundle] = PUBLIC_ITEMS;
-    server.use(
-      http.get('/api/feed', ({ request }) =>
-        new URL(request.url).searchParams.get('cursor') === null
-          ? ok(page([publicBundle, AD, ...FOLLOWING_ITEMS.slice(0, 1)], 'more'))
-          : // 다음 쪽은 받는 중으로 남겨 끝 안내가 없는 상태
-            new Promise<never>(() => {}),
-      ),
-    );
-    renderFeed(OWN);
-    const ad = await screen.findByRole('article', { name: '광고 플로디스튜디오' });
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
-
-    await user.click(within(ad).getByRole('button', { name: /더보기/ }));
-    const sheet = await screen.findByRole('dialog', { name: /^이 장소를 숨길까요?/ });
-    await user.click(within(sheet).getByRole('button', { name: '숨기기' }));
-    await screen.findByText('장소를 숨김 처리 했어요');
-    act(() => {
-      vi.advanceTimersByTime(4000);
-    });
-    act(() => {
-      vi.advanceTimersByTime(400);
-    });
-
-    expect(screen.queryByText('장소를 숨김 처리 했어요')).toBeNull();
-    const next = screen.getByRole('article', { name: '여행가조의 번들 제주 3박4일 여행 아카이빙' });
-    expect(next.contains(document.activeElement)).toBe(true);
-  });
-
-  it('공개 구간 끝에 광고 카드가 보이고, 숨기면 서버에 보내고 다시 들어와도 없다', async () => {
-    const user = userEvent.setup();
+  it('공개 구간 끝에 광고 카드가 보이고, 숨긴 광고는 서버가 아직 줘도 보이지 않는다', async () => {
     const first = renderFeed(OWN);
     const ad = await screen.findByRole('article', { name: '광고 플로디스튜디오' });
     expect(cards().at(-1)?.compareDocumentPosition(ad)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
@@ -271,16 +214,116 @@ describe('Feed', () => {
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
 
-    await user.click(within(ad).getByRole('button', { name: /더보기/ }));
-    const sheet = await screen.findByRole('dialog', { name: /^이 장소를 숨길까요?/ });
-    await user.click(within(sheet).getByRole('button', { name: '숨기기' }));
-    expect(await screen.findByText('장소를 숨김 처리 했어요')).toBeTruthy();
-
-    // 서버가 아직 광고를 주더라도(받아 둔 목록·다시 받기 실패) 숨기기가 성공한 광고는 다시 보이지 않음
     first.unmount();
+    markAdHidden('71');
     renderFeed(OWN);
     await cardsLoaded();
-    expect(screen.queryByRole('article', { name: '광고 플로디스튜디오' })).toBeNull();
+    expect(screen.queryByRole('article', { name: /^광고 플로디스튜디오/ })).toBeNull();
+  });
+
+  describe('상세에서 숨기고 돌아오면', () => {
+    const NOTICE = '광고 플로디스튜디오, 장소를 숨김 처리 했어요';
+    const [following] = FOLLOWING_ITEMS;
+    const [publicBundle] = PUBLIC_ITEMS;
+    const caughtUp = { type: 'FOLLOWING_CAUGHT_UP' };
+    const lastBundle = {
+      type: 'BUNDLE',
+      segment: 'PUBLIC',
+      bundle: card({ id: 9, title: '가을 산책' }),
+    };
+    const labels = () =>
+      screen.getAllByRole('article').map((article) => article.getAttribute('aria-label'));
+
+    // 피드에서 index번째 광고 카드를 눌러 상세로 갔다가 숨기고 돌아옴(상세가 남기는 값만 흉내). 돌아온 뒤 서버는 `after`를 줌
+    const hideAndReturn = async (after: unknown[], index = 0) => {
+      const client = createTestQueryClient();
+      client.setQueryData(sharedKeys.me(), { memberId: 'me', bunch: OWN });
+      const wrapper = createQueryWrapper(client);
+      const first = render(<Feed links={links} />, { wrapper });
+      const openers = await screen.findAllByRole('button', { name: '플로디스튜디오 자세히 보기' });
+      await userEvent.click(openers[index]!);
+      const preview = getSpotPreview('71', OWN.id)!;
+      first.unmount();
+
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      markAdHidden('71');
+      dropFeedItems(client, (item) => 'advertisement' in item);
+      leaveHiddenSlot({ ...preview.slot, ad: preview.ad });
+      let release = () => {};
+      const released = new Promise<void>((resolve) => (release = resolve));
+      server.use(
+        http.get('/api/feed', async () => {
+          await released;
+          return ok(page(after));
+        }),
+      );
+      const view = render(<Feed links={links} />, { wrapper });
+      return {
+        view,
+        wrapper,
+        refetched: async () => {
+          release();
+          await waitFor(() => expect(client.isFetching({ queryKey: feedKeys.lists() })).toBe(0));
+        },
+      };
+    };
+    const pass = (ms: number) =>
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+
+    it('그 자리에 안내를 보이고, 다시 받은 목록에 광고가 없어도 3초 동안 남았다가 접혀 사라진다', async () => {
+      serveFeed([following, caughtUp, publicBundle, AD, lastBundle]);
+      const { refetched } = await hideAndReturn([following, caughtUp, publicBundle, lastBundle]);
+      const before = labels();
+      expect(before.indexOf(NOTICE)).toBe(2);
+      const notice = screen.getByRole('article', { name: NOTICE });
+      await waitFor(() => expect(notice).toHaveFocus());
+
+      await refetched();
+      expect(labels()).toEqual(before);
+      expect(screen.getByRole('article', { name: NOTICE })).toBe(notice);
+
+      pass(2000);
+      expect(screen.getByRole('article', { name: NOTICE })).toBe(notice);
+      pass(1000);
+      pass(400);
+      expect(screen.queryByRole('article', { name: NOTICE })).toBeNull();
+      // 초점은 다음 카드로
+      expect(screen.getAllByRole('article').at(-1)?.contains(document.activeElement)).toBe(true);
+    });
+
+    it('마지막 카드였으면 사라질 때 초점을 끝 안내로 옮긴다', async () => {
+      const { refetched } = await hideAndReturn([...FOLLOWING_ITEMS, publicBundle]);
+      await refetched();
+      await waitFor(() => expect(screen.getByRole('article', { name: NOTICE })).toHaveFocus());
+      pass(3000);
+      pass(400);
+
+      expect(screen.queryByRole('article', { name: NOTICE })).toBeNull();
+      expect(screen.getByRole('group', { name: '모든 피드를 확인했어요' })).toHaveFocus();
+    });
+
+    it('같은 광고가 여러 자리에 있으면 누른 자리에만 안내하고 나머지는 바로 뺀다', async () => {
+      serveFeed([following, AD, caughtUp, publicBundle, AD, lastBundle]);
+      await hideAndReturn([following, caughtUp, publicBundle, lastBundle], 1);
+
+      expect(labels().filter((label) => label?.startsWith('광고'))).toEqual([NOTICE]);
+      expect(labels().indexOf(NOTICE)).toBe(2);
+    });
+
+    it('안내 중에 다른 화면에 다녀오면 다시 보이지 않는다', async () => {
+      const { view, wrapper } = await hideAndReturn([...FOLLOWING_ITEMS, publicBundle]);
+      expect(screen.getByRole('article', { name: NOTICE })).toBeTruthy();
+
+      view.unmount();
+      render(<Feed links={links} />, { wrapper });
+      await cardsLoaded();
+      expect(screen.queryByRole('article', { name: NOTICE })).toBeNull();
+    });
   });
 
   it('광고 카드를 누르면 상세로 이동하고 클릭을 한 번 기록한다', async () => {

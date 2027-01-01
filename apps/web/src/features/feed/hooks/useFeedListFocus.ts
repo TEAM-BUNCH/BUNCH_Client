@@ -1,16 +1,18 @@
 import { useLayoutEffect, useRef } from 'react';
+import { quietFocus } from '@/shared/lib/quietFocus';
 
 /** 목록의 index번째 카드 첫 버튼으로 초점(없으면 이어 받기 자리나 끝 안내) */
 const focusListItem = (
   container: HTMLElement | null,
   index: number,
   fallbacks: readonly (HTMLElement | null)[],
+  focus = (target: HTMLElement) => target.focus({ preventScroll: true }),
 ) => {
   const items = container?.querySelectorAll(':scope > ul > li');
   const target =
     items?.[index]?.querySelector<HTMLElement>('button, a[href]') ??
     fallbacks.find((element) => element !== null);
-  target?.focus({ preventScroll: true });
+  if (target) focus(target);
 };
 
 type FeedListFocusOptions = {
@@ -58,10 +60,13 @@ export function useFeedListFocus({ retrying, fetching, onRetry }: FeedListFocusO
   const focusNextOfFocused = () => {
     const items = [...(topRef.current?.querySelectorAll(':scope > ul > li') ?? [])];
     const at = items.findIndex((item) => item.contains(document.activeElement));
-    focusListItem(topRef.current, at < 0 ? items.length : at + 1, [
-      moreRef.current,
-      endRef.current,
-    ]);
+    // 누르지 않았는데 저절로 옮기는 초점이라 iOS에서 테두리를 그리지 않게 함
+    focusListItem(
+      topRef.current,
+      at < 0 ? items.length : at + 1,
+      [moreRef.current, endRef.current],
+      quietFocus,
+    );
   };
 
   return { topRef, endRef, moreRef, titleRef, retryButtonRef, retry, focusNextOfFocused };

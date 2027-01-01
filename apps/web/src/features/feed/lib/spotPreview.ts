@@ -1,3 +1,4 @@
+import type { FeedSlot } from './feedSlot';
 import type { FeedAd } from './types';
 
 /**
@@ -7,17 +8,17 @@ import type { FeedAd } from './types';
  */
 export const spotHeroKey = (slot: string) => `spot-photo-${slot}`;
 
-type SpotPreview = { ad: FeedAd; heroKey: string; viewerId: string | null | undefined };
+type SpotPreview = { ad: FeedAd; slot: FeedSlot; viewerId: string | null | undefined };
 
-// 피드 카드로 연 BUNCH SPOT의 카드 데이터와 누른 자리의 hero 키. 상세를 받는 동안 같은 자리(프로필 줄·장소 정보·첫 사진)를 먼저 그려 hero가 바로 이어짐(번들 bundlePreview와 같음)
+// 피드 카드로 연 BUNCH SPOT의 카드 데이터와 누른 자리(hero 키와 숨김 안내 자리). 상세를 받는 동안 같은 자리(프로필 줄·장소 정보·첫 사진)를 먼저 그려 hero가 바로 이어짐(번들 bundlePreview와 같음)
 // ponytail: 연 스팟만 쌓이고 지우지 않음(광고 장소 수만큼이라 적음)
 const previews = new Map<string, SpotPreview>();
 
 export const rememberSpotPreview = (
   ad: FeedAd,
-  heroKey: string,
+  slot: FeedSlot,
   viewerId: string | null | undefined,
-) => previews.set(ad.id, { ad, heroKey, viewerId });
+) => previews.set(ad.id, { ad, slot, viewerId });
 
 /**
  * 연 명의와 지금 명의가 같을 때만 카드 데이터를 돌려줌(콕 여부가 명의마다 달라서)

@@ -86,7 +86,6 @@ export function SpotPreview({ values }: SpotPreviewProps) {
               tags={tags.length > 0 ? tags : text.tags}
               picked={false}
               onPick={noop}
-              onMore={noop}
               // 카드 비율은 휴대폰 화면 기준(터치 화면 PC에서도 태블릿 비율로 바뀌지 않게)
               className="tablet:aspect-4/5"
             />

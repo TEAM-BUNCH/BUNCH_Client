@@ -31,7 +31,6 @@ export const Default: Story = {
     tags: ['최대 4인', '1인 5~6만원', '예약 가능', '프라이빗 클래스'],
     picked: false,
     onPick: () => {},
-    onMore: () => {},
   },
   render: function Render(args: AdPhotoCardProps) {
     const [picked, setPicked] = useState(false);
