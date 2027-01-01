@@ -154,7 +154,7 @@ describe('BunchSpotDetail', () => {
     expect(directions.getAttribute('href')).toBe('https://flody.studio/oneday');
     expect(directions.getAttribute('target')).toBe('_blank');
     expect(screen.getByText('BUNCH SPOT')).toBeTruthy();
-    expect(screen.getByText('여기서 뭉쳐봐요!')).toBeTruthy();
+    expect(screen.getByText('여기서 모여봐요!')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: '플로디스튜디오' })).toBeTruthy();
     expect(screen.getByText('도자기 원데이 클래스')).toBeTruthy();
     const photos = screen.getByRole('group', { name: '장소 사진' });

@@ -25,7 +25,7 @@ export const Default: Story = {
   args: {
     title: '플로디스튜디오',
     imageSrc: photo,
-    tagline: '여기서 뭉쳐봐요!',
+    tagline: '여기서 모여봐요!',
     description: '도자기 원데이 클래스',
     location: '서울숲역 도보 7분 , 뚝섬역 도보 9분',
     tags: ['최대 4인', '1인 5~6만원', '예약 가능', '프라이빗 클래스'],

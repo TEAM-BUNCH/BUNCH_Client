@@ -29,7 +29,7 @@ export type AdPhotoCardProps = Omit<ComponentProps<'article'>, 'children' | 'tit
         logoSrc?: string | undefined;
         /** 위쪽 배지. 기본값 「BUNCH SPOT」 */
         badge?: string | undefined;
-        /** 홍보 문구(예: 「여기서 뭉쳐봐요!」) */
+        /** 홍보 문구(예: 「여기서 모여봐요!」) */
         tagline: string;
         /** 소개(예: 「도자기 원데이 클래스」) */
         description?: string | undefined;

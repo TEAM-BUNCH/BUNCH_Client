@@ -407,7 +407,7 @@ describe('FeedAdCard', () => {
   it('위쪽은 고정 문구, 한 줄 소개는 장소 이름 아래이고, 카드를 누르면 상세로 가며(닿을 때 미리 받기) 외부 링크는 없다', async () => {
     const user = await setup();
     const card = screen.getByRole('article', { name: '광고 플로디스튜디오' });
-    expect(within(card).getByText('여기서 뭉쳐봐요!')).toBeTruthy();
+    expect(within(card).getByText('여기서 모여봐요!')).toBeTruthy();
     expect(within(card).getByText('도자기 원데이 클래스')).toBeTruthy();
     expect(card.getAttribute('data-hero-enter-key')).toBe('spot-photo-slot-1');
     expect(screen.queryByRole('link')).toBeNull();

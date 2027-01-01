@@ -6,7 +6,7 @@ import { AdPhotoCard } from './AdPhotoCard';
 const base = {
   title: '플로디스튜디오',
   imageSrc: 'ad.jpg',
-  tagline: '여기서 뭉쳐봐요!',
+  tagline: '여기서 모여봐요!',
   description: '도자기 원데이 클래스',
   location: '서울숲역 도보 7분',
   tags: ['최대 4인', '예약 가능'],
