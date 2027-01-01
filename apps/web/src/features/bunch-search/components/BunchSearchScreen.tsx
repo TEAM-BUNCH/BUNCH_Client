@@ -1,12 +1,13 @@
 'use client';
 
 import type { ChangeEvent, CompositionEvent, RefObject } from 'react';
-import { GraphicNoResultInversedIcon, Header, SearchField } from '@app/design-system';
+import { Button, GraphicNoResultInversedIcon, Header, SearchField } from '@app/design-system';
 import { ErrorBanner } from '@app/design-system/web';
 import { HeaderBackButton } from '@/shared/components/layout/HeaderBackButton';
 import { PageShell } from '@/shared/components/layout/PageShell';
 import { ProfileListSkeleton } from '@/shared/components/skeleton/ProfileRowSkeleton';
 import type { RecentSearchBunch, RecommendedBunch, SearchResultBunch } from '../lib/types';
+import type { FollowControls } from './SearchFollowButton';
 import { BUNCH_SEARCH_MESSAGES as text } from '../constants/messages';
 import { RecentSearchList } from './RecentSearchList';
 import { RecommendedBunchList } from './RecommendedBunchList';
@@ -14,7 +15,7 @@ import { SearchMessage } from './SearchMessage';
 import { SearchResultList, type SearchMoreState } from './SearchResultList';
 
 /**
- * 화면 상태. 검색어가 없으면 `idle`(최근 검색·추천), 있으면 받는 중·실패·결과 없음·결과
+ * 화면 상태. 검색어가 없으면 `idle`(최근 검색·추천), 있으면 받는 중·실패·이용 제한(지금 번치)·결과 없음·결과
  * 목록이 `undefined`면 받는 중, 추천이 `null`이면 실패라 영역을 숨김
  */
 export type BunchSearchView =
@@ -25,6 +26,7 @@ export type BunchSearchView =
     }
   | { kind: 'loading' }
   | { kind: 'failed'; onRetry: () => void }
+  | { kind: 'suspended'; onRetry: () => void }
   | { kind: 'empty'; recommended: readonly RecommendedBunch[] | null | undefined }
   | {
       kind: 'results';
@@ -60,6 +62,10 @@ type BunchSearchScreenProps = {
   onClearRecent: () => void;
   onOpenRecommended: (_bunch: RecommendedBunch) => void;
   onOpenResult: (_bunch: SearchResultBunch) => void;
+  /** 결과·추천 줄의 팔로우 버튼 */
+  follow: FollowControls;
+  /** 팔로우 결과 중 화면에 없는 안내(비공개 번치 요청, 스크린 리더 전용) */
+  followAnnouncement: string;
 };
 
 const LIST_SKELETON = (
@@ -89,6 +95,8 @@ export function BunchSearchScreen({
   onClearRecent,
   onOpenRecommended,
   onOpenResult,
+  follow,
+  followAnnouncement,
 }: BunchSearchScreenProps) {
   const recommendedSection = (
     title: string,
@@ -98,7 +106,12 @@ export function BunchSearchScreen({
     if (recommended === undefined) return LIST_SKELETON;
     if (!recommended?.length) return null;
     return (
-      <RecommendedBunchList title={title} bunches={recommended} onOpenBunch={onOpenRecommended} />
+      <RecommendedBunchList
+        title={title}
+        bunches={recommended}
+        onOpenBunch={onOpenRecommended}
+        follow={follow}
+      />
     );
   };
 
@@ -154,6 +167,23 @@ export function BunchSearchScreen({
             <SearchMessage title={text.failedTitle} description={text.failedDescription} />
           </div>
         );
+      case 'suspended':
+        return (
+          <div className="gap-s8 pb-s18 flex flex-1 flex-col items-center justify-center">
+            <SearchMessage title={text.suspendedTitle} />
+            <Button
+              variant="tertiary"
+              size="md"
+              onClick={() => {
+                // 다시 받는 동안 버튼이 사라지므로 초점을 제목으로
+                titleRef.current?.focus();
+                view.onRetry();
+              }}
+            >
+              {text.retry}
+            </Button>
+          </div>
+        );
       case 'empty':
         return (
           <div className="pt-s18 pb-s10 flex flex-col">
@@ -180,6 +210,7 @@ export function BunchSearchScreen({
               more={view.more}
               listRef={listRef}
               onOpenBunch={onOpenResult}
+              follow={follow}
             />
           </div>
         );
@@ -195,6 +226,10 @@ export function BunchSearchScreen({
         </h1>
         <p role="status" className="sr-only">
           {announcement}
+        </p>
+        {/* 검색 상태 안내와 섞이지 않게 따로 둠(검색 결과가 바뀌어도 팔로우 결과를 덮지 않게) */}
+        <p role="status" className="sr-only">
+          {followAnnouncement}
         </p>
         <div className="flex flex-1 flex-col">{body}</div>
       </div>

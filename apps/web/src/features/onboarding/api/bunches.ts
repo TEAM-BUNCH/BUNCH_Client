@@ -129,4 +129,4 @@ export const resetBunchProfileImage = async (bunchId: string): Promise<CreatedBu
   );
 
 // 초대 링크 발급은 번치 멤버 초대 화면도 써서 shared에 둠
-export { type BunchInvitation, issueBunchInvitation } from '@/shared/api/bunchInvitation';
+export { issueBunchInvitation } from '@/shared/api/bunchInvitation';

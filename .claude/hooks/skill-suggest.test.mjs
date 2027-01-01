@@ -114,6 +114,46 @@ test('일반 리뷰·PR 초안 요청에는 review-pr을 안내하지 않는다'
   }
 });
 
+test('구현·검증 요청에 맞는 작업 스킬을 안내한다', () => {
+  for (const [prompt, skill] of [
+    ['이 함수 테스트 추가해줘', 'gen-tests'],
+    ['Add unit tests for this hook', 'gen-tests'],
+    ['신고 폼 만들어줘', 'implement-form-flow'],
+    ['회원가입폼 수정해줘', 'implement-form-flow'],
+    ['설정 화면 추가해줘', 'create-page-feature'],
+    ['알림 페이지를 새로 만들어줘', 'create-page-feature'],
+    ['공용 컴포넌트로 빼줘', 'create-app-component'],
+    ['알림 API 연동해줘', 'integrate-api'],
+    ['Swagger 타입 생성 설정 바꿔줘', 'configure-openapi-types'],
+    ['새 기능 범위 정리해줘', 'prepare-feature-scope'],
+    ['이 폴더 구조 맞아?', 'review-architecture'],
+    ['컴포넌트 생성기 고쳐줘', 'create-generator'],
+    ['Playwright 설정 확인해줘', 'verify-e2e-smoke'],
+  ]) {
+    assert.ok(suggest(JSON.stringify({ prompt })).includes(skill), prompt);
+  }
+});
+
+test('비슷한 낱말이 들어간 다른 요청에는 작업 스킬을 안내하지 않는다', () => {
+  for (const prompt of [
+    '플랫폼 추가 지원이 뭐야',
+    '폼팩터 추가 설명',
+    '테스트 결과 알려줘',
+    '이 api 응답 뭐야',
+    '화면이 이상해',
+    'latest 버전 추가해줘',
+    '화면에 버튼 추가해줘',
+    '페이지네이션 추가해줘',
+    '유니폼 추가해줘',
+  ]) {
+    assert.equal(suggest(JSON.stringify({ prompt })), '', prompt);
+  }
+  assert.doesNotMatch(
+    suggest(JSON.stringify({ prompt: '이슈 폼 만들어줘' })),
+    /implement-form-flow/,
+  );
+});
+
 test('빈 입력과 잘못된 JSON은 조용히 건너뛴다', () => {
   assert.equal(suggest('{}'), '');
   assert.equal(suggest('invalid json'), '');

@@ -60,10 +60,12 @@ describe('차단 목록·차단', () => {
     ).toBe(false);
   });
 
-  it('차단 관계면 그 번치의 홈·관계 목록이 403이다', async () => {
+  it('차단 관계면 그 번치의 홈·관계 목록·공개 번들·멤버는 모두 404 BUNCH_009다', async () => {
     await call('PUT', blockPath(PUBLIC_ID));
-    expect((await call('GET', `/api/bunches/${PUBLIC_ID}/home`)).status).toBe(403);
-    expect((await call('GET', `/api/bunches/${PUBLIC_ID}/followers`)).status).toBe(403);
+    for (const path of ['home', 'followers', 'published-bundles', 'members']) {
+      const { status, json } = await call('GET', `/api/bunches/${PUBLIC_ID}/${path}`);
+      expect([path, status, json.error?.code]).toEqual([path, 404, 'BUNCH_009']);
+    }
   });
 
   it('내 소속 번치가 아니거나 자기 자신이면 막는다', async () => {

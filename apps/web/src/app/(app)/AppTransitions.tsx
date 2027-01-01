@@ -245,9 +245,9 @@ const rules: SsgoiTransitionRule[] = [
     bidirectional: true,
     transition: bunchDrill,
   },
-  // 이용 제한 안내(번치 탭·사진함 시트) → 관리자 지정·삭제 안내, 지정 화면에서 두 칸 되돌아가는 이동도 메뉴처럼 drill
+  // 이용 제한 안내(번치 탭·사진함 시트·번치 검색) → 관리자 지정·삭제 안내, 지정 화면에서 두 칸 되돌아가는 이동도 메뉴처럼 drill
   {
-    from: [BUNCH_HOME_PATHS.home, MAIN_TAB_PATHS.photos],
+    from: [BUNCH_HOME_PATHS.home, MAIN_TAB_PATHS.photos, BUNCH_SEARCH_PATHS.home],
     to: [BUNCH_HOME_PATHS.leave, BUNCH_HOME_PATHS.delete],
     bidirectional: true,
     transition: bunchDrill,
@@ -521,6 +521,13 @@ const rules: SsgoiTransitionRule[] = [
   {
     from: SUSPENDED_PATH,
     to: MY_PATHS.transitionIds.terms,
+    bidirectional: true,
+    transition: pushSlide,
+  },
+  // 이용 제한 → 탈퇴 안내도 같은 미는 slide(MY에서 탈퇴 안내로 갈 때와 같음, 화면설계서에 전환 정의 없음)
+  {
+    from: SUSPENDED_PATH,
+    to: MY_PATHS.withdrawal,
     bidirectional: true,
     transition: pushSlide,
   },

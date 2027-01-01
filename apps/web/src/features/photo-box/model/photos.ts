@@ -14,21 +14,23 @@ export const photoDeleteResponseSchema = z.object({
   uploaderRemovedCount: z.number().int().nonnegative(),
 }) satisfies z.ZodType<ApiContract<components['schemas']['PhotoDeleteResponse']>>;
 
-export type PhotoDeleteResult = z.infer<typeof photoDeleteResponseSchema>;
-
 /** `POST /api/v1/bunches/{bunchId}/photos/date` 응답. 날짜를 바꾼 사진 수 */
 export const photoDateChangeResponseSchema = z.object({
   updatedCount: z.number().int().nonnegative(),
 }) satisfies z.ZodType<ApiContract<components['schemas']['PhotoDateChangeResponse']>>;
 
 /**
- * `POST /api/v1/bunches/{bunchId}/photos` 응답. `STORED`는 새로 저장, `MERGED`는 다른 멤버가 올린 같은 사진에 올린 사람으로 추가,
- * `ALREADY_UPLOADED`는 내가 이미 올린 같은 사진(변경 없음). 세 경우 모두 사진 id를 돌려줌
+ * BFF `POST /api/bunches/{bunchId}/photos` 응답. 값은 백엔드 업로드 상태의 `photoId`·`result`
+ * `STORED`는 새로 저장, `MERGED`는 다른 멤버가 올린 같은 사진에 올린 사람으로 추가, `ALREADY_UPLOADED`는 내가 이미 올린 같은 사진(변경 없음). 세 경우 모두 사진 id를 돌려줌
  */
 export const photoUploadResponseSchema = z.object({
   photoId: z.number().int().positive(),
   result: z.enum(['STORED', 'MERGED', 'ALREADY_UPLOADED']),
-}) satisfies z.ZodType<ApiContract<components['schemas']['PhotoUploadResponse']>>;
+}) satisfies z.ZodType<
+  ApiContract<
+    Required<Pick<components['schemas']['PhotoUploadStatusResponse'], 'photoId' | 'result'>>
+  >
+>;
 
 // 서버 확인 전: Swagger는 시각을 객체(LocalTime), 명세 문서는 'HH:mm:ss' 문자열로 적어 둘 다 받음
 const capturedTimeSchema = z.union([

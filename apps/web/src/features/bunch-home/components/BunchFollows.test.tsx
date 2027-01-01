@@ -27,6 +27,8 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, back: vi.fn(), replace }),
   notFound,
 }));
+const toastAfterNavigation = vi.hoisted(() => vi.fn());
+vi.mock('@/shared/lib/navigation/toastAfterNavigation', () => ({ toastAfterNavigation }));
 vi.mock('@app/design-system', async (importOriginal) => ({
   ...(await importOriginal<typeof DesignSystem>()),
   toast: (...args: ToastArgs) => toast(...args),
@@ -197,11 +199,20 @@ describe('다른 번치 팔로워·팔로잉(가짜 서버)', () => {
     server.resetHandlers();
     await user.click(await screen.findByRole('button', { name: '다시 시도' }));
     const button = await screen.findByRole('button', { name: '산책클럽 팔로우' });
-    expect(button).not.toHaveAttribute('aria-disabled');
+    expect(button).not.toHaveAttribute('aria-busy');
   });
 
-  it('없는 번치는 404로 보낸다', async () => {
+  it('삭제된 번치는 「삭제된 번치예요.」 뒤 이전 화면으로 간다', async () => {
     renderWithQuery(<OtherBunchFollows bunchId="999" initialTab="followers" />);
+    await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalledWith('삭제된 번치예요.'));
+    expect(toastAfterNavigation).toHaveBeenCalledTimes(1);
+    // 기록이 없으면 그 번치 프로필이 아니라 피드로(프로필도 삭제됐으므로)
+    expect(replace).toHaveBeenCalledWith('/feed');
+    expect(notFound).not.toHaveBeenCalled();
+  });
+
+  it('잘못된 주소는 404로 보낸다', async () => {
+    renderWithQuery(<OtherBunchFollows bunchId="constructor" initialTab="followers" />);
     await waitFor(() => expect(notFound).toHaveBeenCalled());
   });
 });

@@ -469,6 +469,22 @@ describe('가짜 서버 번들 발행', () => {
     expect(late.json.error?.code).toBe('BUNDLE_002');
   });
 
+  it('발행 전 확인은 발행과 같은 조건으로 거절하고, 통과하면 초안을 바꾸지 않고 204를 준다', async () => {
+    const validate = (id: number, body: unknown) =>
+      fetch(`${base}/${id}/publish/validate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': createIdempotencyKey() },
+        body: JSON.stringify(body),
+      });
+    const draft = await createDraft();
+    expect((await validate(draft.id, { visibility: 'PUBLIC' })).status).toBe(409);
+
+    const id = await fillDraft();
+    const revision = await revisionOf(id);
+    expect((await validate(id, { visibility: 'PUBLIC' })).status).toBe(204);
+    expect(await revisionOf(id)).toBe(revision);
+  });
+
   it('낡은 expectedRevision도 최초 발행을 거절하지 않는다(호환 필드)', async () => {
     const id = await fillDraft();
     const result = await publish(id, 1);

@@ -2,6 +2,7 @@ import { isApiError } from '@app/api-core';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { logout } from '@/shared/api/logout';
 import { captureProductEvent } from '@/shared/config/posthog';
+import { reloadTo } from '@/shared/lib/navigation/reloadTo';
 import { sharedKeys } from '@/shared/query/keys';
 import { clearPersistedQueryStorage } from '@/shared/query/persistence';
 import type { OnboardingState } from '../api/onboarding';
@@ -9,7 +10,6 @@ import { registerMember } from '../api/registration';
 import { saveTermsAgreements } from '../api/terms';
 import { LOGIN_PATH } from '../constants/paths';
 import { STATUS_CHECK_FAILURE_MESSAGE } from '../hooks/useSocialLogin';
-import { reloadTo } from '../lib/reloadTo';
 import { type SessionData, isOnboardingSession } from './session';
 
 /**

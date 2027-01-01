@@ -14,6 +14,7 @@ import { useDebounce } from 'react-simplikit';
 import { openTabPath } from '@/shared/bridge/client';
 import { useScrollInHistory } from '@/shared/hooks/scroll/useScrollInHistory';
 import { useBackOr } from '@/shared/hooks/useBackOr';
+import { isBunchSuspendedError } from '@/shared/lib/memberSuspension';
 import { readHistoryEntry, removeHistoryEntry } from '@/shared/lib/navigation/historyEntry';
 import { replaceUrl } from '@/shared/lib/navigation/replaceUrl';
 import { loadFailed } from '@/shared/query/loadFailed';
@@ -21,6 +22,7 @@ import { myProfileQueryOptions } from '@/shared/query/myProfile';
 import type { RecentSearchBunch, RecommendedBunch, SearchResultBunch } from '../lib/types';
 import { BUNCH_SEARCH_MESSAGES as text } from '../constants/messages';
 import { BUNCH_SEARCH_PATHS } from '../constants/paths';
+import { type SendFollow, useBunchSearchFollow } from '../hooks/useBunchSearchFollow';
 import { clampSearchInput, normalizeSearchQuery } from '../lib/searchQuery';
 import {
   recentSearchesQueryOptions,
@@ -50,6 +52,8 @@ type BunchSearchProps = {
   initialQuery: string;
   /** 다른 기능의 화면 주소(route가 조합) */
   links: { feed: string; bunchHome: string; otherBunch: (_bunchId: string) => string };
+  /** 팔로우 요청은 번치 쪽 기능이 보냄(route가 조합). 실패 안내도 그쪽이 띄움 */
+  follow: SendFollow;
 };
 
 const inputOf = (field: HTMLElement | null) => field?.querySelector('input') ?? null;
@@ -58,7 +62,7 @@ const inputOf = (field: HTMLElement | null) => field?.querySelector('input') ?? 
  * 번치 검색 화면과 검색·최근 검색·추천 요청을 잇는 컨테이너(기능명세서 6.4)
  * 검색어는 주소 `?q=`에 두고, 결과는 캐시에 남겨 프로필에서 돌아오면 검색어·결과·스크롤을 그대로 보임
  */
-export function BunchSearch({ initialQuery, links }: BunchSearchProps) {
+export function BunchSearch({ initialQuery, links, follow }: BunchSearchProps) {
   const router = useRouter();
   const backOr = useBackOr();
   const meQuery = useQuery(myProfileQueryOptions());
@@ -83,6 +87,11 @@ export function BunchSearch({ initialQuery, links }: BunchSearchProps) {
   const deleteRecent = useDeleteRecentSearchMutation(viewerId);
   const clearRecent = useClearRecentSearchesMutation(viewerId);
   const saveRecent = useSaveRecentSearchMutation(viewerId);
+  const followControls = useBunchSearchFollow({
+    viewerId,
+    send: follow,
+    onBlocked: (bunchId) => openBunch(bunchId, { current: false, save: false }),
+  });
 
   // Next 이동 없이 주소와 history 항목에 지금 검색어를 적음(같은 항목이라 스크롤 저장도 이어짐)
   useEffect(() => {
@@ -177,9 +186,26 @@ export function BunchSearch({ initialQuery, links }: BunchSearchProps) {
     : recommended.data;
   const resultItems = results.data?.pages.flatMap((page) => page.items);
 
+  // 지금 화면이 쓰는 요청이 이용 제한으로 거절됐는지. 받아 둔 목록이 있어도 제한이 먼저(그 밖의 실패는 받아 둔 목록을 둠)
+  const suspended = query
+    ? isBunchSuspendedError(results.error)
+    : isBunchSuspendedError(recent.error) || isBunchSuspendedError(recommended.error);
+
   const view: BunchSearchView = (() => {
     // 내 프로필을 못 받으면 명의를 몰라 아무것도 받지 않으므로 다시 받기를 보임
     if (loadFailed(meQuery)) return { kind: 'failed', onRetry: () => void meQuery.refetch() };
+    // 안내 창은 route의 CurrentBunchGate가 띄움. 창이 뜨지 않거나 닫힌 뒤(제한 해제) 다시 받을 수 있게 재시도를 둠
+    if (suspended) {
+      return {
+        kind: 'suspended',
+        onRetry: () => {
+          if (query) void results.refetch();
+          // 검색 중에도 함께 거절된 최근 검색·추천을 다시 받음(검색어를 지우면 보임)
+          if (recent.isError) void recent.refetch();
+          if (recommended.isError) void recommended.refetch();
+        },
+      };
+    }
     if (!query) {
       // 최근 검색이 실패하면 영역을 숨김(빈 목록과 같게)
       return {
@@ -222,6 +248,8 @@ export function BunchSearch({ initialQuery, links }: BunchSearchProps) {
         return text.searching;
       case 'empty':
         return text.emptyTitle;
+      case 'suspended':
+        return text.suspendedTitle;
       case 'results':
         return text.resultCount(view.bunches.length, results.hasNextPage);
       default:
@@ -256,6 +284,12 @@ export function BunchSearch({ initialQuery, links }: BunchSearchProps) {
       onOpenResult={(bunch: SearchResultBunch) =>
         openBunch(bunch.id, { current: bunch.isCurrent, save: !bunch.isCurrent })
       }
+      follow={{
+        isPending: followControls.isPending,
+        statusOf: followControls.statusOf,
+        onToggle: followControls.toggle,
+      }}
+      followAnnouncement={followControls.announcement}
     />
   );
 }

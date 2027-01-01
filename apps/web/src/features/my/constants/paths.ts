@@ -15,7 +15,7 @@ export const MY_PATHS = {
   privacyPolicy: '/my/terms/privacy',
   demographicsTerms: '/my/terms/demographics',
   /** 회원 탈퇴(화면 설계서 MY(5)) */
-  withdrawal: '/my/withdrawal',
+  withdrawal: APP_PATHS.withdrawal,
   /** 탈퇴 전 관리자 권한 이전(화면 설계서 MY(5) 4~5번) */
   withdrawalTransfer: '/my/withdrawal/transfer',
   /** 로그아웃 뒤 이동할 로그인 화면. URL 계약만 두고 auth feature는 import하지 않음 */

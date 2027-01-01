@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useSyncExternalStore } from 'react';
 import { BunchHomeSkeleton } from '@/features/bunch-home/components';
 import { BUNCH_HOME_PATHS } from '@/features/bunch-home/constants/paths';
+import { BUNCH_SEARCH_PATHS } from '@/features/bunch-search/constants/paths';
 import { FeedTabSkeleton } from '@/features/feed/components';
 import { MAIN_TAB_PATHS } from '@/features/main-navigation/constants/tabs';
 import { MyTabSkeleton } from '@/features/my/components';
@@ -46,6 +47,7 @@ function skeletonOf(pathname: string) {
     case MAIN_TAB_PATHS.feed:
       return (
         <FeedTabSkeleton
+          searchHref={BUNCH_SEARCH_PATHS.home}
           notificationsHref={BUNCH_HOME_PATHS.notifications}
           bunchHomeHref={BUNCH_HOME_PATHS.home}
         />

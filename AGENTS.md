@@ -13,7 +13,7 @@
 ## 주요 명령
 
 - `pnpm dev`(web 개발 서버), `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm format:check`
-- `pnpm verify`는 변조 가드·생성물·catalog·agent docs·boundaries 확인과 위 검증을 한 번에 실행합니다. 변경 범위별 선택 기준은 `docs/workflows/verification.md`를 확인합니다.
+- `pnpm verify`는 변조 가드·생성물·catalog·agent docs·boundaries·쓰지 않는 코드 확인과 위 검증을 한 번에 실행합니다. 변경 범위별 선택 기준은 `docs/workflows/verification.md`를 확인합니다.
 - `pnpm check:agent-docs`는 agent 문서와 skill adapter의 동기화를 확인합니다. E2E는 `pnpm e2e`입니다.
 
 ## 소통
@@ -45,7 +45,7 @@
 
 ## 작업 진입점
 
-작업 맥락별 확인 문서와 사용할 skill은 `docs/agent/bootstrap.md`의 Tier 2와 Skills 목록을 canonical로 확인합니다. 이 목록을 여기에 다시 나열하지 않습니다.
+작업 맥락별 확인 문서와 사용할 skill은 `docs/agent/bootstrap.md`의 Tier 2와 "요청에서 실행까지" 목록을 canonical로 확인합니다. 이 목록을 여기에 다시 나열하지 않습니다.
 
 아직 라우팅 대상 파일이 없는 작업은 현재 코드와 저장소 설정을 먼저 확인하고, 가장 가까운 `docs/` 기준을 참고합니다.
 

@@ -9,18 +9,30 @@ import { mockDb } from './src/mocks/db';
 import { resetPhotoUploads } from './src/mocks/handlers/photos';
 import { resetIdempotency } from './src/mocks/lib/idempotency';
 import { server } from './src/mocks/server';
+import { memberSuspension } from './src/shared/lib/memberSuspension';
 
 // findBy·waitFor 기본 대기 1초는 동시 실행 부하에서 넘칠 수 있어 3초(통과하는 테스트는 그대로 빨리 끝남)
 configure({ asyncUtilTimeout: 3000 });
 
 // 번들 제목 CRDT의 wasm 파일 받기(titleCrdt.ts): 테스트 fetch는 file 주소를 못 받아 디스크에서 읽음
 // happy-dom의 Response는 WebAssembly가 받지 않아 바이트를 그대로 돌려줌(wasm 초기화가 바이트로 컴파일)
-const baseFetch = globalThis.fetch;
+const happyFetch = globalThis.fetch;
+// happy-dom은 204에도 본문 스트림을 붙여, ky가 읽지 않은 본문을 취소하면 처리되지 않은 오류가 남. 브라우저처럼 본문 없는 응답으로 맞춤
+const baseFetch: typeof fetch = async (input, init) => {
+  const response = await happyFetch(input, init);
+  return response.status === 204 ? new Response(null, response) : response;
+};
 globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === 'object' && 'url' in input ? input.url : String(input);
   if (!url.startsWith('file:')) return baseFetch(input, init);
   return Promise.resolve(readFileSync(fileURLToPath(url)));
 }) as typeof fetch;
+
+// happy-dom 21부터 생긴 애니메이션 기능 제거. 테스트는 전환이 바로 끝나는 환경을 전제로 쓰고, 필요한 테스트만 직접 넣음
+if (typeof Element !== 'undefined') {
+  Reflect.deleteProperty(Element.prototype, 'animate');
+  Reflect.deleteProperty(Element.prototype, 'getAnimations');
+}
 
 // 테스트는 가짜 서버(MSW) 위에서 도는 환경이라 가짜 서버 전용 구현(편집권 통로 등)을 켬
 process.env.NEXT_PUBLIC_API_MOCKING = 'enabled';
@@ -33,6 +45,9 @@ afterEach(() => {
   mockDb.reset();
   resetIdempotency();
   resetPhotoUploads();
+  // 이용 제한 거절 신호(모듈 저장소)가 다음 테스트로 새지 않게 끔
+  memberSuspension.clear();
+  memberSuspension.setNoticeEnabled(false);
   // 화면이 history 항목에 적어 둔 값(번들 탭·콕 칩·스크롤 위치)이 다음 테스트로 새지 않게 비움(DOM 환경만)
   if (typeof window !== 'undefined') window.history.replaceState(null, '');
 });

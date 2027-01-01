@@ -4,7 +4,7 @@ import { FeedbackWidget } from '@app/feedback-widget';
 import {
   IS_INDEXABLE,
   SITE_DESCRIPTION,
-  SITE_NAME,
+  SITE_NAME_FULL,
   SITE_OG_IMAGE,
   SITE_ORIGIN,
   SITE_TITLE,
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
-    siteName: SITE_NAME,
+    siteName: SITE_NAME_FULL,
     locale: 'ko_KR',
     url: '/',
     title: SITE_TITLE,

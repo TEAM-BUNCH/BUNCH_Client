@@ -13,7 +13,7 @@
 :root {
   --app-max-width: 430px;
   /* 하단 탭과 번치 홈의 추가 버튼 위에 피드백 버튼을 둠 */
-  --feedback-widget-bottom-offset: 128px;
+  --feedback-widget-bottom-offset: calc(128px + var(--safe-area-bottom));
 
   /* --native-safe-area-* 주입 시 그 값, 없으면 env() 사용(화면별 여백 값 금지) */
   --safe-area-top: var(--native-safe-area-top, env(safe-area-inset-top, 0px));

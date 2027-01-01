@@ -26,6 +26,14 @@ description: 저장소의 컴포넌트·데이터 계층 기준으로 접근성 
 6. cache 처리는 `integrate-api`의 query key·invalidation 규칙으로 구현한다.
 7. multi-step일 때는 단계별 저장 범위, 이전 이동, 완료 조건, 이탈·복구 동작을 분리한다.
 
+## 이어지는 스킬과 템플릿
+
+해당하는 것만 읽는다.
+
+- 서버 계약이 불명확하면 `assess-api-contract`, 확정됐으면 `integrate-api`
+- 로직을 hook으로 뺄 때 `.agents/guides/hook.md`
+- 입력·오류·제출 test는 `gen-tests`, 여러 화면을 지나는 성공 흐름은 `plan-e2e`
+
 ## 검증 기준
 
 - keyboard submit과 invalid field focus/안내를 확인한다.

@@ -27,7 +27,7 @@ describe('MenuTabs', () => {
     expect(screen.getByRole('tabpanel').textContent).toBe('팔로워 목록');
   });
 
-  it('다른 탭을 누르면 선택과 패널이 바뀐다', () => {
+  it('다른 탭을 누르면 선택과 패널이 바뀐다', async () => {
     render(<Example />);
 
     fireEvent.click(screen.getByRole('tab', { name: '팔로잉 98' }));
@@ -35,7 +35,8 @@ describe('MenuTabs', () => {
     expect(screen.getByRole('tab', { name: '팔로잉 98' }).getAttribute('aria-selected')).toBe(
       'true',
     );
-    expect(screen.getByRole('tabpanel').textContent).toBe('팔로잉 목록');
+    // 이전 패널은 사라지는 전환이 끝난 뒤 제거
+    await vi.waitFor(() => expect(screen.getByRole('tabpanel').textContent).toBe('팔로잉 목록'));
   });
 
   // Enter·Space 선택은 버튼의 기본 클릭이라 실제 브라우저에서 확인(테스트 DOM은 keydown으로 click을 만들지 않음)

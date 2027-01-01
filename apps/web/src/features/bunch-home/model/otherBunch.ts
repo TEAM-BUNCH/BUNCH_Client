@@ -1,10 +1,11 @@
 import type { ApiContract } from '@app/api-core';
 import type { components } from '@app/api-core/generated';
 import { z } from 'zod';
+import { apiErrorCode, apiErrorStatus } from '@/shared/api/client/errorStatus';
 import { toDomainId } from '@/shared/api/client/ids';
 import { isSafeImageUrl } from '@/shared/lib/image/safeImageUrl';
 import { defaultBunchImage } from '@/shared/lib/profile/bunchProfile';
-import type { FollowStatus, OtherBunch } from '../lib/types';
+import type { OtherBunch } from '../lib/types';
 import type { Home, publishedBundlesPageSchema } from './bunchHome';
 
 const followStateSchema = z.enum(['NONE', 'REQUESTED', 'FOLLOWING']);
@@ -21,18 +22,23 @@ export const followCancellationSchema = z.object({
   cancelled: followStateSchema,
 }) satisfies z.ZodType<ApiContract<components['schemas']['FollowCancellationResult']>>;
 
-export const FOLLOW_STATUS: Readonly<Record<z.infer<typeof followStateSchema>, FollowStatus>> = {
-  NONE: 'none',
-  REQUESTED: 'requested',
-  FOLLOWING: 'following',
-};
-
 /** 다른 번치 프로필 화면이 쓰는 모양(멤버 명단·처음 팔로우 상태는 따로) */
 export type OtherBunchProfile = Omit<OtherBunch, 'followStatus'>;
 
 /** 홈 응답의 팔로우 관계 ID(화면 모양) */
 export const followIdOf = (home: Home | undefined) =>
   home?.followId ? toDomainId(home.followId) : undefined;
+
+/** 어느 쪽이든 차단 관계라 볼 수 없음(404, 차단 방향은 알 수 없음) */
+export const BLOCKED_BUNCH_CODE = 'BUNCH_009';
+export const isBlockedBunchError = (error: unknown) => apiErrorCode(error) === BLOCKED_BUNCH_CODE;
+
+/** 삭제되거나 없는 번치(404 `BUNCH_014`). 차단이 아닌 404는 모두 삭제로 봄(들어오는 길이 모두 실제 번치 링크) */
+export const isDeletedBunchError = (error: unknown) =>
+  apiErrorStatus(error) === 404 && !isBlockedBunchError(error);
+
+/** 번들·목록 응답의 삭제 판단. 다른 이유의 404일 수 있어 서버가 삭제라고 답한 것만 봄 */
+export const isDeletedBunchContentError = (error: unknown) => apiErrorCode(error) === 'BUNCH_014';
 
 const safeImage = (url: string | null | undefined, fallback: string) =>
   url && isSafeImageUrl(url) ? url : fallback;

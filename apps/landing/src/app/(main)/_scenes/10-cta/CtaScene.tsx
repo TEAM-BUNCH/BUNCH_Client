@@ -1,8 +1,7 @@
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import Image from 'next/image';
 import { useRef } from 'react';
-import { APP_STORE_URL } from '@/constants/headerLinks';
+import { AppStoreButton } from '@/components/AppStoreButton';
 import { stagePx, type StageLayout } from '@/lib/stageLayout';
 import { TypedTitle } from '../09-people/TypedTitle';
 import { CtaFooter } from './CtaFooter';
@@ -144,14 +143,12 @@ function CtaContent({ layout, isMoving }: { layout: StageLayout; isMoving: boole
         isTyped={isMoving && layout === 'desktop'}
         className={`typography-title-2-medium desktop:typography-display-1-medium desktop:top-332.5 absolute inset-x-0 top-349 text-center ${isMoving && layout === 'mobile' ? HIDDEN : ''}`}
       />
-      <a
+      {/* pointer-events를 장면에서 물려받아, 숨은 동안 눌리는 것 방지 */}
+      <AppStoreButton
         data-cta="button"
-        href={APP_STORE_URL}
-        className={`bg-surface-primary text-primitive-gray-800 typography-label-2-medium desktop:top-494.5 desktop:left-613.5 absolute top-453 left-81 flex h-38 w-213 items-center gap-8 rounded-full pl-24 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${hidden}`}
-      >
-        <Image src="/icons/apple.svg" alt="" width={18} height={18} className="size-18" />
-        App Store에서 받기
-      </a>
+        isLabelFull
+        className={`desktop:top-494.5 absolute inset-x-0 top-455 mx-auto w-fit before:absolute before:inset-x-0 before:-inset-y-5 ${hidden}`}
+      />
       <CtaFooter className={hidden} />
     </>
   );

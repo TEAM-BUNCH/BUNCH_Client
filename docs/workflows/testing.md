@@ -59,6 +59,7 @@
 ## 격리와 금지 사항
 
 - mock은 네트워크·시간·브라우저 경계에 한정하고, 내부 구현을 과도하게 mock하지 않는다.
+- 올해인지에 따라 글자가 바뀌는 날짜(「10월 18일 일요일」·「2026년 10월 18일」)를 확인하는 테스트는 현재 시각에 기대지 않는다. 표기를 확인하면 `currentYear`를 넘기거나 시각을 고정한다. 항목을 찾기만 하면 월·일만 맞춘다.
 - 비동기 UI는 임의의 대기 시간 대신 `findBy*`, `waitFor`처럼 관찰 가능한 완료 조건을 기다린다.
 - 직접 바꾼 DOM에 반응하는 코드(`MutationObserver` 등)는 `waitFor`로 기다리지 않는다. `await act(async () => { 변경; await Promise.resolve(); })`로 감지 콜백과 React 갱신을 끝낸 뒤 확인한다.
   - `waitFor`는 전체 테스트를 동시에 돌리는 부하에서 대기 시간을 넘겨 가끔 실패한다.
@@ -66,6 +67,8 @@
 - web은 동시 실행 부하(`pnpm verify`·turbo 병렬 실행)를 고려해 테스트 제한 시간을 15초, `findBy*`·`waitFor` 기본 대기를 3초로 둔다(`apps/web/vitest.config.ts`·`vitest.setup.ts`). 통과하는 테스트는 그대로 빨리 끝난다. 이 값을 늘려 불안정한 테스트를 숨기지 않고, 혼자 돌려도 실패하면 원인을 고친다.
 - timer, storage, navigation 같은 경계는 필요한 부분만 mock하고, fake timer 사용 뒤에는 원래 timer로 복원한다.
 - 「얼마 뒤에도 일어나지 않음」·「지연이 지난 뒤」를 실제 시간(`setTimeout`으로 몇백 ms 기다림)으로 확인하지 않는다. 러너가 느리면 거짓으로 통과하거나 흔들린다. 지연·재시도 간격은 가짜 타이머(`vi.useFakeTimers({ shouldAdvanceTime: true })`, `userEvent.setup({ advanceTimers: vi.advanceTimersByTime })`, `act(() => vi.advanceTimersByTimeAsync(ms))`)로 정확히 넘긴다. 응답 순서는 가짜 서버 `delay()` 대신 응답을 Promise로 붙잡았다 풀어 정한다. 프레임 단위 처리는 시간 대신 `requestAnimationFrame` 횟수로 기다린다. `shouldAdvanceTime`은 실제로 흐른 시간도 가짜 시계에 더하므로, 「간격 직전까지 일어나지 않음」을 볼 때는 간격에 바짝 붙이지 않고 여유를 둔다(2026-11-30 #619).
+  - `pnpm lint`의 `check:test-waits`(`scripts/check-test-waits.mjs`)가 테스트의 실제 시간 대기(0ms가 아닌 `setTimeout`, Playwright `waitForTimeout`)를 세어 새로 늘면 실패한다. 다른 파일에서 가져온 대기 함수와 MSW `delay(ms)`는 세지 못하므로 리뷰에서 확인한다.
+  - 이미 있던 대기는 스크립트의 파일별 상한으로 둔다. 대기를 없애면 상한도 줄여야 통과하며, 상한을 올려 통과시키지 않는다. 가짜 타이머로 넘기는 예약도 글자로는 구분하지 못해 함께 센다. 이때만 이유를 주석으로 적고 상한에 더한다.
 - 테스트는 로컬 `.env` 값에 의존하지 않는다. 화면·컴포넌트 test는 endpoint 모듈을 mock하고, endpoint 래퍼 test는 transport 함수만 mock한다. 실제 API origin을 test에 적지 않는다(URL 조립 자체를 검증할 때만 예외). env 필수값 검사가 test의 import 경로에서 실행되면 로컬에서는 통과하고 CI에서만 깨진다. 아래 "MSW 가짜 서버"를 쓰는 test는 transport mock 대신 상대 BFF 경로(`/api/…`)를 호출하고 응답은 handler가 정하며, 한 test에서 둘을 섞지 않는다.
 - 실패한 테스트를 `skip` 또는 `only`로 숨기지 않는다.
 - 외부 라이브러리 내부 동작이나 단순 정적 마크업만을 위한 snapshot 테스트는 피한다.

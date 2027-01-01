@@ -30,6 +30,18 @@ describe('toFeedAd', () => {
     });
   });
 
+  it.each([
+    ['위치 안내가 있으면 주소보다 먼저', '서울숲역 도보 7분', '서울 성동구', '서울숲역 도보 7분'],
+    ['위치 안내가 없으면 주소', undefined, '서울 성동구', '서울 성동구'],
+    ['위치 안내가 null이면 주소', null, '서울 성동구', '서울 성동구'],
+    ['위치 안내가 공백뿐이면 주소', '  ', '서울 성동구', '서울 성동구'],
+    ['둘 다 없으면 장소 이름', undefined, undefined, '플로디스튜디오'],
+  ])('위치: %s', (_case, locationGuide, address, expected) => {
+    expect(toFeedAd({ ...ad, locationGuide, place: { ...ad.place, address } }).location).toBe(
+      expected,
+    );
+  });
+
   it('사진 목록이 없으면 대표 사진만, 빈 소개글은 없음으로 본다', () => {
     expect(toFeedAd({ ...ad, description: '  ' })).toMatchObject({
       photos: ['/ad.jpg'],

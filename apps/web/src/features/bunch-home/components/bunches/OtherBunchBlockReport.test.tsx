@@ -50,6 +50,13 @@ const myExternalFollows = () =>
 const myBlocks = () =>
   mockDb.get().blocks.filter((block) => block.blockerBunchId === MOCK_BUNCH_ID);
 
+// 차단·삭제를 같은 기준으로 처리하는 화면
+const SCREENS = [
+  ['프로필', () => <OtherBunch bunchId="3" />],
+  ['팔로워 목록', () => <OtherBunchFollows bunchId="3" initialTab="followers" />],
+  ['멤버 목록', () => <OtherBunchMembers bunchId="3" />],
+] as const;
+
 const wrapper = () => createQueryWrapper(createTestQueryClient());
 const renderOther = (bunchId: string) =>
   render(<OtherBunch bunchId={bunchId} />, { wrapper: wrapper() });
@@ -225,7 +232,7 @@ describe('다른 번치 차단(가짜 서버)', () => {
     expect(screen.queryByRole('button', { name: '더보기' })).toBeNull();
   });
 
-  it('상대가 나를 차단해 서버가 403을 주면 접근 제한 화면이다', async () => {
+  it.each(SCREENS)('상대가 나를 차단했으면 접근 제한 화면이다(%s)', async (_label, screenOf) => {
     mockDb.update((state) => ({
       ...state,
       blocks: [
@@ -238,10 +245,31 @@ describe('다른 번치 차단(가짜 서버)', () => {
         },
       ],
     }));
-    renderOther('3');
+    render(screenOf(), { wrapper: wrapper() });
     expect(await blockedTitle()).toBeInTheDocument();
-    // 서버 응답으로만 판단해 다른 이유의 403일 수 있어 다시 시도를 둠
-    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+    // 다시 받아도 같아 다시 시도는 없음
+    expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
+    expect(screen.queryByText('캠핑러버')).toBeNull();
+  });
+
+  it.each(SCREENS)(
+    '홈이 403이면 차단으로 보지 않고 다시 시도를 보인다(%s)',
+    async (_label, screenOf) => {
+      server.use(http.get('/api/bunches/3/home', () => fail(403, 'AUTH_002')));
+      render(screenOf(), { wrapper: wrapper() });
+      expect(await screen.findByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: '볼 수 없는 번치예요' })).toBeNull();
+    },
+  );
+
+  it.each(SCREENS)('받아 둔 내용이 있어도 홈이 403이면 가린다(%s)', async (_label, screenOf) => {
+    const client = createTestQueryClient();
+    render(screenOf(), { wrapper: createQueryWrapper(client) });
+    await screen.findByRole('heading', { level: 1, name: /캠핑러버/ });
+    server.use(http.get('/api/bunches/3/home', () => fail(403, 'AUTH_002')));
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /캠핑러버/ })).toBeNull();
   });
 
   it('서버 렌더는 차단 여부를 몰라 프로필·목록 내용 없이 헤더만 그린다', () => {
@@ -297,12 +325,8 @@ describe('다른 번치 차단(가짜 서버)', () => {
     expect(screen.queryByRole('listitem')).toBeNull();
   });
 
-  it.each([
-    ['프로필', () => <OtherBunch bunchId="3" />],
-    ['팔로워 목록', () => <OtherBunchFollows bunchId="3" initialTab="followers" />],
-    ['멤버 목록', () => <OtherBunchMembers bunchId="3" />],
-  ])(
-    '차단 목록이 늦게 와도 내가 차단한 번치는 404보다 접근 제한이 먼저다(%s)',
+  it.each(SCREENS)(
+    '차단 목록이 늦게 와도 내가 차단한 번치는 삭제 안내보다 접근 제한이 먼저다(%s)',
     async (_label, screenOf) => {
       mockDb.update((state) => ({
         ...state,
@@ -322,7 +346,7 @@ describe('다른 번치 차단(가짜 서버)', () => {
         releaseBlocks = resolve;
       });
       server.use(
-        http.get('/api/bunches/3/home', () => fail(404, 'BUNCH_001')),
+        http.get('/api/bunches/3/home', () => fail(404, 'BUNCH_014')),
         http.get('/api/bunches/:viewerId/blocks', async () => {
           await blocksHeld;
           return undefined;
@@ -331,7 +355,7 @@ describe('다른 번치 차단(가짜 서버)', () => {
       const client = createTestQueryClient();
       render(screenOf(), { wrapper: createQueryWrapper(client) });
 
-      // 홈 404가 반영된 뒤에도 「찾을 수 없음」으로 보내지 않고 확인 중 화면을 유지
+      // 홈 404가 반영된 뒤에도 이전 화면으로 보내지 않고 확인 중 화면을 유지
       await waitFor(() =>
         expect(
           client

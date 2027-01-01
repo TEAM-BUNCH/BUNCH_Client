@@ -26,7 +26,7 @@ export const pinAd = (adId: string) =>
 const adLikePath = (adId: string) =>
   `feed/advertisements/${requireWireId(adId, 'invalid advertisement')}/like`;
 
-/** 지금 번치 명의로 광고 좋아요를 켜거나 끔(6.1.5 로직 6). 같은 요청을 반복해도 결과가 같음. 서버 API가 없어 가짜 서버 경로 */
+/** 지금 번치 명의로 광고 좋아요를 켜거나 끔(6.1.5 로직 6). 같은 요청을 반복해도 결과가 같음. */
 export const setAdLike = (adId: string, liked: boolean) =>
   requestData(
     liked ? bffApi.put(adLikePath(adId)) : bffApi.delete(adLikePath(adId)),
@@ -57,5 +57,5 @@ const recordAd = async (adId: string, kind: 'impressions' | 'clicks') => {
 /** 번치 스팟 노출 1회 기록(API 명세 「번치 스팟 노출 기록」, 서버는 호출마다 1회로 셈) */
 export const recordAdImpression = (adId: string) => recordAd(adId, 'impressions');
 
-/** 번치 스팟 사진 클릭 1회 기록(API 명세 「번치 스팟 사진 클릭 기록」, 카드를 눌러 상세로 갈 때, 상세를 꺼 둔 동안은 외부 링크를 열 때. 셀 시점은 기획 확인 중) */
+/** 번치 스팟 사진 클릭 1회 기록(API 명세 「번치 스팟 사진 클릭 기록」, 카드를 눌러 상세로 갈 때. 셀 시점은 기획 확인 중) */
 export const recordAdClick = (adId: string) => recordAd(adId, 'clicks');

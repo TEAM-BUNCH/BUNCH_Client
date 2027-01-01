@@ -13,6 +13,8 @@ const SNAPSHOT_CAP_MS = 3000;
 const SHEET_CLOSE_WAIT_MS = 500;
 // 쉘이 덮기에 답하지 않아도 전환을 진행하는 상한(그동안 전환이 멈추지 않게)
 const COVER_WAIT_CAP_MS = 1000;
+// 탭을 바꾼 뒤 이 화면이 가려졌다는 신호가 오지 않아도 움직이는 상한(덮개를 치우는 쉘의 3초보다 짧게)
+const TAB_HIDE_WAIT_CAP_MS = 1000;
 
 // 쉘 화면 전체 전환의 진행: 시트 닫힘 대기 → 덮음 → 끝 알림. aborted면 덮이는 즉시 치움
 type NativeCover = { stage: 'waiting' | 'covered' | 'finishing'; aborted: boolean };
@@ -58,6 +60,23 @@ export function useBunchSwitchMotion(anchorRef: RefObject<HTMLElement | null>, b
     stopWaiting(snapshot.current);
     snapshot.current.clone.remove();
     snapshot.current = null;
+  };
+
+  // 새 번치를 다른 탭이 그릴 때: iOS가 두 탭을 겹쳐 흐리며 바꾸므로 이 화면이 다 가려진 뒤 쉘에 끝을 알림(카드 안에 이전 탭이 비치지 않게)
+  const finishInOtherTab = () => {
+    if (nativeCover.current?.stage !== 'covered') {
+      cancel();
+      return;
+    }
+    nativeCover.current = null;
+    const finish = () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', finish);
+      void appBridge.finishScreenSwitch().catch(() => {});
+    };
+    const timer = setTimeout(finish, TAB_HIDE_WAIT_CAP_MS);
+    if (document.visibilityState === 'hidden') finish();
+    else document.addEventListener('visibilitychange', finish);
   };
 
   // 쉘이 화면을 덮은 뒤(덮지 못했거나 웹 복제면 바로) 끝남. 덮기 전에 번치가 바뀌면 모션 없이 바뀌므로 부르는 쪽이 기다렸다 바꿈
@@ -226,5 +245,5 @@ export function useBunchSwitchMotion(anchorRef: RefObject<HTMLElement | null>, b
     };
   }, [anchorRef, bunchId]);
 
-  return { begin, cancel };
+  return { begin, cancel, finishInOtherTab };
 }

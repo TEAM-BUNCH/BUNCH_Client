@@ -4,7 +4,7 @@ import { http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockDb } from '@/mocks/db';
 import { MOCK_BUNCH_ID, MOCK_EXTERNAL_BUNCH_IDS } from '@/mocks/db/seed';
-import { fail } from '@/mocks/lib/envelope';
+import { fail, ok } from '@/mocks/lib/envelope';
 // 가짜 서버 응답에 기대므로 직접 연결(PR의 `--changed`가 handler 변경 때 이 테스트를 고르게)
 import { server } from '@/mocks/server';
 import { sharedKeys } from '@/shared/query/keys';
@@ -50,10 +50,12 @@ const followed = () =>
     ],
   }));
 const target = String(MOCK_EXTERNAL_BUNCH_IDS.public);
+const searchResultsKey = [...sharedKeys.bunchSearchResults(viewer), '캠핑'];
 const setup = () => {
   const client = createTestQueryClient();
-  // 무효화를 확인할 내 번치 홈·다른 번치 홈(관찰자가 없어 다시 받지 않고 표시만 바뀜)
+  // 무효화를 확인할 내 번치 홈·다른 번치 홈·번치 검색 결과(관찰자가 없어 다시 받지 않고 표시만 바뀜)
   client.setQueryData(sharedKeys.bunchHome(viewer), {});
+  client.setQueryData(searchResultsKey, { pages: [], pageParams: [] });
   client.setQueryData(bunchHomeKeys.otherBunchHome(target, viewer), {
     followState: 'NONE',
     bunch: { visibility: 'PUBLIC' },
@@ -77,6 +79,51 @@ describe('useFollowBunchMutation', () => {
     expect(client.getQueryState(bunchHomeKeys.otherBunchHome(target, viewer))?.isInvalidated).toBe(
       true,
     );
+    // 번치 검색으로 돌아오면 결과를 다시 받아 버튼 상태를 맞추게 표시만
+    expect(client.getQueryState(searchResultsKey)?.isInvalidated).toBe(true);
+  });
+
+  it('검색 결과 캐시의 그 번치 행은 성공한 뒤에만 확정값으로 바꾸고, 실패하면 그대로 둔다', async () => {
+    const { client, result } = setup();
+    const searchRow = (id: number) => ({
+      bunch: { id },
+      introduction: null,
+      followState: 'NONE',
+      followId: null,
+      current: false,
+    });
+    client.setQueryData(searchResultsKey, {
+      pageParams: [0],
+      pages: [{ items: [searchRow(Number(target)), searchRow(4)] }],
+    });
+    const rows = () =>
+      (
+        client.getQueryData(searchResultsKey) as {
+          pages: { items: { followState: string; followId: number | null }[] }[];
+        }
+      ).pages[0]!.items;
+
+    server.use(http.put('/api/bunches/:viewerId/following/:targetId', () => fail(500, 'X')));
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({ targetId: target, change: { kind: 'follow' } }),
+      ).rejects.toBeDefined();
+    });
+    expect(rows().map((row) => row.followState)).toEqual(['NONE', 'NONE']);
+
+    server.resetHandlers();
+    await act(() => result.current.mutateAsync({ targetId: target, change: { kind: 'follow' } }));
+    const followId = myExternalFollows()[0]!.id;
+    expect(rows()[0]).toMatchObject({ followState: 'FOLLOWING', followId });
+    expect(rows()[1]).toMatchObject({ followState: 'NONE' });
+
+    await act(() =>
+      result.current.mutateAsync({
+        targetId: target,
+        change: { kind: 'unfollow', followId: String(followId) },
+      }),
+    );
+    expect(rows()[0]).toMatchObject({ followState: 'NONE', followId: null });
   });
 
   it('이미 해제된 관계(404) 취소는 성공으로 본다', async () => {
@@ -112,6 +159,63 @@ describe('useFollowBunchMutation', () => {
       ),
     ).rejects.toThrow();
     expect(toast).toHaveBeenCalledWith(BUNCH_HOME_MESSAGES.followFailed);
+  });
+
+  it('차단으로 거절되면 받아 둔 그 번치 프로필을 지운다(접근 제한 화면 전에 옛 내용이 보이지 않게)', async () => {
+    server.use(
+      http.put('/api/bunches/:viewerId/following/:targetId', () => fail(404, 'BUNCH_009')),
+    );
+    const { client, result } = setup();
+
+    await expect(
+      act(() => result.current.mutateAsync({ targetId: target, change: { kind: 'follow' } })),
+    ).rejects.toThrow();
+    expect(client.getQueryData(bunchHomeKeys.otherBunchHome(target, viewer))).toBeUndefined();
+  });
+
+  it('관계 ID가 지금 관계와 달라 취소되지 않으면(200, cancelled NONE) 되돌리고 안내한다', async () => {
+    followed();
+    const { client, result } = setup();
+    client.setQueryData(bunchHomeKeys.otherBunchHome(target, viewer), {
+      followState: 'FOLLOWING',
+      followId: 1,
+      bunch: { visibility: 'PUBLIC' },
+    });
+
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({
+          targetId: target,
+          change: { kind: 'unfollow', followId: '99' },
+        }),
+      ).rejects.toThrow();
+    });
+    expect(myExternalFollows()).toHaveLength(1);
+    // 누르기 전 값으로 되돌림(취소 예상값이 지운 관계 ID까지)
+    expect(client.getQueryData(bunchHomeKeys.otherBunchHome(target, viewer))).toMatchObject({
+      followState: 'FOLLOWING',
+      followId: 1,
+    });
+    expect(toast).toHaveBeenCalledWith(BUNCH_HOME_MESSAGES.followFailed);
+  });
+
+  it('이미 관계가 없어 취소되지 않은 응답(followState NONE)은 성공으로 본다', async () => {
+    server.use(
+      http.delete('/api/bunches/:viewerId/following/:targetId', () =>
+        ok({ followState: 'NONE', followId: null, cancelled: 'NONE' }),
+      ),
+    );
+    const { result } = setup();
+
+    await expect(
+      act(() =>
+        result.current.mutateAsync({
+          targetId: target,
+          change: { kind: 'unfollow', followId: '1' },
+        }),
+      ),
+    ).resolves.toBe('NONE');
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it('관계 ID 없이 취소하면 팔로우 요청으로 같은 관계의 ID를 얻어 해제한다', async () => {

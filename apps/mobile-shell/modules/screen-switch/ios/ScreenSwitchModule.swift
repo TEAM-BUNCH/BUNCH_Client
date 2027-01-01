@@ -175,7 +175,7 @@ public class ScreenSwitchModule: Module {
 
   // 탭마다 차례로 붙임: 지금 탭·이미 창에 붙은 탭·다 그린 탭은 건너뜀. 탭 화면이 창에서 떨어지면 멈추고, 앱이 비활성이면 멈췄다가 활성화될 때 이어 감
   private func warmUp(_ controller: UITabBarController, index: Int) {
-    let children = controller.viewControllers ?? []
+    let children = Self.tabScreens(controller)
     guard index < children.count, controller.view.window != nil else {
       warmingUp = false
       return
@@ -290,6 +290,13 @@ public class ScreenSwitchModule: Module {
       if let found = findWebView(subview) { return found }
     }
     return nil
+  }
+
+  // react-native-screens는 iOS 26.1부터 탭을 setTabs로 등록하고, 그러면 viewControllers가 비어 있음(#967)
+  private static func tabScreens(_ controller: UITabBarController) -> [UIViewController] {
+    if let screens = controller.viewControllers, !screens.isEmpty { return screens }
+    if #available(iOS 18.0, *) { return controller.tabs.compactMap(\.viewController) }
+    return []
   }
 
   private static func findTabBarController(_ controller: UIViewController?) -> UITabBarController? {

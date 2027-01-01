@@ -10,6 +10,13 @@
 
 Dependabot 버전 업데이트는 공개 14일이 지난 버전만 연다(`cooldown`). pnpm 11은 공개 1일이 안 된 버전을 설치하지 않아(`minimum-release-age` 기본값) 갓 나온 버전 PR은 CI 설치에서 실패하기 때문이다. 정확히 고정한 도구(`oxlint`·`oxlint-tsgolint`·`oxfmt`·`@playwright/test`)는 버전 업데이트에서 빼고 사람이 올린다. oxlint는 규칙 대조(결정 037), oxfmt는 포맷 결과, `@playwright/test`는 E2E 컨테이너 이미지 태그를 함께 바꿔야 하기 때문이다. `cooldown`은 버전 업데이트에만 적용되고 보안 업데이트(security updates)는 바로 열린다.
 
+보안 경고는 상위 패키지가 허용하는 범위 안에서 고친다.
+
+- 간접 의존성은 `pnpm update -r --depth Infinity --lockfile-only <패키지>`로 해당 패키지만 올린다. 모바일 쉘은 `apps/mobile-shell`에서 따로 실행한다.
+- 명령 뒤에도 취약한 버전이 남으면 lockfile의 해당 항목만 수정된 버전으로 고친다. 그다음 `pnpm install --frozen-lockfile`과 `pnpm audit`으로 확인한다.
+- `pnpm dedupe`는 쓰지 않는다. 경고와 무관한 Expo 네이티브 모듈 버전까지 바뀐다.
+- 수정된 버전이 상위 패키지의 허용 범위 밖이면 `overrides`로 강제하지 않는다(변조 가드가 막음). 실제로 닿는 경로가 있는지 확인하고, 상위 패키지가 지원할 때 올린다.
+
 ## 변조 가드와 CODEOWNERS
 
 저장소가 탈취된 계정으로 변조되는 공급망 공격을 막기 위한 두 겹이다. 폴더를 열거나 `install`·`dev`·`lint`를 돌리는 것만으로 코드가 실행되게 만드는 변경이 대상이다.
@@ -42,9 +49,11 @@ Dependabot 버전 업데이트는 공개 14일이 지난 버전만 연다(`coold
 - `DESIGN_TOKENS_PR_TOKEN`도 저장소 secret에 둔다(2026-12-19 결정). `design-token`에는 write 권한자 누구나 push할 수 있어서, 그 브랜치로 제한한 environment에 둬도 workflow를 바꿔 push하면 읽힌다. `design-token` 전용 ruleset은 삭제·force push만 막고(bypass 조직 관리자) push하는 사람은 제한하지 않는다. PR 필수 규칙을 걸면 Tokens Studio와 workflow의 직접 push가 막히므로 `protection`에 넣지 않는다. 이 브랜치의 변경은 `develop` PR의 승인을 거쳐 들어간다. `publish`가 지정한 `design-tokens` environment는 없으면 첫 실행 때 제한 없이 자동으로 생긴다. 이 environment에는 보호 규칙과 같은 이름의 secret을 추가하지 않는다
 - 남는 위험: write 권한자가 다른 브랜치의 workflow로 두 자동 PR 토큰 중 하나를 읽으면, 토큰 주인 계정으로 자기 PR을 승인해 승인 1명을 채울 수 있다. 토큰 주인이 CODEOWNERS에 있으면 Code Owners 승인도 채워져 `develop`·`main`까지 혼자 머지할 수 있다. `design-token` PR은 작성자가 토큰 주인이라, 브랜치에 push한 사람이 직접 승인할 수도 있다. 그래서 리뷰어는 이 PR의 diff가 `tokens.json`·`tokens.css`뿐인지 확인한다. write 권한을 좁게 관리하고, 유출이 의심되면 토큰을 폐기한다
 - `OPENAPI_SYNC_PR_TOKEN`·`DESIGN_TOKENS_PR_TOKEN` 모두 `Workflows` 권한 없이 발급한다. 그러면 `.github/workflows`를 바꾸는 push가 거부돼, 토큰으로 workflow를 바꿔 다른 secret을 꺼내는 경로가 줄어든다. Tokens Studio가 쓰는 PAT도 같다
+- 리니어 카드용 `LINEAR_API_KEY`는 저장소 secret에 둔다. 쓰기 권한자가 다른 브랜치의 workflow로 읽을 수 있는 위험이 남는다. 그래서 키 권한을 Read와 Create and update issues, 팀을 `Bunchteam`으로 제한한다. 유출이 의심되면 리니어 Security & access에서 키를 폐기하고 새로 등록한다.
 - `CHROMATIC_PROJECT_TOKEN`은 모든 브랜치 push에서 돌아야 해서 저장소 secret에 남는다. 공급망 코드는 job 경계로 막지만, write 권한자가 다른 브랜치에서 `chromatic.yml`을 바꾸면 읽을 수 있다(영향은 스냅샷 업로드·baseline 조작). 남는 위험으로 두고 write 권한을 좁게 관리한다
 - 정적 분석(`static-analysis.yml`)은 secretless 분석이라 저장소에 토큰 secret이 없다. 다만 write 권한자는 아무 브랜치의 workflow에서 30분짜리 분석 토큰을 받을 수 있다. 영향은 SonarQube Cloud 쪽 분석 결과 위조(기준선 덮어쓰기 등)이고, 머지를 막는 체크가 아니라 머지 판정은 바뀌지 않는다. 남는 위험으로 두고 write 권한을 좁게 관리한다(`docs/workflows/static-analysis.md`)
 - AI 자동 작업(`ai-fix.yml`)의 `CLAUDE_CODE_OAUTH_TOKEN`은 `ai-fix`, `DISCORD_BOT_TOKEN`은 `ai-fix-notify` environment(둘 다 배포 브랜치 `develop`)에만 둔다. `/install-github-app`이 저장소 secret으로 토큰을 등록하면 environment로 옮기고 저장소 secret은 지운다. 구독 토큰은 발급한 사람 계정의 사용량을 쓰므로, 그 사람이 팀을 떠나면 다시 발급한다. 실행은 `AI` 라벨을 붙인 write 권한자만 시작할 수 있다. 허용한 명령만으로도 테스트·설정 파일을 고쳐 저장소 코드를 실행할 수 있어서, 경계는 라벨 전 입력 확인과 쓰기 권한자 댓글만 전달하는 필터다. 하위 프로세스 env 정리(`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB`)는 best-effort 심층 방어다. 코드가 실행되면 부모 프로세스 env나 프로젝트 hook을 거쳐 토큰을 읽을 수 있다. Claude가 도는 job의 workflow 토큰은 읽기만 둔다. 리뷰 게시용 쓰기 토큰은 Claude가 없는 `review-publish` job에만 둔다. 유출이 의심되면 구독 토큰을 폐기하고 다시 발급한다(`docs/workflows/ci.md` 「AI 자동 작업」)
+- 서버 변경 대조(`server-gap.yml`)도 `ai-fix` environment의 구독 토큰을 쓴다. `ai-fix.yml`과 달리 사람이 라벨을 붙이지 않아도 매주 실행된다. 그래서 이슈·PR은 쓰기 권한자와 Claude 앱이 쓴 것만 넘기고, Claude에게 셸·웹·편집과 작업 폴더 밖 검색을 주지 않는다. Discord 웹훅(`DISCORD_SERVER_GAP_WEBHOOK_URL`)은 Claude가 없는 `notify` job에만 둔다(`docs/workflows/ci.md` 「서버 변경 대조」)
 - `DISCORD_BOT_TOKEN`은 Discord 제보 봇(별도 저장소 `TEAM-BUNCH/bunch-team-tools`, Render에서 실행)의 토큰이다. 저장소 코드를 실행하는 `fix` job과 runner를 나눈 `notify` job에만 둔다. 같은 job의 다른 step은 같은 runner라 env를 나눠도 격리되지 않는다. 토큰이 새면 봇이 보는 채널의 메시지 원문을 읽고 글을 쓸 수 있다. 그래서 다른 채널에서는 봇 역할의 채널 보기를 거부해 봇이 버그 채널만 보게 한다(`@everyone`이 볼 수 있는 채널은 봇도 본다). 유출이 의심되면 Developer Portal에서 토큰을 다시 발급해 Render 서비스(재배포)와 `ai-fix-notify` 두 곳을 바꾸고, 의심 시점 이후 봇이 남긴 메시지·리액션을 확인한다
 - 배포용 `VERCEL_TOKEN`·`SENTRY_AUTH_TOKEN`은 `production` environment(배포 브랜치 `main`)에만 두고 저장소 secret에는 두지 않는다
 - develop 미리보기(`preview-deploy.yml`, 어드민·랜딩 job이 같은 토큰을 씀)는 `preview` environment(배포 브랜치 `develop`)에 미리보기 전용 `VERCEL_TOKEN`을 따로 둔다. Vercel 토큰은 프로젝트 단위로 좁힐 수 없어, 이 토큰으로도 같은 팀의 운영 web·admin 프로젝트를 배포·전환할 수 있다. 운영 배포를 지키는 기준이 「main 머지」에서 「develop 머지 + workflow 변경」까지 넓어진다. 두 브랜치 모두 PR·승인 1명·`/.github/` Code Owners 승인을 요구해 남는 위험으로 두고, 토큰에 만료일을 둔다. 유출이 의심되면 이 토큰만 폐기한다(`docs/workflows/preview-deployment.md`)

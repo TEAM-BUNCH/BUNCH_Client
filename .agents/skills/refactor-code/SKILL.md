@@ -17,9 +17,9 @@ description: 저장소의 코드 품질·검증 기준으로 의도된 동작을
 
 ## 진행
 
-1. 기존 coverage가 약하면 observable behavior regression test를 먼저 만든다.
+1. 기존 coverage가 약하면 `gen-tests`로 observable behavior regression test를 먼저 만든다.
 2. 중복, 책임 혼합, 숨은 side effect, 불명확 타입·이름, dead code 중 하나의 냄새를 한 pass에서 다룬다.
-3. 책임·상태·변경 이유가 다른 경우에만 component/hook/module을 추출한다.
+3. 책임·상태·변경 이유가 다른 경우에만 component/hook/module을 추출한다. hook이면 `.agents/guides/hook.md`를 읽고, 파일이 다른 소유 경계로 옮겨지면 `review-architecture`로 위치를 먼저 정한다.
 4. 관련 없는 formatting·이름 변경·기능 추가를 섞지 않는다.
 5. 실제 cross-app reuse가 확인되기 전에는 shared package로 올리지 않는다.
 6. public contract가 바뀌면 refactor가 아니라 별도 기능·구조 변경으로 분리하고 spec/docs 영향을 확인한다.

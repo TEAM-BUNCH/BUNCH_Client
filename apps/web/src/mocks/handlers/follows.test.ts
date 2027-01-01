@@ -83,14 +83,42 @@ describe('팔로우 PUT·DELETE', () => {
     ).toBe('COMMON_001');
   });
 
-  it('취소는 그 관계의 ID여야 하고, 다른 ID는 404·없는 ID는 400이다', async () => {
+  it('어느 쪽이든 차단 관계면 팔로우하지 않고 BUNCH_009(404)', async () => {
+    // 상대가 나를 차단한 경우(내가 차단한 번치 11은 시작 데이터)
+    mockDb.update((state) => ({
+      ...state,
+      blocks: [
+        ...state.blocks,
+        {
+          id: 99,
+          blockerBunchId: PUBLIC_ID,
+          targetBunchId: MOCK_BUNCH_ID,
+          createdAt: '2026-12-01T00:00:00.000Z',
+        },
+      ],
+    }));
+    for (const target of [PUBLIC_ID, 11]) {
+      const result = await call<Follow>('PUT', following(MOCK_BUNCH_ID, target));
+      expect(result.status).toBe(404);
+      expect(result.json.error?.code).toBe('BUNCH_009');
+    }
+    expect(myExternalFollows()).toEqual([]);
+  });
+
+  it('취소는 그 관계의 ID일 때만 지우고, 다른 ID·관계 없음은 200으로 지금 관계를 준다', async () => {
+    type Cancellation = { followState: string; followId: number | null; cancelled: string };
     const { followId } = (await call<Follow>('PUT', following(MOCK_BUNCH_ID, PUBLIC_ID))).json.data;
     const path = following(MOCK_BUNCH_ID, PUBLIC_ID);
 
-    expect((await call('DELETE', `${path}?followId=${followId + 1}`)).status).toBe(404);
+    const mismatched = await call<Cancellation>('DELETE', `${path}?followId=${followId + 1}`);
+    expect(mismatched.status).toBe(200);
+    expect(mismatched.json.data).toEqual({ followState: 'FOLLOWING', followId, cancelled: 'NONE' });
     expect((await call('DELETE', path)).status).toBe(400);
-    const cancelled = await call<{ cancelled: string }>('DELETE', `${path}?followId=${followId}`);
+    const cancelled = await call<Cancellation>('DELETE', `${path}?followId=${followId}`);
     expect(cancelled.json.data.cancelled).toBe('FOLLOWING');
     expect(myExternalFollows()).toEqual([]);
+    const again = await call<Cancellation>('DELETE', `${path}?followId=${followId}`);
+    expect(again.status).toBe(200);
+    expect(again.json.data).toEqual({ followState: 'NONE', followId: null, cancelled: 'NONE' });
   });
 });

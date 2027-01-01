@@ -17,13 +17,6 @@ export const MY_MESSAGES = {
     logout: '로그아웃',
     withdrawal: '탈퇴하기',
   },
-  // 로그아웃 확인 창(화면 설계서 MY(4) 4번). 문의하기는 공용(`COMMON_MESSAGES`)
-  logout: {
-    title: '로그아웃할까요?',
-    confirm: '로그아웃',
-    // 기능명세서 7.5.2 예외 처리
-    failed: COMMON_MESSAGES.temporaryFailure,
-  },
   cancel: '취소',
   // 약관 및 개인정보(화면 설계서 MY(4), 기능명세서 7.4.4·7.4.5)
   termsSettings: {

@@ -1,7 +1,9 @@
 import { createRetryPolicy, normalizeError, requestFailureKind } from '@app/api-core';
 import { toast } from '@app/design-system';
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { apiErrorCode } from '../api/client/errorStatus';
 import { captureRequestFailure } from '../config/posthog';
+import { isMemberSuspendedError, memberSuspension } from '../lib/memberSuspension';
 import { reportApiError } from '../lib/reportApiError';
 
 declare module '@tanstack/react-query' {
@@ -11,10 +13,14 @@ declare module '@tanstack/react-query' {
       persist?: boolean;
       /** 쪽 단위 목록의 첫 쪽만 저장(저장본 크기와 복원 뒤 다시 받는 쪽 수를 줄임) */
       persistFirstPageOnly?: boolean;
+      /** 첫 쪽을 저장하기 전에 바꿈(앱을 다시 열 때 보이지 않아야 하는 항목을 뺌) */
+      persistPage?: (_page: unknown) => unknown;
     };
     mutationMeta: {
       /** 실패하면 띄울 토스트 문구. 없으면 공통 알림 없이 화면이 직접 처리 */
       errorMessage?: string;
+      /** 화면이 따로 안내해 토스트를 띄우지 않을 서버 오류 코드 */
+      silentErrorCodes?: readonly string[] | undefined;
     };
   }
 }
@@ -45,6 +51,7 @@ export const DEFAULT_STALE_TIME = 5 * 60 * 1000;
  * 401 재발급 뒤 재시도는 browserClient가 별도로 처리
  * 기본 staleTime 5분: 5분 안에 돌아오면 다시 요청하지 않고, 지난 뒤 화면 진입·앱 복귀(포커스) 때 갱신
  * mutation 실패는 `meta.errorMessage`가 있을 때만 토스트(서버 `error.message`는 문구 키라 보여 주지 않음)
+ * 이용 제한 거절(403 `USER_008`)은 안내 창을 띄울 수 있으면 토스트 없이 안내 창만(기능명세서 1.6.1). 이미 이용 제한 화면들이면 토스트
  * 조회·mutation의 최종 실패 중 개발팀이 알아야 하는 것만 Sentry로 보고(`reportApiError`), 실패 종류별 빈도는 PostHog로 셈
  */
 export const createQueryClient = () =>
@@ -63,7 +70,9 @@ export const createQueryClient = () =>
         reportApiError(error);
         countFailure('mutation', error);
         const message = mutation.meta?.errorMessage;
-        if (message) toast(message);
+        const noticeShown = isMemberSuspendedError(error) && memberSuspension.isNoticeEnabled();
+        const silent = mutation.meta?.silentErrorCodes?.includes(apiErrorCode(error) ?? '');
+        if (message && !noticeShown && !silent) toast(message);
       },
     }),
     defaultOptions: {

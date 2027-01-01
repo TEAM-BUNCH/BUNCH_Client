@@ -6,6 +6,9 @@ export const COMMON_MESSAGES = {
   permissionChanged: '권한이 변경되어 해당 기능을 이용할 수 없어요.',
   needMembersTitle: '함께할 멤버가 없어요',
   followRequestCanceled: '팔로우 요청을 취소했어요.',
+  followed: (bunchName: string) => `${bunchName} 번치를 팔로우했어요.`,
+  followRequested: (bunchName: string) => `${bunchName} 번치에 팔로우를 요청했어요.`,
+  unfollowed: (bunchName: string) => `${bunchName} 번치 팔로우를 취소했어요.`,
   bunchLimit: '참여할 수 있는 번치는 최대 10개예요.',
   draftDeleted: '작성 중인 번들을 삭제했어요.',
   invalidInvitation: '유효하지 않은 링크입니다.',
@@ -19,4 +22,8 @@ export const COMMON_MESSAGES = {
   contactDescription: '오픈채팅 상담 채널로 이동해요.',
   contactConfirm: '열기',
   contactCancel: '취소',
+  // 로그아웃 확인 창(기능명세 7.5.2, 화면 설계서 MY(4) 4번)
+  logoutTitle: '로그아웃할까요?',
+  logoutConfirm: '로그아웃',
+  logoutCancel: '취소',
 } as const;

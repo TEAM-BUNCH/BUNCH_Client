@@ -113,7 +113,7 @@ export const hasNativeMethod = (method: keyof AppBridgeMethods) =>
   isNativeShell() && nativeMethods.isNativeMethodAvailable(method);
 
 /**
- * 화면 맥락이 바뀌는 이동 직전에 iOS 쉘이 지금 화면을 덮게 함(#611): 로그아웃·탈퇴(탭 화면 → 로그인), 흐름을 마치고 탭 화면으로(첫 화면 → 탭 화면)
+ * 화면 맥락이 바뀌는 이동 직전에 iOS 쉘이 지금 화면을 덮게 함(#611): 로그아웃·탈퇴(탭 화면 → 로그인), 쓰는 중 이용 제한 안내의 「확인」(탭 화면 → 이용 제한, #916), 흐름을 마치고 탭 화면으로(첫 화면 → 탭 화면)
  * 쉘은 첫 화면 ↔ 탭 화면을 바꾼 뒤 보이는 WebView가 다 그리면 페이드로 걷음. 덮지 못하면(이전 쉘·동작 줄이기·브라우저) 그대로 이동
  */
 export const coverContextSwitch = async (): Promise<void> => {
@@ -224,7 +224,14 @@ export const openTabPath = (href: string, push: (_href: string) => void) =>
 export const replaceTabPath = (
   href: string,
   replace: (_href: string) => void,
-  { toast }: { toast?: string | undefined } = {},
+  {
+    toast,
+    onTabSelected,
+  }: {
+    toast?: string | undefined;
+    /** 쉘이 다른 탭으로 전환을 시작한 직후(이 WebView가 다 가려지기 전) */
+    onTabSelected?: () => void;
+  } = {},
 ) => {
   const move = () =>
     // 안내를 띄울 쉘 토스트가 없는 이전 쉘은 전환하지 않음(가려질 WebView에 안내가 떠 보이지 않으므로)
@@ -234,6 +241,7 @@ export const replaceTabPath = (
     ).then((selected) => {
       const own = SHELL_TAB_IDS.find((tab) => tab === nativeShellTab());
       const target = SHELL_TAB_IDS.find((tab) => href === `/${tab}`);
+      if (selected) onTabSelected?.();
       // 이 WebView는 곧 가려지므로 결과 안내는 전환한 탭에 쉘 토스트로(웹 토스트와 같은 3초)
       if (selected && target && toast) {
         void appBridge

@@ -11,6 +11,7 @@ export { BunchMenu } from './menu/BunchMenu';
 export { BunchNotifications } from './notifications/BunchNotifications';
 export { BunchProfileEdit } from './menu/BunchProfileEdit';
 export { BunchRoleGuide } from './members/BunchRoleGuide';
+export { CurrentBunchGate } from './home/CurrentBunchGate';
 export { FollowRequests } from './follows/FollowRequests';
 export { MyBunchFollows } from './follows/MyBunchFollows';
 export { OtherBunch } from './bunches/OtherBunch';

@@ -512,11 +512,9 @@ export type HapticKind = z.infer<typeof hapticKindSchema>;
 
 /** 이미 선택된 탭을 다시 누름(웹이 지금 화면을 맨 위로). 모든 탭 WebView에 보내므로 웹이 `tab`으로 자기 탭인지 가림 */
 export const nativeTabReselectSchema = z.object({ tab: tabIdSchema }).strict();
-export type NativeTabReselect = z.infer<typeof nativeTabReselectSchema>;
 
 /** 이미 선택된 탭을 꾹 누름(번치 탭은 전환 시트). 모든 탭 WebView에 보내므로 웹이 `tab`으로 자기 탭인지 가림 */
 export const nativeTabLongPressSchema = z.object({ tab: tabIdSchema }).strict();
-export type NativeTabLongPress = z.infer<typeof nativeTabLongPressSchema>;
 
 /**
  * iOS 키보드가 움직이기 직전 알림(keyboardWillChangeFrame, #568). 웹이 같은 시간 동안 앱 틀 높이를 키보드에 맞춤

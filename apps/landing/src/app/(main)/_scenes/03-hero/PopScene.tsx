@@ -39,7 +39,7 @@ export function PopScene({ layout, activeIndex, isNear }: PopSceneProps) {
 
   return (
     <>
-      <div data-pop="scene" className="invisible absolute inset-0">
+      <div data-pop="scene" className="pointer-events-none invisible absolute inset-0">
         <PopStage layout={layout} photoIndexes={isNear ? photoIndexes : []} />
       </div>
       <PopCopy />

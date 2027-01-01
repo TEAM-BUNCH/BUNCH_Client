@@ -1,4 +1,4 @@
-import { Header, Skeleton } from '@app/design-system';
+import { Header, LineDotsLargeIcon, Skeleton } from '@app/design-system';
 import { HeaderBackButton } from '@/shared/components/layout/HeaderBackButton';
 import { PageShell } from '@/shared/components/layout/PageShell';
 import { FEED_MESSAGES as text } from '../../constants/messages';
@@ -6,7 +6,19 @@ import { FEED_MESSAGES as text } from '../../constants/messages';
 /** BUNCH SPOT 상세를 주소로 바로 열어 카드 데이터 없이 받는 동안(프로필 줄 → 장소 정보 → 사진 자리) */
 export function BunchSpotDetailSkeleton({ onBack }: { onBack: () => void }) {
   return (
-    <PageShell header={<Header leading={<HeaderBackButton onClick={onBack} />} />}>
+    <PageShell
+      header={
+        <Header
+          leading={<HeaderBackButton onClick={onBack} />}
+          // 더보기는 받기 전이라 모양만(누를 수 없음)
+          trailing={
+            <span aria-hidden="true" className="text-icon-primary flex">
+              <LineDotsLargeIcon />
+            </span>
+          }
+        />
+      }
+    >
       <p role="status" className="sr-only">
         {text.spotLoading}
       </p>

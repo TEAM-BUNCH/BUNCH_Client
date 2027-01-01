@@ -85,10 +85,10 @@ describe('가짜 서버 번치 멤버 목록', () => {
     expect(await response.json()).toMatchObject({ success: false, error: { code: 'COMMON_001' } });
   });
 
-  it('없는 번치는 BUNCH_009(404)이다', async () => {
+  it('없는 번치는 BUNCH_014(404)이다', async () => {
     const response = await fetch('/api/bunches/999/members');
     expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({ error: { code: 'BUNCH_009' } });
+    expect(await response.json()).toMatchObject({ error: { code: 'BUNCH_014' } });
   });
 
   it('소속이 아니어도 공개 번치는 조회하고, 서로 차단했으면 BUNCH_009(404)이다', async () => {

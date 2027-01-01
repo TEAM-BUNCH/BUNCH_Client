@@ -25,7 +25,7 @@ const pairOf = (params: Record<string, string | readonly string[] | undefined>) 
   const state = mockDb.get();
   if (!isMine(state, viewerId)) return { error: fail(403, 'AUTH_002') };
   if (!state.bunches.some((bunch) => bunch.id === targetId)) {
-    return { error: fail(404, 'RESOURCE_001') };
+    return { error: fail(404, 'BUNCH_014') };
   }
   return { viewerId, targetId, state };
 };
@@ -121,7 +121,7 @@ export const blockHandlers = [
     }
     const state = mockDb.get();
     if (!isMine(state, viewerId)) return fail(403, 'AUTH_002');
-    if (!state.bunches.some((bunch) => bunch.id === targetId)) return fail(404, 'RESOURCE_001');
+    if (!state.bunches.some((bunch) => bunch.id === targetId)) return fail(404, 'BUNCH_014');
     const report: MockReport = {
       id: nextId(state.reports),
       reporterBunchId: viewerId,
