@@ -307,6 +307,7 @@ describe('usePhotoBox 머무는 동안 다시 받기', () => {
   it('확인하는 중에 선택을 시작하면 그 확인을 취소하고, 끝난 뒤 다시 확인해 반영한다', async () => {
     const list = { total: 50 };
     const counts = servePhotos(list);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const client = createTestQueryClient();
     const { result, rerender } = renderHook(
       ({ paused }) => usePhotoBox(undefined, { progressive: true, paused }),
@@ -320,7 +321,7 @@ describe('usePhotoBox 머무는 동안 다시 받기', () => {
     act(() => void client.invalidateQueries({ queryKey }));
     expect(client.isFetching({ queryKey })).toBe(1);
     rerender({ paused: true });
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await vi.advanceTimersByTimeAsync(DISCONNECTED_POLL_MS);
     // 취소한 확인 1건까지만 나가고 목록은 그대로
     expect(counts.dated).toBeLessThanOrEqual(before + 1);
     expect(readyData(result.current.state).photos).toHaveLength(50);
