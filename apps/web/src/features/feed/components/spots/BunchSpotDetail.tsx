@@ -2,6 +2,7 @@
 
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
+import { usePreservedCallback } from 'react-simplikit';
 import { isUnavailableTarget } from '@/shared/api/client/errorStatus';
 import { isNativeShell } from '@/shared/bridge/client';
 import { useBackOr } from '@/shared/hooks/useBackOr';
@@ -47,13 +48,14 @@ export function BunchSpotDetail({ adId }: { adId: string }) {
   const left = useRef(false);
   const { openHideConfirm, hiding, hidden, sheetClosed } = useHideAdConfirm({
     ad: { id: adId, title: ad?.title ?? '' },
-    onHidden: () => {
+    // 시트를 연 뒤 명의가 바뀔 수 있어 끝났을 때의 `preview`를 봄
+    onHidden: usePreservedCallback(() => {
       if (left.current || !isOnSpot(adId)) return;
       left.current = true;
       if (preview) leaveHiddenSlot({ ...preview.slot, ad: preview.ad });
       backOr(FEED_PATHS.home);
       if (!preview) toastAfterNavigation(text.adHidden);
-    },
+    }),
   });
   useForgetHiddenSpot(adId);
 

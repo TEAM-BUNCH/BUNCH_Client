@@ -465,6 +465,31 @@ describe('BunchSpotDetail', () => {
       expect(moves()).toBe(1);
     });
 
+    it('응답 전에 명의가 바뀌면(다른 탭에서 번치 전환) 누른 자리를 넘기지 않고 토스트로 알린다', async () => {
+      serve(() => ok(response()));
+      const pending = deferHide();
+      rememberSpotPreview(card, slot, 'b');
+      const client = renderDetail();
+
+      await confirmHide(userEvent.setup());
+      await sheetGone();
+      act(() => {
+        client.setQueryData(sharedKeys.me(), {
+          memberId: 'me',
+          bunch: { id: 'c', name: '등산모임' },
+        });
+      });
+      // 새 명의로 상세를 받아 화면에 반영된 뒤
+      await waitFor(() =>
+        expect(client.getQueryState(feedKeys.spot('71', 'c'))?.status).toBe('success'),
+      );
+      pending.finish(ok(null));
+
+      await waitFor(() => expect(toastAfterNavigation).toHaveBeenCalledWith(HIDDEN));
+      expect(readHiddenSlot()).toBeUndefined();
+      expect(moves()).toBe(1);
+    });
+
     it('숨기는 중에는 알리고 화면을 막아 다시 누를 수 없으며, 그사이 받은 「볼 수 없음」은 안내하지 않는다', async () => {
       let hidden = false;
       serve(() => (hidden ? fail(404, 'RESOURCE_001') : ok(response())));
