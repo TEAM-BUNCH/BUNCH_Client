@@ -3,6 +3,8 @@ import { fail, ok } from '../lib/envelope';
 
 // BFF 경로는 백엔드 경로에서 `/api/v1`을 뺀 경로(docs/architecture/api-boundary.md)
 const HEX_TOKEN = /^(?:[0-9a-fA-F]{2})+$/;
+const FID = /^[A-Za-z0-9_-]{22}$/;
+const PLATFORMS = new Set(['IOS', 'ANDROID']);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ENVIRONMENTS = new Set(['SANDBOX', 'PRODUCTION']);
 const STATUSES = new Set(['NOT_DETERMINED', 'DENIED', 'AUTHORIZED', 'PROVISIONAL']);
@@ -25,6 +27,34 @@ export const pushDeviceHandlers = [
       !ENVIRONMENTS.has(environment) ||
       typeof authorizationStatus !== 'string' ||
       !STATUSES.has(authorizationStatus)
+    ) {
+      return fail(400, 'COMMON_001');
+    }
+    return ok({
+      installationId,
+      environment,
+      authorizationStatus,
+      registeredAt: new Date().toISOString(),
+    });
+  }),
+
+  // PUT /api/v1/members/me/push-devices/{installationId}/fcm: 서버 FCM 등록 계약 검증(FID는 응답에 돌려주지 않음)
+  http.put('/api/members/me/push-devices/:installationId/fcm', async ({ params, request }) => {
+    const installationId = String(params.installationId);
+    if (!UUID.test(installationId)) return fail(400, 'COMMON_001');
+    const body: unknown = await request.json().catch(() => null);
+    if (typeof body !== 'object' || body === null) return fail(400, 'COMMON_002');
+    const { platform, fid, environment, authorizationStatus } = body as Record<string, unknown>;
+    if (
+      typeof platform !== 'string' ||
+      !PLATFORMS.has(platform) ||
+      typeof fid !== 'string' ||
+      !FID.test(fid) ||
+      typeof environment !== 'string' ||
+      !ENVIRONMENTS.has(environment) ||
+      typeof authorizationStatus !== 'string' ||
+      !STATUSES.has(authorizationStatus) ||
+      (platform === 'ANDROID' && authorizationStatus === 'PROVISIONAL')
     ) {
       return fail(400, 'COMMON_001');
     }

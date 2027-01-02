@@ -13,6 +13,7 @@ import type {
   PickPhotosResult,
   PickedPhotoResult,
   PushDeviceRegistration,
+  PushFcmRegistration,
   PushOpen,
   SaveImagesToAlbumResult,
   HideNativeToastParams,
@@ -59,6 +60,7 @@ export {
   pushAuthorizationStatusSchema,
   pushDeviceRegistrationSchema,
   pushDeviceTokenSchema,
+  pushFcmRegistrationSchema,
   pushEnvironmentSchema,
   pushOpenedSchema,
   pushOpenSchema,
@@ -100,6 +102,7 @@ export type {
   PickGalleryImagesOptions,
   PickPhotosResult,
   PushDeviceRegistration,
+  PushFcmRegistration,
   PushOpen,
   PushOpened,
   SaveImagesToAlbumResult,
@@ -145,6 +148,8 @@ export type AppBridgeMethods = {
   getPermissionStatus: (_kind: PermissionKind) => Promise<PermissionStatus>;
   /** 이 기기의 푸시 등록 정보(설치 ID·APNs 토큰·환경·알림 권한 상태). 서버 푸시 기기 등록에 씀. iOS 쉘에서만 값이 있고, 그 밖(안드로이드·브라우저·토큰을 받지 못한 기기)은 null. 토큰은 로그·오류에 남기지 않음 */
   getPushDeviceRegistration: () => Promise<PushDeviceRegistration | null>;
+  /** 이 기기의 FCM 등록 정보(설치 ID·FID). Firebase가 없는 쉘·FID를 받지 못한 기기·브라우저는 null. FID는 로그·오류에 남기지 않음 */
+  getPushFcmRegistration: () => Promise<PushFcmRegistration | null>;
   /** 이 설치의 푸시 기기 ID만 읽음(토큰을 얻지 않아 빠르고 권한 창도 없음). 로그아웃 때 서버에서 이 기기를 해제하는 데 씀. 아직 등록한 적이 없으면 null */
   getPushInstallationId: () => Promise<string | null>;
   /** 네이티브 SDK 소셜 로그인. 성공하면 서버 로그인에 쓸 ID 토큰(·nonce)을 돌려주고, 창을 닫으면 `cancelled`, SDK 오류는 reject. 미지원 환경(브라우저)에서는 reject */

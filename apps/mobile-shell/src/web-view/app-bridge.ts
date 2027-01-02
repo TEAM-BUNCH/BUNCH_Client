@@ -69,6 +69,8 @@ const appBridge = bridge({
   requestPermission,
   getPermissionStatus,
   getPushDeviceRegistration,
+  // Firebase SDK가 없는 빌드라 항상 null(#1000, 웹은 APNs 등록 사용)
+  getPushFcmRegistration: () => Promise.resolve(null),
   getPushInstallationId,
   getAppVersion,
   // 푸시로 연 알림은 화면에 보이는 WebView(웹이 보낸 자기 탭 ID, 첫 화면은 null)만 가져감

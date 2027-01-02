@@ -22,6 +22,7 @@ import {
   pickedPhotoUploadSchema,
   pushDeviceRegistrationSchema,
   pushDeviceTokenSchema,
+  pushFcmRegistrationSchema,
   saveImageUrlsSchema,
   saveImagesToAlbumResultSchema,
   setNativeFloatingButtonParamsSchema,
@@ -481,4 +482,27 @@ void test('쉘 업로드 stored 이벤트는 사진 상태만 받고 저장소 �
     pickedPhotoUploadSchema.safeParse({ ...base, upload: { status: 'DONE' } }).success,
     false,
   );
+});
+
+void test('FCM 등록 정보는 22자 FID만 받고, 안드로이드의 PROVISIONAL을 막는다', () => {
+  const valid = {
+    installationId: UUID,
+    platform: 'IOS',
+    fid: 'cAbCdEfGhIjKlMnOpQrS01',
+    environment: 'SANDBOX',
+    authorizationStatus: 'PROVISIONAL',
+  };
+  const parse = (value: unknown) => pushFcmRegistrationSchema.safeParse(value).success;
+  assert.equal(parse(valid), true);
+  assert.equal(parse({ ...valid, platform: 'ANDROID', authorizationStatus: 'AUTHORIZED' }), true);
+  for (const invalid of [
+    { ...valid, platform: 'ANDROID' },
+    { ...valid, platform: 'WEB' },
+    { ...valid, fid: 'cAbCdEfGhIjKlMnOpQrS0' },
+    { ...valid, fid: 'cAbCdEfGhIjKlMnOpQrS+/' },
+    { ...valid, installationId: 'not-a-uuid' },
+    { ...valid, environment: 'STAGING' },
+  ]) {
+    assert.equal(parse(invalid), false);
+  }
 });

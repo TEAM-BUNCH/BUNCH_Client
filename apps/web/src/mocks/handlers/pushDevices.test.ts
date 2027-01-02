@@ -46,6 +46,28 @@ describe('푸시 기기 handler', () => {
     expect((await read(response)).error?.code).toBe(code);
   });
 
+  it('FCM 등록은 FID를 돌려주지 않고, 계약에 어긋나면 400이다', async () => {
+    const path = `${URL_PATH}/fcm`;
+    const fcm = {
+      platform: 'ANDROID',
+      fid: 'cAbCdEfGhIjKlMnOpQrS01',
+      environment: 'SANDBOX',
+      authorizationStatus: 'AUTHORIZED',
+    };
+    const response = await put(fcm, path);
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(await read(response))).not.toContain(fcm.fid);
+
+    for (const invalid of [
+      { ...fcm, platform: 'WEB' },
+      { ...fcm, fid: 'aabbccdd' },
+      { ...fcm, environment: 'STAGING' },
+      { ...fcm, authorizationStatus: 'PROVISIONAL' },
+    ]) {
+      expect((await put(invalid, path)).status).toBe(400);
+    }
+  });
+
   it('해제는 멱등 성공이고, UUID가 아니면 400이다', async () => {
     expect((await fetch(URL_PATH, { method: 'DELETE' })).status).toBe(200);
     expect((await fetch(URL_PATH, { method: 'DELETE' })).status).toBe(200);

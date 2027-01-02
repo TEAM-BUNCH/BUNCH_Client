@@ -2,7 +2,7 @@ import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 import { fail, ok } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
-import { registerPushDevice, unregisterPushDevice } from './pushDevices';
+import { registerFcmPushDevice, registerPushDevice, unregisterPushDevice } from './pushDevices';
 
 const UUID = 'b37d231c-5a60-4cf8-a83c-ae4b704154b7';
 const registration = {
@@ -89,6 +89,50 @@ describe('registerPushDevice', () => {
     expect(JSON.stringify(error, Object.getOwnPropertyNames(error as object))).not.toContain(
       'deadbeef',
     );
+  });
+});
+
+describe('registerFcmPushDevice', () => {
+  const fcm = {
+    installationId: UUID,
+    platform: 'IOS',
+    fid: 'cAbCdEfGhIjKlMnOpQrS01',
+    environment: 'SANDBOX',
+    authorizationStatus: 'AUTHORIZED',
+  } as const;
+
+  it('설치 ID를 경로에, 나머지를 본문에 담아 /fcm으로 PUT한다', async () => {
+    const seen: { path: string; body: unknown }[] = [];
+    server.use(
+      http.put('/api/members/me/push-devices/:installationId/fcm', async ({ request }) => {
+        seen.push({ path: new URL(request.url).pathname, body: await request.json() });
+        return ok({
+          installationId: UUID,
+          environment: 'SANDBOX',
+          authorizationStatus: 'AUTHORIZED',
+          registeredAt: '2027-01-01T09:00:00Z',
+        });
+      }),
+    );
+
+    await expect(registerFcmPushDevice(fcm)).resolves.toMatchObject({ installationId: UUID });
+    const { installationId: _path, ...body } = fcm;
+    expect(seen).toEqual([{ path: `/api/members/me/push-devices/${UUID}/fcm`, body }]);
+  });
+
+  it('계약에 어긋난 값은 요청을 보내지 않고, 서버가 거절하면 던진다', async () => {
+    let requests = 0;
+    server.use(
+      http.put('/api/members/me/push-devices/:installationId/fcm', () => {
+        requests += 1;
+        return fail(400, 'COMMON_001');
+      }),
+    );
+
+    await expect(async () => registerFcmPushDevice({ ...fcm, fid: 'short' })).rejects.toThrow();
+    expect(requests).toBe(0);
+    await expect(registerFcmPushDevice(fcm)).rejects.toThrow();
+    expect(requests).toBe(1);
   });
 });
 

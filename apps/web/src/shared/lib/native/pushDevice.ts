@@ -1,5 +1,9 @@
-import { pushDeviceRegistrationSchema } from '@app/bridge';
-import { registerPushDevice, unregisterPushDevice } from '@/shared/api/pushDevices';
+import { pushDeviceRegistrationSchema, pushFcmRegistrationSchema } from '@app/bridge';
+import {
+  registerFcmPushDevice,
+  registerPushDevice,
+  unregisterPushDevice,
+} from '@/shared/api/pushDevices';
 import { isNativeShell, permissionBridge, pushDeviceBridge } from '@/shared/bridge/client';
 
 /** 마지막으로 서버에 등록한 정보의 서명. 같으면 다시 보내지 않음(메모리에만 두고 저장·로그하지 않음, 문서를 새로 열면 사라짐) */
@@ -12,18 +16,25 @@ let releasing = false;
 
 export type PushSyncResult = 'unavailable' | 'skipped' | 'synced' | 'failed';
 
-const signature = (registration: {
-  installationId: string;
-  deviceToken: string;
-  environment: string;
-  authorizationStatus: string;
-}) =>
-  [
-    registration.installationId,
-    registration.deviceToken,
-    registration.environment,
-    registration.authorizationStatus,
-  ].join('|');
+type PendingRegistration = { key: string; register: () => Promise<unknown> };
+
+// 쉘 응답을 계약으로 다시 확인(null·형식 오류는 등록할 값이 없는 것으로 봄)
+// FID를 주지 못하는 쉘(FCM 이전 iOS 앱)은 직접 APNs 등록 유지
+const readRegistration = async (): Promise<PendingRegistration | null> => {
+  if (pushDeviceBridge.isNativeMethodAvailable('getPushFcmRegistration')) {
+    const fcm = pushFcmRegistrationSchema.safeParse(
+      await pushDeviceBridge.getPushFcmRegistration(),
+    );
+    if (fcm.success) {
+      return { key: JSON.stringify(fcm.data), register: () => registerFcmPushDevice(fcm.data) };
+    }
+  }
+  const apns = pushDeviceRegistrationSchema.safeParse(
+    await pushDeviceBridge.getPushDeviceRegistration(),
+  );
+  if (!apns.success) return null;
+  return { key: JSON.stringify(apns.data), register: () => registerPushDevice(apns.data) };
+};
 
 const sync = async (): Promise<PushSyncResult> => {
   try {
@@ -35,16 +46,12 @@ const sync = async (): Promise<PushSyncResult> => {
     ) {
       return 'unavailable';
     }
-    // 쉘 응답을 계약으로 다시 확인(null·형식 오류는 등록할 기기가 없는 것으로 봄)
-    const parsed = pushDeviceRegistrationSchema.safeParse(
-      await pushDeviceBridge.getPushDeviceRegistration(),
-    );
-    if (!parsed.success) return 'skipped';
-    const key = signature(parsed.data);
-    if (key === lastSynced) return 'skipped';
     const startedAt = generation;
-    await registerPushDevice(parsed.data);
-    if (startedAt === generation) lastSynced = key;
+    const registration = await readRegistration();
+    // 쉘 값을 읽는 사이 로그아웃 해제가 시작됐으면 등록하지 않음(계정 전환은 새 세션으로 이어서 등록)
+    if (releasing || !registration || registration.key === lastSynced) return 'skipped';
+    await registration.register();
+    if (startedAt === generation) lastSynced = registration.key;
     return 'synced';
   } catch {
     // 푸시 등록 실패가 앱 사용을 막지 않음. 다음 기회(앞으로 돌아올 때)에 다시 시도하고, 오류에는 토큰이 들어갈 수 있어 남기지 않음

@@ -36,6 +36,7 @@ export const appBridge = linkBridge<AppBridge, AppPostMessageSchema>({
     getPermissionStatus: () => Promise.resolve('undetermined'),
     // 브라우저에는 푸시 토큰이 없음(서버 푸시 기기 등록은 iOS 쉘만). 호출부에서 먼저 isNativeShell()로 확인 필요
     getPushDeviceRegistration: () => Promise.resolve(null),
+    getPushFcmRegistration: () => Promise.resolve(null),
     getPushInstallationId: () => Promise.resolve(null),
     // 브라우저에는 소셜 로그인 SDK 없음. 쉘에서만 로그인할 수 있어 호출부가 실패로 처리
     socialLogin: () => Promise.reject(new Error('네이티브 쉘에서만 소셜 로그인을 할 수 있어요.')),
@@ -303,7 +304,7 @@ export const permissionBridge = linkBridge<AppBridge, AppPostMessageSchema>({
  */
 export const pushDeviceBridge = linkBridge<AppBridge, AppPostMessageSchema>({
   timeout: 10_000,
-  throwOnError: ['getPushDeviceRegistration', 'getPushInstallationId'],
+  throwOnError: ['getPushDeviceRegistration', 'getPushFcmRegistration', 'getPushInstallationId'],
 });
 
 /** 공유 시트는 사용자가 대상을 고를 때까지 기다리므로 타임아웃 없음, 실패는 reject(사용자 취소는 쉘이 오류 없이 끝냄) */
