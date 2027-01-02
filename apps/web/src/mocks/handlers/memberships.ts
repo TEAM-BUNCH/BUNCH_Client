@@ -7,7 +7,7 @@ import { mockDb } from '../db';
 import { MOCK_MY_MEMBER_ID } from '../db/seed';
 import { activeBunchSuspension } from '../lib/bunchSuspension';
 import { fail, ok } from '../lib/envelope';
-import { runIdempotent } from '../lib/idempotency';
+import { isProcessedKey, runIdempotent } from '../lib/idempotency';
 import { readJson } from './bundles';
 
 // 멤버 관리(Swagger 기준). 가짜 서버는 소속 ID를 회원 ID로 대신함(번치 홈의 myMembership과 같음)
@@ -41,16 +41,16 @@ const idempotent = async (
   run: (_bunchId: number, _body: Body) => Stored,
 ) => {
   const key = request.headers.get(IDEMPOTENCY_KEY_HEADER);
-  if (!key) return fail(400, 'COMMON_001');
-  const found = context(rawBunchId);
-  if ('error' in found) return found.error;
+  const bunchId = toWireId(rawBunchId as string | undefined);
+  if (!key || bunchId === undefined) return fail(400, 'COMMON_001');
+  const scope = `${MOCK_MY_MEMBER_ID}:${action}:${bunchId}`;
+  // 이미 삭제했거나 나간 번치의 재전송은 번치·소속을 찾지 못하므로 처음 응답을 먼저 돌려줌(실서버와 같음)
+  if (!isProcessedKey(scope, key)) {
+    const found = context(rawBunchId);
+    if ('error' in found) return found.error;
+  }
   const body = ((await readJson(request)) ?? {}) as Body;
-  const outcome = runIdempotent(
-    `${MOCK_MY_MEMBER_ID}:${action}:${found.bunchId}`,
-    key,
-    JSON.stringify(body),
-    () => run(found.bunchId, body),
-  );
+  const outcome = runIdempotent(scope, key, JSON.stringify(body), () => run(bunchId, body));
   if (outcome.kind === 'conflict') return fail(409, 'REQUEST_001');
   const stored = outcome.response;
   return stored.status === 200

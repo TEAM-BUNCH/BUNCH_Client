@@ -4,6 +4,7 @@ import { Button, Header, PageHeader, Skeleton, LabeledTextField } from '@app/des
 import { useId, useState } from 'react';
 import { HeaderBackButton } from '@/shared/components/layout/HeaderBackButton';
 import { PageShell } from '@/shared/components/layout/PageShell';
+import { LATE_OVERLAY_MS, PageLoading } from '@/shared/components/loading/PageLoading';
 import { TextFieldSkeleton } from '@/shared/components/skeleton/TextFieldSkeleton';
 import { BUNCH_HOME_MESSAGES } from '../../constants/messages';
 
@@ -19,6 +20,8 @@ type BunchDeleteScreenProps = {
   step: 'info' | 'confirm';
   /** 아직 모르면(받는 중·hydration 전) 서버 값 자리만 회색으로 그림 */
   bunchName: string | undefined;
+  /** 삭제를 보낸 뒤 화면이 빠질 때까지(누르기를 막고 안내) */
+  deleting?: boolean;
   /** 소속 멤버 이름(나는 「(나)」를 붙여 맨 앞) */
   memberNames: readonly string[];
   onBack: () => void;
@@ -35,6 +38,7 @@ type BunchDeleteScreenProps = {
 export function BunchDeleteScreen({
   step,
   bunchName,
+  deleting = false,
   memberNames,
   onBack,
   onNext,
@@ -61,6 +65,9 @@ export function BunchDeleteScreen({
               form={formId}
               className="w-full"
               disabled={!confirmed || bunchName === undefined}
+              // 실패하면 초점이 돌아올 자리라 disabled 대신 씀(다시 누르기는 덮개와 호출하는 쪽이 막음)
+              aria-disabled={deleting || undefined}
+              aria-busy={deleting || undefined}
             >
               삭제하기
             </Button>
@@ -161,10 +168,16 @@ export function BunchDeleteScreen({
           </div>
         </div>
       )}
-      {/* 늘 있는 상태 영역에 받는 중 문구만 넣었다 뺌 */}
+      {/* 늘 있는 상태 영역에 받는 중·삭제 중 문구만 넣었다 뺌 */}
       <p role="status" className="sr-only">
-        {bunchName === undefined ? BUNCH_HOME_MESSAGES.deleteLoading : ''}
+        {deleting
+          ? BUNCH_HOME_MESSAGES.deleting
+          : bunchName === undefined
+            ? BUNCH_HOME_MESSAGES.deleteLoading
+            : ''}
       </p>
+      {/* 되돌릴 수 없고 길게는 20초 넘게 걸려(#1016) 처음부터 누르기를 막고, 늦어지면 덮음 */}
+      {deleting ? <PageLoading delayMs={LATE_OVERLAY_MS} blockWhileDelayed /> : null}
     </PageShell>
   );
 }

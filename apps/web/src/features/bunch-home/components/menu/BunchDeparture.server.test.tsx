@@ -1,8 +1,8 @@
 import type * as DesignSystem from '@app/design-system';
-import type { QueryClient } from '@tanstack/react-query';
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
+import { delay, getResponse, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MemberRole } from '@/mocks/db/types';
 import type { getMyProfile } from '@/shared/api/myProfile';
@@ -14,6 +14,7 @@ import {
   MOCK_SECOND_BUNCH_ID,
   MOCK_SUSPENDED_BUNCH_IDS,
 } from '@/mocks/db/seed';
+import { membershipHandlers } from '@/mocks/handlers/memberships';
 import { fail } from '@/mocks/lib/envelope';
 import { server } from '@/mocks/server';
 import { getMyBunches } from '@/shared/api/myBunches';
@@ -52,6 +53,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   server.events.removeAllListeners();
+  onlineManager.setOnline(true);
 });
 
 const NEXT_BUNCH_ID = String(MOCK_SECOND_BUNCH_ID);
@@ -333,9 +335,93 @@ describe('BunchDelete 서버 삭제', () => {
     expect(screen.queryByRole('textbox', { name: '확인 문구 입력' })).toBeNull();
   });
 
-  it('삭제하지 못하면 안내하고 그 자리에 남는다', async () => {
+  // 삭제 요청마다 보낸 멱등 키를 모음
+  const recordDeletionKeys = () => {
+    const keys: (string | null)[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (request.url.endsWith('/deletion')) keys.push(request.headers.get('Idempotency-Key'));
+    });
+    return keys;
+  };
+
+  it('지워졌는데 응답을 못 받으면(BFF 502) 같은 멱등 키로 한 번 더 보내 결과를 받는다(#1016)', async () => {
+    setMyRole('OWNER');
+    server.use(
+      http.post(
+        '/api/bunches/:bunchId/deletion',
+        async ({ request }) => {
+          // 서버는 삭제를 마쳤고 응답만 시간 초과
+          const handled = await getResponse(membershipHandlers, request);
+          expect(handled?.status).toBe(200);
+          return fail(502, 'BFF_UPSTREAM_UNAVAILABLE');
+        },
+        { once: true },
+      ),
+    );
+    const keys = recordDeletionKeys();
+    const user = userEvent.setup();
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    stackHistory(3);
+    renderWithQuery(<BunchDelete step="confirm" targetId={String(MOCK_BUNCH_ID)} />);
+
+    await user.type(await screen.findByRole('textbox', { name: '확인 문구 입력' }), '삭제하기');
+    await user.click(screen.getByRole('button', { name: '삭제하기' }));
+
+    await waitFor(() => expect(go).toHaveBeenCalledWith(-3));
+    // 화면이 빠질 때까지 덮개 유지
+    expect(document.querySelector('[data-page-loading]')).not.toBeNull();
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBeTruthy();
+    expect(keys[1]).toBe(keys[0]);
+    expect(toast).not.toHaveBeenCalledWith(BUNCH_HOME_MESSAGES.deleteFailed);
+    expect(toastAfterNavigation).toHaveBeenCalledWith(BUNCH_HOME_MESSAGES.deleted('여행쥬아'));
+  });
+
+  it('기다리는 동안 누르기를 막고 삭제 중임을 알린다', async () => {
+    setMyRole('OWNER');
+    server.use(
+      http.post('/api/bunches/:bunchId/deletion', async () => {
+        await delay(200);
+        return fail(403, 'AUTH_001');
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithQuery(<BunchDelete step="confirm" targetId={String(MOCK_BUNCH_ID)} />);
+
+    await user.type(await screen.findByRole('textbox', { name: '확인 문구 입력' }), '삭제하기');
+    await user.click(screen.getByRole('button', { name: '삭제하기' }));
+
+    expect(await screen.findByText(BUNCH_HOME_MESSAGES.deleting)).toHaveAttribute('role', 'status');
+    // 1초 전에는 보이지 않게 막기만 함
+    expect(document.querySelector('[data-page-loading="blocking"]')).toHaveFocus();
+    expect(screen.getByRole('button', { name: '삭제하기' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(BUNCH_HOME_MESSAGES.deleteFailed));
+    expect(document.querySelector('[data-page-loading]')).toBeNull();
+    expect(screen.queryByText(BUNCH_HOME_MESSAGES.deleting)).toBeNull();
+    expect(screen.getByRole('button', { name: '삭제하기' })).toHaveFocus();
+  });
+
+  it('연결이 끊겨 있으면 삭제를 보류하지 않고 바로 실패를 안내한다', async () => {
+    setMyRole('OWNER');
+    server.use(http.post('/api/bunches/:bunchId/deletion', () => HttpResponse.error()));
+    const user = userEvent.setup();
+    renderWithQuery(<BunchDelete step="confirm" targetId={String(MOCK_BUNCH_ID)} />);
+
+    await user.type(await screen.findByRole('textbox', { name: '확인 문구 입력' }), '삭제하기');
+    act(() => onlineManager.setOnline(false));
+    await user.click(screen.getByRole('button', { name: '삭제하기' }));
+
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(BUNCH_HOME_MESSAGES.deleteFailed));
+    expect(document.querySelector('[data-page-loading]')).toBeNull();
+  });
+
+  it('다시 보내도 삭제하지 못하면 더 보내지 않고 안내한 뒤 그 자리에 남는다', async () => {
     setMyRole('OWNER');
     server.use(http.post('/api/bunches/:bunchId/deletion', () => fail(500, 'COMMON_500')));
+    const keys = recordDeletionKeys();
     const user = userEvent.setup();
     renderWithQuery(<BunchDelete step="confirm" targetId={String(MOCK_BUNCH_ID)} />);
 
@@ -343,6 +429,7 @@ describe('BunchDelete 서버 삭제', () => {
     await user.click(screen.getByRole('button', { name: '삭제하기' }));
 
     await waitFor(() => expect(toast).toHaveBeenCalledWith(BUNCH_HOME_MESSAGES.deleteFailed));
+    expect(keys).toHaveLength(2);
     expect(mockDb.get().bunches.some((bunch) => bunch.id === MOCK_BUNCH_ID)).toBe(true);
   });
 
@@ -355,6 +442,7 @@ describe('BunchDelete 서버 삭제', () => {
         return fail(403, 'AUTH_002');
       }),
     );
+    const keys = recordDeletionKeys();
     const user = userEvent.setup();
     renderWithQuery(<BunchDelete step="confirm" targetId={String(MOCK_BUNCH_ID)} />);
 
@@ -368,6 +456,8 @@ describe('BunchDelete 서버 삭제', () => {
     );
     await waitFor(() => expect(replace).toHaveBeenCalledWith(BUNCH_HOME_PATHS.menu));
     expect(toast).not.toHaveBeenCalledWith(BUNCH_HOME_MESSAGES.deleteFailed);
+    // 확정 거절은 다시 보내지 않음
+    expect(keys).toHaveLength(1);
   });
 });
 
