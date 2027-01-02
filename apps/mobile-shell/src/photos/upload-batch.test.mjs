@@ -5,6 +5,7 @@ import {
   clampBody,
   EMPTY_PROGRESS,
   confirmPhoto,
+  createPrepareQueue,
   isFinished,
   isSent,
   isOkStatus,
@@ -172,6 +173,78 @@ test('저장소 전송만 끝난 사진은 웹 결과가 올 때까지 끝난 �
   assert.equal(isFinished(progress), true);
   // 기다리는 사진이 없으면 더 세지 않음
   assert.deepEqual(confirmPhoto(progress, false), progress);
+});
+
+// 사진마다 가공이 끝나는 때를 정하는 가공 대기열
+const prepareQueue = (isActive = () => true) => {
+  const waiting = new Map();
+  const sent = [];
+  const queue = createPrepareQueue({
+    prepare: (photo) =>
+      new Promise((resolve, reject) => {
+        waiting.set(photo, {
+          done: () => resolve(photo),
+          skip: () => resolve(undefined),
+          fail: () => reject(new Error('예상하지 못한 실패')),
+        });
+      }),
+    send: (items) => sent.push([...items]),
+    isActive,
+  });
+  const settle = async (photo, how = 'done') => {
+    waiting.get(photo)[how]();
+    waiting.delete(photo);
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  return { queue, sent, settle, preparing: () => [...waiting.keys()] };
+};
+
+test('두 장씩 가공하고 네 장이 모이면 나머지를 기다리지 않고 보낸다', async () => {
+  const { queue, sent, settle, preparing } = prepareQueue();
+  const done = queue.run([1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(preparing(), [1, 2]);
+  await settle(2);
+  assert.deepEqual(preparing(), [1, 3]);
+  await settle(1);
+  await settle(3);
+  assert.deepEqual(sent, []);
+  await settle(4);
+  assert.deepEqual(sent, [[2, 1, 3, 4]]);
+  await settle(6);
+  await settle(5);
+  await done;
+  assert.deepEqual(sent, [
+    [2, 1, 3, 4],
+    [6, 5],
+  ]);
+});
+
+test('앱을 떠나면 모인 사진을 바로 보내고, 그 뒤 가공한 사진은 모으지 않는다', async () => {
+  let active = true;
+  const { queue, sent, settle } = prepareQueue(() => active);
+  const done = queue.run([1, 2, 3, 4]);
+  await settle(1);
+  active = false;
+  queue.flush();
+  assert.deepEqual(sent, [[1]]);
+  await settle(2);
+  await settle(3);
+  await settle(4);
+  await done;
+  assert.deepEqual(sent, [[1], [2], [3], [4]]);
+});
+
+test('가공하지 못한 사진은 건너뛰고 나머지는 한 번씩만 보낸다', async () => {
+  const { queue, sent, settle } = prepareQueue();
+  const done = queue.run([1, 2, 3, 4]);
+  await settle(1, 'fail');
+  await settle(2, 'skip');
+  await settle(3);
+  await settle(4);
+  await done;
+  assert.deepEqual(sent, [[3, 4]]);
+  queue.flush();
+  assert.deepEqual(sent, [[3, 4]]);
 });
 
 test('2xx만 성공으로 센다', () => {

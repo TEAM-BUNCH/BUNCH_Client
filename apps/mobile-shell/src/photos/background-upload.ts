@@ -15,10 +15,10 @@ import { getPickedPhoto, type PreparedPhoto } from './picked-photos';
 import { uploadActivity } from './upload-activity';
 import {
   clampBody,
+  createPrepareQueue,
   isOkStatus,
   isStorageUrl,
   parsePresignResults,
-  PRESIGN_CHUNK,
   presignBody,
   presignPath,
   storedUpload,
@@ -207,29 +207,20 @@ const runBatch = async (
     }
   };
 
-  // 한 장씩 가공하고 PRESIGN_CHUNK장이 모이면 주소를 받아 전송에 넣음(50장을 한꺼번에 메모리에 올리지 않음)
-  // 앱이 활성이 아니면(떠남) 모으지 않고 바로 보냄. 시스템이 준 시간 안에 OS 전송 큐에 넣어야 앱이 멈춰도 이어짐
-  let chunk: Item[] = [];
-  const flush = () => {
-    if (chunk.length === 0) return;
-    const items = chunk;
-    chunk = [];
-    sends.push(presignAndSend(items));
-  };
+  // 앱을 떠나면 시스템이 준 시간 안에 OS 전송 큐에 넣어야 앱이 멈춰도 이어짐(그래서 모으지 않고 바로 보냄)
+  const queue = createPrepareQueue<PickedPhoto, Item>({
+    prepare: async (photo) => {
+      const prepared = await prepareOne(photo, uploadBatchId, end, post);
+      return prepared && { clientKey: photo.id, photo, prepared };
+    },
+    send: (items) => sends.push(presignAndSend(items)),
+    isActive: () => AppState.currentState === 'active',
+  });
   const appState = AppState.addEventListener('change', (state) => {
-    if (state !== 'active') flush();
+    if (state !== 'active') queue.flush();
   });
   try {
-    for (const photo of photos) {
-      const prepared = await prepareOne(photo, uploadBatchId, end, post);
-      if (prepared) chunk.push({ clientKey: photo.id, photo, prepared });
-      if (chunk.length >= PRESIGN_CHUNK || AppState.currentState !== 'active') flush();
-    }
-    flush();
-  } catch {
-    // 예상하지 못한 실패: 아래에서 넣은 전송을 기다린 뒤 끝나지 않은 사진을 실패로 끝냄
-  }
-  try {
+    await queue.run(photos);
     // 보내는 중에 새 PUT이 더해지므로 더 늘지 않을 때까지 기다림
     for (let settled = 0; settled < sends.length;) {
       const count = sends.length;

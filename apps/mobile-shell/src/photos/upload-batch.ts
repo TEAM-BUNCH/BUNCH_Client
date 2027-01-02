@@ -2,8 +2,46 @@ import type { PickedPhoto, PickedPhotoUpload } from '@app/bridge';
 import { z } from 'zod';
 import type { PreparedPhoto } from './picked-photos';
 
-/** 묶음 presign 한 번에 담는 사진 수. 가공을 다 기다리지 않고 이만큼 모이면 주소를 받아 전송을 시작함(#798) */
-export const PRESIGN_CHUNK = 10;
+/** 묶음 presign 한 번에 담는 사진 수. 가공을 다 기다리지 않고 이만큼 모이면 주소를 받아 전송을 시작함(#798·#1014) */
+const PRESIGN_CHUNK = 4;
+
+/** 묶음마다 동시에 가공하는 사진 수. 늘리면 원본 크기로 펼친 사진이 그만큼 더 메모리에 올라감(#1014) */
+const PREPARE_CONCURRENCY = 2;
+
+/**
+ * 가공이 끝난 순서대로 모아 `send`로 넘기는 대기열. 가공하지 못한 사진은 건너뜀
+ * 앱을 떠나는 순간(`isActive` 거짓) 모여 있던 사진은 호출하는 쪽이 `flush`로 넘김
+ */
+export const createPrepareQueue = <Photo, Item>({
+  prepare,
+  send,
+  isActive,
+}: {
+  prepare: (_photo: Photo) => Promise<Item | undefined>;
+  send: (_items: readonly Item[]) => void;
+  isActive: () => boolean;
+}) => {
+  let chunk: Item[] = [];
+  const flush = () => {
+    if (chunk.length === 0) return;
+    const items = chunk;
+    chunk = [];
+    send(items);
+  };
+  const run = async (photos: readonly Photo[]) => {
+    const rest = photos.values();
+    const work = async () => {
+      for (const photo of rest) {
+        const item = await prepare(photo).catch(() => undefined);
+        if (item) chunk.push(item);
+        if (chunk.length >= PRESIGN_CHUNK || !isActive()) flush();
+      }
+    };
+    await Promise.all(Array.from({ length: PREPARE_CONCURRENCY }, work));
+    flush();
+  };
+  return { run, flush };
+};
 
 /** 묶음 presign BFF 경로(웹 주소 기준) */
 export const presignPath = (bunchId: string) =>
