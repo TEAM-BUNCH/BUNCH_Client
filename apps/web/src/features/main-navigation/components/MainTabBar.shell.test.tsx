@@ -1,5 +1,5 @@
 import { act, render } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onMainTabGesture } from '@/shared/lib/navigation/mainTabGesture';
 import { MainTabBar } from './MainTabBar';
 
@@ -36,9 +36,14 @@ const renderBar = (pathname: string) => {
 };
 
 describe('MainTabBar(iOS 쉘)', () => {
+  // 테스트 기본값이 가짜 서버 실행이라 실제 판정으로 맞춤
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_API_MOCKING', '');
+  });
   afterEach(() => {
     listeners.clear();
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('시스템 탭 바에서 번치 탭을 꾹 누르면 번치 탭 화면에 꾹 누르기를 알린다', () => {
@@ -110,6 +115,27 @@ describe('MainTabBar(iOS 쉘)', () => {
       now.mockReturnValue(1000);
       send('nativeTabReselect', 'bunch');
       now.mockReturnValue(1500);
+      send('nativeTabReselect', 'bunch');
+      expect(gestures).toHaveLength(1);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('가짜 서버로 실행할 때는(쉘 E2E) 느린 CI에 맞춰 3초 안이면 두 번 누르기로 센다', () => {
+    vi.stubEnv('NEXT_PUBLIC_API_MOCKING', 'enabled');
+    const now = vi.spyOn(performance, 'now');
+    const { gestures, unsubscribe } = renderBar('/bunch');
+    try {
+      now.mockReturnValue(0);
+      send('nativeTabReselect', 'bunch');
+      now.mockReturnValue(2900);
+      send('nativeTabReselect', 'bunch');
+      expect(gestures).toEqual([{ tab: 'bunch', kind: 'doublePress' }]);
+
+      now.mockReturnValue(10_000);
+      send('nativeTabReselect', 'bunch');
+      now.mockReturnValue(13_000);
       send('nativeTabReselect', 'bunch');
       expect(gestures).toHaveLength(1);
     } finally {
