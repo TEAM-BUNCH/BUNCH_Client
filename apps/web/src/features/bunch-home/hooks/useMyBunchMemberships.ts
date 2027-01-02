@@ -181,5 +181,7 @@ export function useMyBunchMemberships(targetId?: string) {
       if (memberships.isError) void memberships.refetch();
     },
     depart,
+    /** 나가기·삭제를 보낸 뒤 끝나서 화면이 빠질 때까지(실패하면 풀림) */
+    departPending: mutation.isPending || mutation.isSuccess,
   };
 }

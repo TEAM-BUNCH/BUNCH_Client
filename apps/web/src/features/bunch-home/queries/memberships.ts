@@ -6,6 +6,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { isDefiniteRejection } from '@/shared/api/client/errorStatus';
 import { toDomainId } from '@/shared/api/client/ids';
 import { getMyBunches, type MyBunches } from '@/shared/api/myBunches';
 import { getMyProfile } from '@/shared/api/myProfile';
@@ -186,6 +187,16 @@ export const moveToNextBunch = async (
   queryClient.setQueryData(sharedKeys.me(), profile);
 };
 
+/**
+ * 사진이 많은 번치는 서버가 지운 뒤에도 파일을 정리하느라 응답이 10초를 넘겨 실패로 옴(#1016)
+ * 확정 거절이 아니면 같은 멱등 키로 한 번만 다시 보내, 이미 지워졌으면 그 결과를 받음
+ */
+const deleteBunchOrConfirm = (...request: Parameters<typeof deleteBunch>) =>
+  deleteBunch(...request).catch((error: unknown) => {
+    if (isDefiniteRejection(error)) throw error;
+    return deleteBunch(...request);
+  });
+
 export type Departure =
   | { kind: 'leave'; successorMembershipId?: string | undefined }
   | { kind: 'delete'; confirmation: string };
@@ -197,6 +208,8 @@ export type Departure =
 export const useDepartBunchMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
+    // 연결이 끊겨 있으면 보류하지 않고 바로 실패로 끝냄(보류하면 연결된 뒤 되돌릴 수 없는 삭제가 뒤늦게 나감)
+    networkMode: 'always',
     mutationFn: async ({
       bunchId,
       departure,
@@ -213,7 +226,7 @@ export const useDepartBunchMutation = () => {
       const me = await queryClient.ensureQueryData(myProfileQueryOptions()).catch(() => undefined);
       await (departure.kind === 'leave'
         ? leaveBunch(bunchId, base, departure.successorMembershipId, idempotencyKey)
-        : deleteBunch(bunchId, base, departure.confirmation, idempotencyKey));
+        : deleteBunchOrConfirm(bunchId, base, departure.confirmation, idempotencyKey));
       // 다른 번치를 떠났으면(5.2.5) 지금 번치는 그대로. 그사이 지금 번치가 제한됐어도 탭의 안내(5.2.6)가 맡음
       // 내 정보를 끝내 못 받아 지금 번치인지 모를 때도 옮기지 않음(떠난 번치였으면 서버가 다시 고른 번치를 받음)
       if (me?.bunch?.id !== bunchId) {

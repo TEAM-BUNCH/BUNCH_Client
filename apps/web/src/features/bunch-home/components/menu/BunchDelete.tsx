@@ -31,8 +31,17 @@ export function BunchDelete({
   const backOr = useBackOr();
   const target = fromSwitcher ? targetId : undefined;
   // 삭제하는 동안에는 삭제한 번치가 고정돼, 화면이 빠질 때까지 다음 번치가 아니라 그 번치를 그림
-  const { bunchId, bunchName, managed, targetUnavailable, targetIsCurrent, failed, retry, depart } =
-    useMyBunchMemberships(target);
+  const {
+    bunchId,
+    bunchName,
+    managed,
+    targetUnavailable,
+    targetIsCurrent,
+    failed,
+    retry,
+    depart,
+    departPending,
+  } = useMyBunchMemberships(target);
   const isOwner = managed?.myRole === 'owner';
   // 처리 중에는 대상 번치가 고정돼 어긋나지 않음
   const mismatch =
@@ -64,6 +73,7 @@ export function BunchDelete({
   return (
     <BunchDeleteScreen
       step={step}
+      deleting={departPending}
       bunchName={
         managed && isOwner && !mismatch && !notAlone && !targetUnavailable ? bunchName : undefined
       }

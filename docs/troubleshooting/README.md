@@ -48,3 +48,4 @@
 | [2026-12-mock-worker-image-csp](./records/2026-12-mock-worker-image-csp.md)                     | 장애      | 웹 미리보기에서 피드백 첨부 사진만 서비스 워커의 CSP에 막히던 문제                                     |
 | [2026-12-live-overlay-react-compiler](./records/2026-12-live-overlay-react-compiler.md)         | 장애      | React Compiler가 결과를 굳혀 열린 전환 시트가 목록 변경을 반영하지 않던 문제                           |
 | [2026-12-ios26-hidden-tab-warm-up](./records/2026-12-ios26-hidden-tab-warm-up.md)               | 장애      | iOS 26.1 이상에서 숨은 탭을 미리 그리지 않아 처음 누른 탭이 비어 보이던 문제                           |
+| [2027-01-bunch-delete-false-failure](./records/2027-01-bunch-delete-false-failure.md)           | 장애      | 사진이 많은 번치를 지우면 지워졌는데도 「일시적인 오류」로 끝나던 문제                                 |

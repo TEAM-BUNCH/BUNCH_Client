@@ -32,5 +32,8 @@ export const runIdempotent = (
   return { kind: 'executed', response };
 };
 
+/** 이미 처리한 키인지. 처리 결과로 대상이 사라지는 요청(삭제·나가기)은 대상 검사보다 먼저 확인 */
+export const isProcessedKey = (scope: string, key: string) => entries.has(`${scope}:${key}`);
+
 /** 저장한 키 전체 삭제(테스트 격리) */
 export const resetIdempotency = () => entries.clear();
